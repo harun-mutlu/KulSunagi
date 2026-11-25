@@ -1,0 +1,51 @@
+using UnityEngine;
+
+namespace KulSunagi
+{
+    public enum DragonAttack { Breath, Rain, Tail }
+
+    /// <summary>Kül Ejderhası'nın saldırı kuralları (saf, test edilebilir). Hasarlar 4. dakika ölçeğinde; boss gibi geç geldikçe büyür.</summary>
+    public static class DragonRules
+    {
+        /// <summary>Ateş nefesi: önündeki koni, işaretten sonra bir süre yakar.</summary>
+        public const float BreathRange = 11f;
+        public const float BreathHalfAngle = 26f;
+        public const float BreathWindup = 1.1f;
+        public const float BreathDuration = 1.4f;
+        public const float BreathTick = 0.25f;
+        public const float BreathDamage = 7f;
+
+        /// <summary>Ateş yağmuru: oyuncunun çevresine düşen işaretli halkalar.</summary>
+        public const int RainCount = 6;
+        public const float RainRadius = 2.6f;
+        public const float RainWindup = 1.4f;
+        public const float RainDamage = 18f;
+
+        /// <summary>Kuyruk savurma: yakındaysan çevresine vurur.</summary>
+        public const float TailRadius = 6.5f;
+        public const float TailWindup = 0.8f;
+        public const float TailDamage = 22f;
+
+        /// <summary>İki saldırı arası dinlenme.</summary>
+        public const float Rest = 3.2f;
+
+        public static bool InBreath(Vector3 origin, Vector3 forward, Vector3 point)
+        {
+            var d = point - origin;
+            d.y = 0f;
+            forward.y = 0f;
+            float dist = d.magnitude;
+            if (dist > BreathRange) return false;
+            if (dist < 1.5f) return true;
+            return Vector3.Angle(forward, d) <= BreathHalfAngle;
+        }
+
+        /// <summary>Mesafeye göre saldırı: dibindeysen kuyruk, uzaktaysan yağmur, ortada nefes ve yağmur sırayla.</summary>
+        public static DragonAttack Pick(float distance, int counter)
+        {
+            if (distance < TailRadius - 1f) return DragonAttack.Tail;
+            if (distance > BreathRange + 2f) return DragonAttack.Rain;
+            return counter % 2 == 0 ? DragonAttack.Breath : DragonAttack.Rain;
+        }
+    }
+}

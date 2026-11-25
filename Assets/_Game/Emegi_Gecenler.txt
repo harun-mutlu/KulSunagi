@@ -1,0 +1,27 @@
+﻿KÜL SUNAĞI — EMEĞİ GEÇENLER / CREDITS
+
+Karakterler ve iskelet düşmanlar
+  KayKit Character Pack: Adventurers ve Skeletons — Kay Lousberg (kaylousberg.com) — CC0
+
+Canavarlar (CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)
+  "Scorpion" — anthonyvanoo — https://sketchfab.com/3d-models/scorpion-4c0fd62d33ab4d2592ee0a1d985a480d
+  "Arahnid, multiped" — stasbelyk13 — https://sketchfab.com/3d-models/arahnid-multiped-eee4b56846e741009d9317c022716ba8
+  "Arachnid, bug" — stasbelyk13 — https://sketchfab.com/3d-models/arachnid-bug-9a502ea6074749ecaf8984eac4bde2d2
+  "Armoured Spirit Bear" — borisvdb — https://sketchfab.com/3d-models/armoured-spirit-bear-ee35b05e40ac463da7c8ae92f701cf78
+  "Shadow Wolf Warlord Knight" — Pigcraft — https://sketchfab.com/3d-models/shadow-wolf-warlord-knight-2838faddd383439cb0c067402cb4c61f
+  "Tarisland - Dragon (High Poly)" — Doctor A. — Sketchfab (Kül Ejderhası)
+  Değişiklikler: sadeleştirildi (poligon azaltma), animasyon adları düzenlendi, oyun için ölçeklendi.
+
+Çevre modelleri, efektler ve kod — Kül Sunağı ekibi
+
+Müzik ve sesler (CC0, OpenGameArt.org)
+  RPG Sound Effects, Interface Sounds, Music Jingles — Kenney (kenney.nl)
+  75 CC0 breaking/falling/hit sfx — opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+  20 Sword Sound Effects — StarNinjas
+  Battle Theme A — cynicmusic
+  Epic Boss Battle — Juhani Junkala (SubspaceAudio)
+  Dark Shrine Loop — qubodup (yd'nin "Shrine" parçasından)
+  zap, lightning, shock, boss_warning, sparkle — projede sentezlendi
+
+Yazı tipleri
+  Cinzel — Natanael Gama (OFL) · Nunito — Vernon Adams (OFL)

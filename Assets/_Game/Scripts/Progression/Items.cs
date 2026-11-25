@@ -1,0 +1,104 @@
+﻿using System;
+using System.Collections.Generic;
+
+namespace KulSunagi
+{
+    /// <summary>Sandıklardan ve hazine sunaklarından çıkan eşyalar. Aynı eşya tekrar gelirse yığılır (etkisi tekrar uygulanır).</summary>
+    public enum ItemId
+    {
+        KeskinKilic, KristalKalp, BilgeKitabi, MiknatisTasi, RuzgarCizmesi,
+        EjderKalkani, KumSaati, KadimAsa, DumanBombasi, YesilIksir, KanKupasi,
+        AvciSadagi, Arbalet, SansAsasi,
+        OfkeBaltasi, KoruyucuKalkan,
+        KorTasi, KizilDis,
+    }
+
+    public static class ItemInfo
+    {
+        public static readonly ItemId[] All = (ItemId[])Enum.GetValues(typeof(ItemId));
+
+        public static Rarity RarityOf(ItemId id) => id switch
+        {
+            ItemId.EjderKalkani or ItemId.KumSaati or ItemId.KadimAsa or ItemId.DumanBombasi or ItemId.YesilIksir or ItemId.KanKupasi or ItemId.KorTasi => Rarity.Nadir,
+            ItemId.AvciSadagi or ItemId.Arbalet or ItemId.SansAsasi or ItemId.KizilDis => Rarity.Destansi,
+            ItemId.OfkeBaltasi or ItemId.KoruyucuKalkan => Rarity.Efsanevi,
+            _ => Rarity.Siradan,
+        };
+
+        public static string Title(ItemId id) => id switch
+        {
+            ItemId.KeskinKilic => "Keskin Kılıç",
+            ItemId.KristalKalp => "Kristal Kalp",
+            ItemId.BilgeKitabi => "Bilge Kitabı",
+            ItemId.MiknatisTasi => "Mıknatıs Taşı",
+            ItemId.RuzgarCizmesi => "Rüzgâr Çizmesi",
+            ItemId.EjderKalkani => "Ejder Kalkanı",
+            ItemId.KumSaati => "Kadim Kum Saati",
+            ItemId.KadimAsa => "Kadim Asa",
+            ItemId.DumanBombasi => "Duman Bombası",
+            ItemId.YesilIksir => "Yenilenme İksiri",
+            ItemId.KanKupasi => "Kan Kupası",
+            ItemId.AvciSadagi => "Avcı Sadağı",
+            ItemId.Arbalet => "Nişancı Arbaleti",
+            ItemId.SansAsasi => "Şans Asası",
+            ItemId.OfkeBaltasi => "Öfke Baltası",
+            ItemId.KorTasi => "Kor Taşı",
+            ItemId.KizilDis => "Kızıl Diş",
+            _ => "Koruyucu Kalkan",
+        };
+
+        public static string Description(ItemId id) => id switch
+        {
+            ItemId.KeskinKilic => "+%10 hasar",
+            ItemId.KristalKalp => "+25 maks can",
+            ItemId.BilgeKitabi => "+%15 tecrübe",
+            ItemId.MiknatisTasi => "+%25 kristal toplama mesafesi",
+            ItemId.RuzgarCizmesi => "+%8 hareket hızı",
+            ItemId.EjderKalkani => "Alınan hasar -%8",
+            ItemId.KumSaati => "-%7 bekleme süresi",
+            ItemId.KadimAsa => "+%10 silah alanı",
+            ItemId.DumanBombasi => "Atılma bekleme süresi -%20",
+            ItemId.YesilIksir => "Saniyede +0.6 can yenilenir",
+            ItemId.KanKupasi => "Öldürdüğün düşmanların %8'i 2 can verir",
+            ItemId.AvciSadagi => "Ok, balta ve hançer silahları +1 mermi atar",
+            ItemId.Arbalet => "+%8 kritik vuruş şansı (2 kat hasar)",
+            ItemId.SansAsasi => "+%20 şans: nadir kartlar daha sık çıkar",
+            ItemId.OfkeBaltasi => "Canın yarının altındayken +%35 hasar",
+            ItemId.KorTasi => "Alev izleri ve buz yavaşlatması %30 uzun sürer",
+            ItemId.KizilDis => "Verdiğin hasarın %3'ü can olur",
+            _ => "Her 12 saniyede bir gelen hasarı tamamen engeller",
+        };
+
+        /// <summary>Nadirliği şansla çeker, o nadirlikteki eşyalardan birini seçer.</summary>
+        public static ItemId Roll(Random rng, float luck = 0f)
+        {
+            var rarity = RarityInfo.Roll(rng, luck);
+            var pool = new List<ItemId>();
+            while (pool.Count == 0)
+            {
+                foreach (var id in All) if (RarityOf(id) == rarity) pool.Add(id);
+                if (rarity == Rarity.Siradan) break;
+                rarity--;
+            }
+            return pool[rng.Next(pool.Count)];
+        }
+    }
+
+    /// <summary>Toplanan eşyalar ve yığın sayıları (toplanma sırasıyla).</summary>
+    public sealed class Inventory
+    {
+        readonly List<ItemId> order = new List<ItemId>();
+        readonly Dictionary<ItemId, int> stacks = new Dictionary<ItemId, int>();
+
+        public IReadOnlyList<ItemId> Items => order;
+        public int Count(ItemId id) => stacks.TryGetValue(id, out var n) ? n : 0;
+        public int Total { get; private set; }
+
+        public void Add(ItemId id)
+        {
+            if (!stacks.ContainsKey(id)) { order.Add(id); stacks[id] = 0; }
+            stacks[id]++;
+            Total++;
+        }
+    }
+}

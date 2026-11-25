@@ -1,0 +1,224 @@
+﻿using System;
+using System.Collections.Generic;
+
+namespace KulSunagi
+{
+    public enum UpgradeKind { Skill, Passive, Heal, Item, Boon, Evolution }
+
+    /// <summary>Kart nadirliği: etkiyi büyütür, kartın çerçevesini ve parıltısını belirler.</summary>
+    public enum Rarity { Siradan, Nadir, Destansi, Efsanevi }
+
+    public static class RarityInfo
+    {
+        public static float Multiplier(Rarity r) => r switch
+        {
+            Rarity.Nadir => 1.5f,
+            Rarity.Destansi => 2f,
+            Rarity.Efsanevi => 2.75f,
+            _ => 1f,
+        };
+
+        /// <summary>Silah kartında, seviyeye ek olarak o silaha kalıcı eklenen hasar.</summary>
+        public static float SkillDamageBonus(Rarity r) => r switch
+        {
+            Rarity.Nadir => 0.15f,
+            Rarity.Destansi => 0.20f,
+            Rarity.Efsanevi => 0.40f,
+            _ => 0f,
+        };
+
+        /// <summary>Skill kartında kaç seviye kazanılır.</summary>
+        public static int SkillLevels(Rarity r) => r >= Rarity.Destansi ? 2 : 1;
+
+        public static string Name(Rarity r) => r switch
+        {
+            Rarity.Nadir => "NADİR",
+            Rarity.Destansi => "DESTANSI",
+            Rarity.Efsanevi => "EFSANEVİ",
+            _ => "SIRADAN",
+        };
+
+        /// <summary>%60 sıradan, %28 nadir, %10 destansı, %2 efsanevi. Şans (örn. 0.2) zarı küçültür: yüksek nadirlik olasılığı artar.</summary>
+        public static Rarity Roll(Random rng, float luck = 0f)
+        {
+            double r = rng.NextDouble() * 100.0 / (1.0 + Math.Max(0f, luck));
+            if (r < 2.0) return Rarity.Efsanevi;
+            if (r < 12.0) return Rarity.Destansi;
+            if (r < 40.0) return Rarity.Nadir;
+            return Rarity.Siradan;
+        }
+    }
+
+    /// <summary>Seviye atlayınca gösterilen tek bir kart.</summary>
+    public readonly struct UpgradeOption
+    {
+        public readonly UpgradeKind Kind;
+        public readonly SkillId Skill;
+        public readonly PassiveId Passive;
+        public readonly ItemId Item;
+        public readonly BoonId Boon;
+        public readonly int CurrentLevel;
+        public readonly Rarity Rarity;
+
+        UpgradeOption(UpgradeKind kind, SkillId skill, PassiveId passive, int currentLevel, Rarity rarity, ItemId item = default, BoonId boon = default)
+        {
+            Kind = kind;
+            Skill = skill;
+            Passive = passive;
+            CurrentLevel = currentLevel;
+            Rarity = rarity;
+            Item = item;
+            Boon = boon;
+        }
+
+        /// <summary>Eşya kartı; <paramref name="owned"/> elde zaten kaç tane olduğu.</summary>
+        public static UpgradeOption ForItem(ItemId id, int owned) => new UpgradeOption(UpgradeKind.Item, default, default, owned, ItemInfo.RarityOf(id), item: id);
+        public static UpgradeOption ForBoon(BoonId id, Rarity rarity) => new UpgradeOption(UpgradeKind.Boon, default, default, 0, rarity, boon: id);
+
+        public static UpgradeOption ForSkill(SkillId id, int currentLevel, Rarity rarity = Rarity.Siradan) => new UpgradeOption(UpgradeKind.Skill, id, default, currentLevel, rarity);
+        public static UpgradeOption ForPassive(PassiveId id, int currentLevel, Rarity rarity = Rarity.Siradan) => new UpgradeOption(UpgradeKind.Passive, default, id, currentLevel, rarity);
+        /// <summary>Evrim kartı: en üst seviyedeki silah, eşi pasifle evrimleşir.</summary>
+        public static UpgradeOption ForEvolution(SkillId id) => new UpgradeOption(UpgradeKind.Evolution, id, default, SkillInfo.MaxLevel, Rarity.Efsanevi);
+        public static UpgradeOption Heal() => new UpgradeOption(UpgradeKind.Heal, default, default, 0, Rarity.Siradan);
+
+        public float Multiplier => RarityInfo.Multiplier(Rarity);
+
+        /// <summary>Bu kart alınınca skill kaç seviyeye çıkar (en üst seviyeyi aşmaz).</summary>
+        public int TargetLevel => Math.Min(SkillInfo.MaxLevel, CurrentLevel + RarityInfo.SkillLevels(Rarity));
+
+        public static string PassiveTitle(PassiveId id) => id switch
+        {
+            PassiveId.Guc => "Güç",
+            PassiveId.Ceviklik => "Çeviklik",
+            PassiveId.Genislik => "Genişlik",
+            PassiveId.SeriEl => "Seri El",
+            PassiveId.Dayaniklilik => "Dayanıklılık",
+            PassiveId.Keskinlik => "Keskinlik",
+            PassiveId.Zirh => "Zırh",
+            PassiveId.Yenilenme => "Yenilenme",
+            PassiveId.Bilgelik => "Bilgelik",
+            PassiveId.Talih => "Talih",
+            PassiveId.Atilganlik => "Atılganlık",
+            PassiveId.KanEmici => "Kan Emici",
+            PassiveId.DevAvcisi => "Dev Katili",
+            _ => "Mıknatıs",
+        };
+
+        public string Title => Kind switch
+        {
+            UpgradeKind.Skill => SkillInfo.Title(Skill),
+            UpgradeKind.Evolution => EvolutionInfo.Title(Skill),
+            UpgradeKind.Heal => "Can İksiri",
+            UpgradeKind.Item => ItemInfo.Title(Item),
+            UpgradeKind.Boon => BoonInfo.Title(Boon),
+            _ => PassiveTitle(Passive),
+        };
+
+        public string Description
+        {
+            get
+            {
+                if (Kind == UpgradeKind.Skill) return SkillCardText;
+                if (Kind == UpgradeKind.Evolution) return EvolutionInfo.Description(Skill);
+                if (Kind == UpgradeKind.Heal) return "+40 can";
+                if (Kind == UpgradeKind.Item) return ItemInfo.Description(Item);
+                if (Kind == UpgradeKind.Boon) return BoonInfo.Format(Boon, BoonInfo.BaseAmount(Boon) * Multiplier);
+                float a = PlayerStats.BaseAmount(Passive) * Multiplier;
+                return FormatPassive(Passive, a) + (Passive == PassiveId.Dayaniklilik ? ", canı doldurur" : "");
+            }
+        }
+
+        /// <summary>Silah kartı metni: yeni silahta tanım, sahip olunanda somut değişim; nadirlik bonusu ayrı satırda.</summary>
+        public string SkillCardText
+        {
+            get
+            {
+                string main = CurrentLevel == 0 ? SkillInfo.Description(Skill) : SkillInfo.UpgradeLine(Skill, CurrentLevel, TargetLevel);
+                float b = RarityInfo.SkillDamageBonus(Rarity);
+                if (b > 0f) main += $"\n+%{(int)Math.Round(b * 100f)} kalıcı silah hasarı";
+                if (TargetLevel == SkillInfo.MaxLevel) main += $"\nEvrim için: {PassiveTitle(EvolutionInfo.Partner(Skill))}";
+                return main;
+            }
+        }
+
+        /// <summary>Pasif miktarını yazıya çevirir (kart ve karakter paneli).</summary>
+        public static string FormatPassive(PassiveId id, float a)
+        {
+            int pct = (int)Math.Round(a * 100f);
+            return id switch
+            {
+                PassiveId.Guc => $"+%{pct} hasar",
+                PassiveId.Ceviklik => $"+%{pct} hareket hızı",
+                PassiveId.Genislik => $"+%{pct} skill alanı",
+                PassiveId.SeriEl => $"-%{pct} bekleme süresi",
+                PassiveId.Dayaniklilik => $"+{(int)Math.Round(a)} maks can",
+                PassiveId.Keskinlik => $"+%{pct} kritik şansı",
+                PassiveId.Zirh => $"+%{pct} zırh (alınan hasar azalır)",
+                PassiveId.Yenilenme => $"+{a:0.0} can/sn yenilenme",
+                PassiveId.Bilgelik => $"+%{pct} tecrübe",
+                PassiveId.Talih => $"+%{pct} şans (nadir kart/eşya)",
+                PassiveId.Atilganlik => $"-%{pct} atılma bekleme süresi",
+                PassiveId.KanEmici => $"Verdiğin hasarın %{a * 100f:0.#}'i can olur",
+                PassiveId.DevAvcisi => $"+%{pct} elit ve boss hasarı",
+                _ => $"+%{pct} kristal toplama mesafesi",
+            };
+        }
+
+        public string LevelText => Kind switch
+        {
+            UpgradeKind.Heal => "Tek kullanımlık",
+            UpgradeKind.Evolution => "Silah evrimi",
+            UpgradeKind.Skill => CurrentLevel == 0 ? (TargetLevel > 1 ? $"Yeni skill! · seviye {TargetLevel}" : "Yeni skill!") : $"Skill · seviye {CurrentLevel} → {TargetLevel}",
+            _ => CurrentLevel == 0 ? "Yeni pasif" : $"Pasif · seviye {CurrentLevel} → {CurrentLevel + 1}",
+        };
+    }
+
+    /// <summary>En üst seviyeye ulaşmamış seçeneklerden rastgele kart çeker; her karta nadirlik atar.</summary>
+    public static class UpgradePicker
+    {
+        public static List<UpgradeOption> Pick(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, int count = 3, float luck = 0f)
+        {
+            var pool = new List<UpgradeOption>();
+            bool slotsFull = skills.Count >= SkillInfo.MaxWeapons;
+            foreach (SkillId id in Enum.GetValues(typeof(SkillId)))
+            {
+                int lv = skills.TryGetValue(id, out var l) ? l : 0;
+                if (lv == 0 && slotsFull) continue; // yuvalar dolu: yeni silah gelmez
+                if (lv < SkillInfo.MaxLevel) pool.Add(UpgradeOption.ForSkill(id, lv));
+            }
+            foreach (PassiveId id in Enum.GetValues(typeof(PassiveId)))
+            {
+                int lv = stats.LevelOf(id);
+                if (lv < PlayerStats.PassiveMaxLevel) pool.Add(UpgradeOption.ForPassive(id, lv));
+            }
+
+            for (int i = pool.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (pool[i], pool[j]) = (pool[j], pool[i]);
+            }
+
+            // Evrime hazır silahlar: en üst seviye + eşi pasif + henüz evrimleşmemiş
+            var evo = new List<SkillId>();
+            foreach (var kv in skills)
+                if (EvolutionInfo.CanEvolve(kv.Value, stats.LevelOf(EvolutionInfo.Partner(kv.Key)), stats.IsEvolved(kv.Key))) evo.Add(kv.Key);
+
+            if (pool.Count == 0) return evo.Count > 0 ? new List<UpgradeOption> { UpgradeOption.ForEvolution(evo[rng.Next(evo.Count)]) } : new List<UpgradeOption> { UpgradeOption.Heal() };
+            if (pool.Count > count) pool.RemoveRange(count, pool.Count - count);
+
+            for (int i = 0; i < pool.Count; i++)
+            {
+                var o = pool[i];
+                var r = RarityInfo.Roll(rng, luck);
+                pool[i] = o.Kind == UpgradeKind.Skill ? UpgradeOption.ForSkill(o.Skill, o.CurrentLevel, r) : UpgradeOption.ForPassive(o.Passive, o.CurrentLevel, r);
+            }
+            // Evrim hazırsa ilk kart her zaman evrimdir
+            if (evo.Count > 0)
+            {
+                var e = UpgradeOption.ForEvolution(evo[rng.Next(evo.Count)]);
+                if (pool.Count >= count) pool[0] = e; else pool.Insert(0, e);
+            }
+            return pool;
+        }
+    }
+}

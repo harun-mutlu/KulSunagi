@@ -1,0 +1,395 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+
+namespace KulSunagi
+{
+    /// <summary>Kart ekranını açan kaynak: seviye atlama, güç sunağı ya da hazine (sandık / hazine sunağı).</summary>
+    public enum ChoiceSource { LevelUp, Altar, Treasure }
+
+    /// <summary>Bir koşunun durumu: kahraman, süre, tecrübe, silahlar, eşyalar, kartlar, can, kazanma/ölüm.</summary>
+    [DefaultExecutionOrder(-100)]
+    public sealed class RunManager : MonoBehaviour
+    {
+        public const float PlayerInvulnerability = 0.45f;
+        const float SlowMoDuration = 0.45f;
+        const float CloseDuration = 0.35f;
+        /// <summary>Boss ölünce zafer ekranından önce geçen süre (kalan düşmanlar dağılır).</summary>
+        public const float VictoryDelay = 3.5f;
+
+        public static RunManager Instance { get; private set; }
+        /// <summary>Yeniden başlatınca seçim ekranında önceden işaretli gelir.</summary>
+        public static CharacterId LastCharacter = CharacterId.Buyucu;
+        /// <summary>Seçim ekranında işaretli mod; yeniden başlatınca korunur.</summary>
+        public static RunMode LastMode = RunMode.Bolum;
+        const string RecordKey = "SonsuzRekor";
+
+        /// <summary>Sonsuz modda en uzun hayatta kalma süresi (sn).</summary>
+        public static float EndlessRecord
+        {
+            get => PlayerPrefs.GetFloat(RecordKey, 0f);
+            private set { PlayerPrefs.SetFloat(RecordKey, value); PlayerPrefs.Save(); }
+        }
+
+        [SerializeField] RunConfig config;
+        [SerializeField] PlayerController player;
+
+        readonly System.Random rng = new System.Random();
+        readonly Dictionary<SkillId, int> skills = new Dictionary<SkillId, int>();
+        readonly float[] damageBySkill = new float[Enum.GetValues(typeof(SkillId)).Length];
+        readonly Queue<(ChoiceSource source, List<UpgradeOption> options)> rewards = new Queue<(ChoiceSource, List<UpgradeOption>)>();
+        List<UpgradeOption> currentChoices;
+        int pendingLevels;
+        bool levelUpBusy, victoryPending;
+        float xpCarry, lastShield = float.NegativeInfinity;
+        InputAction pauseAction;
+
+        public RunConfig Config => config;
+        public PlayerController Player => player;
+        public PlayerStats Stats { get; } = new PlayerStats();
+        public XpProgression Xp { get; } = new XpProgression();
+        public Inventory Items { get; } = new Inventory();
+        public Health PlayerHealth { get; private set; }
+        public IReadOnlyDictionary<SkillId, int> Skills => skills;
+        public CharacterId Character { get; private set; }
+        public RunMode Mode { get; private set; } = RunMode.Bolum;
+        /// <summary>Sonsuz modda bu koşu rekoru kırdı mı (bitişte belli olur).</summary>
+        public bool NewRecord { get; private set; }
+        public float Elapsed { get; private set; }
+        public int Kills { get; private set; }
+        /// <summary>Kahraman seçildi, koşu başladı.</summary>
+        public bool Started { get; private set; }
+        /// <summary>Kart dizisi sürüyor (ağır çekim, kartlar ya da kapanış).</summary>
+        public bool IsChoosing => levelUpBusy;
+        /// <summary>Kartlar ekranda ve seçim yapılabilir.</summary>
+        public bool CanChoose => currentChoices != null;
+        public ChoiceSource CurrentSource { get; private set; }
+        public bool IsPaused { get; private set; }
+        /// <summary>Doğruysa Esc/P duraklatmayı değiştirmez (ör. ayarlar paneli açıkken).</summary>
+        public Func<bool> PauseBlocker;
+        public bool IsOver { get; private set; }
+        public bool Won { get; private set; }
+        /// <summary>Bu koşuda öldürülen ara boss sayısı.</summary>
+        public int MiniBossKills { get; private set; }
+        /// <summary>Koşu bitince kazanılan Kül (bitişte belli olur).</summary>
+        public int KulEarned { get; private set; }
+        /// <summary>Bu koşuda açılan başarımlar (bitişte belli olur).</summary>
+        public IReadOnlyList<AchievementId> NewAchievements { get; private set; } = Array.Empty<AchievementId>();
+        public int AchievementKul { get; private set; }
+        /// <summary>Kalan Yeniden Doğuş hakkı.</summary>
+        public int RevivesLeft { get; private set; }
+        /// <summary>Ölünce dirilme süresi kadar dokunulmazlık.</summary>
+        const float ReviveInvulnerable = 2.5f;
+        /// <summary>Koruyucu kalkan şu an hazır mı.</summary>
+        public bool ShieldReady => Stats.ShieldInterval > 0f && Elapsed - lastShield >= Stats.ShieldInterval;
+
+        public event Action RunStarted;
+        public event Action<ChoiceSource> ChoiceStarting;
+        public event Action<IReadOnlyList<UpgradeOption>> ChoiceOpened;
+        public event Action<int> ChoiceClosed;
+        public event Action<bool> RunEnded;
+        public event Action<bool> PauseChanged;
+        public event Action PlayerHit;
+        /// <summary>Canın beşte birinden büyük vuruş (miktar).</summary>
+        public event Action<float> HeavyHit;
+        public event Action ShieldBlocked;
+        public event Action<SkillId, int> SkillLeveled;
+        public event Action<ItemId> ItemGained;
+        public event Action<SkillId> SkillEvolved;
+        public event Action Revived;
+
+        public int LevelOf(SkillId id) => skills.TryGetValue(id, out var l) ? l : 0;
+        /// <summary>Silahın gösterilen adı: evrimleştiyse evrim adı.</summary>
+        public string SkillName(SkillId id) => Stats.IsEvolved(id) ? EvolutionInfo.Title(id) : SkillInfo.Title(id);
+
+        /// <summary>Silahın bu koşuda verdiği toplam hasar (taşan hasar sayılmaz).</summary>
+        public float DamageOf(SkillId id) => damageBySkill[(int)id];
+        public void RecordDamage(SkillId id, float amount) { if (amount > 0f) damageBySkill[(int)id] += amount; }
+
+        float leechPool;
+        /// <summary>Kan Emici: verilen hasarın payı havuza girer, havuz saniyede en çok LeechCap kadar can doldurur.</summary>
+        public void Leech(float dealt) { if (Stats.LifeSteal > 0f) leechPool = PlayerStats.LeechPool(leechPool, dealt, Stats.LifeSteal); }
+
+        void Awake()
+        {
+            Instance = this;
+            Time.timeScale = 0f; // kahraman seçilene kadar dünya durur
+            gameObject.AddComponent<RegionDirector>();
+            // Sonradan eklenen silahlar: sahne yeniden kurulmadan da çalışsın
+            if (!GetComponent<FlameTrailSkill>()) gameObject.AddComponent<FlameTrailSkill>();
+            if (!GetComponent<FrostLanceSkill>()) gameObject.AddComponent<FrostLanceSkill>();
+            PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
+            pauseAction = new InputAction("Pause", binding: "<Keyboard>/p");
+            pauseAction.AddBinding("<Keyboard>/escape");
+            pauseAction.AddBinding("<Gamepad>/start");
+        }
+
+        void OnEnable() => pauseAction.Enable();
+        void OnDisable() => pauseAction.Disable();
+
+        void OnDestroy()
+        {
+            pauseAction.Dispose();
+            if (Instance == this) Instance = null;
+            Time.timeScale = 1f;
+        }
+
+        void Start()
+        {
+            var boss = BossDirector.Instance;
+            if (boss != null) boss.BossDefeated += () => { if (ModeRules.BossEndsRun(Mode, boss.Defeated)) StartCoroutine(VictoryRoutine()); };
+        }
+
+        /// <summary>Seçilen kahramanla koşuyu başlatır.</summary>
+        public void StartRun(CharacterId id) => StartRun(id, LastMode);
+
+        public void StartRun(CharacterId id, RunMode mode)
+        {
+            if (Started) return;
+            Mode = mode;
+            LastMode = mode;
+            Character = id;
+            LastCharacter = id;
+            CharacterInfo.Apply(id, Stats);
+            KulBank.Shared.ApplyTo(Stats);
+            RevivesLeft = KulBank.Shared.Revives;
+            PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
+            skills.Clear();
+            skills[CharacterInfo.StartSkill(id)] = 1;
+            Started = true;
+            player.SetCharacter(id);
+            Time.timeScale = 1f;
+            RunStarted?.Invoke();
+        }
+
+        void Update()
+        {
+            if (!Started) return;
+            if (RegionDirector.Instance != null && RegionDirector.Instance.Transitioning) return;
+            if (pauseAction.WasPressedThisFrame() && !levelUpBusy && !IsOver && !(PauseBlocker != null && PauseBlocker())) SetPaused(!IsPaused);
+            if (IsOver || IsPaused) return;
+
+            float dt = Time.deltaTime;
+            Elapsed += dt;
+            if (PlayerHealth.IsDead)
+            {
+                if (RevivesLeft > 0) Revive();
+                else { End(false); return; }
+            }
+            if (Stats.Regen > 0f) PlayerHealth.Heal(Stats.Regen * dt);
+            if (leechPool > 0f)
+            {
+                float h = Mathf.Min(leechPool, PlayerStats.LeechCap * dt);
+                PlayerHealth.Heal(h);
+                leechPool -= h;
+            }
+            if (levelUpBusy || victoryPending) return;
+            if (pendingLevels > 0)
+            {
+                pendingLevels--;
+                StartCoroutine(ChoiceRoutine(ChoiceSource.LevelUp, null));
+            }
+            else if (rewards.Count > 0)
+            {
+                var (source, options) = rewards.Dequeue();
+                StartCoroutine(ChoiceRoutine(source, options));
+            }
+        }
+
+        /// <summary>Seviye atlayınca maks canın bu oranı kadar iyileşir.</summary>
+        /// <summary>Seviye atlayınca canın bu kadarı dolar (bot testi: 0.4 ile can hiç düşmüyor, 0.2 ile 5. dakikada ölüyordu).</summary>
+        public const float LevelUpHeal = 0.3f;
+
+        public void AddXp(int amount)
+        {
+            xpCarry += amount * Stats.XpMul;
+            int whole = Mathf.FloorToInt(xpCarry);
+            xpCarry -= whole;
+            int gained = Xp.Add(whole);
+            if (gained <= 0) return;
+            pendingLevels += gained;
+            PlayerHealth.Heal(PlayerHealth.Max * LevelUpHeal * gained);
+        }
+
+        public void AddMiniBossKill() => MiniBossKills++;
+
+        void Revive()
+        {
+            RevivesLeft--;
+            PlayerHealth.Revive(0.5f, Elapsed + ReviveInvulnerable - PlayerInvulnerability);
+            if (EnemyProjectiles.Instance) EnemyProjectiles.Instance.Clear();
+            var fx = Effects.Instance;
+            var p = player.transform.position;
+            if (fx)
+            {
+                fx.Ring(p + Vector3.up * 0.15f, 9f, new Color(1f, 0.6f, 0.25f), 0.8f, 1f);
+                fx.LightFlash(p + Vector3.up * 2f, new Color(1f, 0.6f, 0.25f), 10f, 14f, 0.8f);
+            }
+            if (EnemyManager.Instance) EnemyManager.Instance.KnockbackArea(p, 7f, 14f);
+            FollowCamera.Shake(0.6f);
+            Revived?.Invoke();
+        }
+
+        public void AddKill()
+        {
+            Kills++;
+            if (Stats.KillHealChance > 0f && UnityEngine.Random.value < Stats.KillHealChance) PlayerHealth.Heal(2f);
+        }
+
+        /// <summary>Sunak ya da sandık ödülünü sıraya koyar; sıradaki kart ekranında açılır.</summary>
+        public void QueueReward(ChoiceSource source, List<UpgradeOption> options) => rewards.Enqueue((source, options));
+
+        /// <summary>Hazine ödülü: şansa göre tek bir eşya.</summary>
+        public List<UpgradeOption> RollItem()
+        {
+            var id = ItemInfo.Roll(rng, Stats.Luck);
+            return new List<UpgradeOption> { UpgradeOption.ForItem(id, Items.Count(id)) };
+        }
+
+        public List<UpgradeOption> RollBoons() => BoonInfo.Pick(rng, Stats.Luck);
+
+        /// <summary>Oyuncuya hasar; vuruş işlendiyse (ya da kalkan yuttuysa) true.</summary>
+        public bool DamagePlayer(float amount)
+        {
+            if (!Started || IsOver || player.IsDashing || levelUpBusy) return false;
+            if (RegionDirector.Instance != null && RegionDirector.Instance.Transitioning) return false;
+            if (ShieldReady)
+            {
+                lastShield = Elapsed;
+                ShieldBlocked?.Invoke();
+                return true;
+            }
+            float dealt = amount * (1f - Stats.Armor);
+            if (!PlayerHealth.TakeDamage(dealt, Elapsed)) return false;
+            PlayerHit?.Invoke();
+            if (EnemyRules.IsHeavyHit(dealt, PlayerHealth.Max)) HeavyHit?.Invoke(dealt);
+            return true;
+        }
+
+        IEnumerator ChoiceRoutine(ChoiceSource source, List<UpgradeOption> options)
+        {
+            levelUpBusy = true;
+            CurrentSource = source;
+            ChoiceStarting?.Invoke(source);
+            for (float t = 0f; t < SlowMoDuration; t += Time.unscaledDeltaTime)
+            {
+                Time.timeScale = Mathf.Lerp(1f, 0.1f, t / SlowMoDuration);
+                yield return null;
+            }
+            Time.timeScale = 0f;
+            currentChoices = options ?? UpgradePicker.Pick(skills, Stats, rng, luck: Stats.Luck);
+            ChoiceOpened?.Invoke(currentChoices);
+        }
+
+        public void Choose(int index)
+        {
+            if (currentChoices == null || index < 0 || index >= currentChoices.Count) return;
+            var c = currentChoices[index];
+            currentChoices = null;
+            switch (c.Kind)
+            {
+                case UpgradeKind.Skill:
+                    skills[c.Skill] = c.TargetLevel;
+                    Stats.AddSkillDamage(c.Skill, RarityInfo.SkillDamageBonus(c.Rarity));
+                    SkillLeveled?.Invoke(c.Skill, skills[c.Skill]);
+                    break;
+                case UpgradeKind.Evolution:
+                    Stats.Evolve(c.Skill);
+                    SkillEvolved?.Invoke(c.Skill);
+                    break;
+                case UpgradeKind.Passive:
+                    Stats.Apply(c.Passive, c.Multiplier);
+                    if (c.Passive == PassiveId.Dayaniklilik) PlayerHealth.SetMax(Stats.MaxHealth, fill: true);
+                    break;
+                case UpgradeKind.Heal:
+                    PlayerHealth.Heal(40f);
+                    break;
+                case UpgradeKind.Item:
+                    Items.Add(c.Item);
+                    Stats.ApplyItem(c.Item);
+                    if (c.Item == ItemId.KristalKalp) { PlayerHealth.SetMax(Stats.MaxHealth, fill: false); PlayerHealth.Heal(25f); }
+                    ItemGained?.Invoke(c.Item);
+                    break;
+                case UpgradeKind.Boon:
+                    float a = Stats.ApplyBoon(c.Boon, c.Multiplier);
+                    if (c.Boon == BoonId.Can) { PlayerHealth.SetMax(Stats.MaxHealth, fill: false); PlayerHealth.Heal(a); }
+                    break;
+            }
+            ChoiceClosed?.Invoke(index);
+            StartCoroutine(ResumeRoutine());
+        }
+
+        IEnumerator ResumeRoutine()
+        {
+            for (float t = 0f; t < CloseDuration; t += Time.unscaledDeltaTime) yield return null;
+            for (float t = 0f; t < 0.25f; t += Time.unscaledDeltaTime)
+            {
+                if (!IsPaused && !IsOver) Time.timeScale = Mathf.Lerp(0.2f, 1f, t / 0.25f);
+                yield return null;
+            }
+            if (!IsPaused && !IsOver) Time.timeScale = 1f;
+            levelUpBusy = false;
+        }
+
+        /// <summary>Boss düştü: kalan düşmanlar dağılır, kısa süre sonra zafer ekranı.</summary>
+        IEnumerator VictoryRoutine()
+        {
+            victoryPending = true;
+            while (levelUpBusy) yield return null;
+            if (EnemyManager.Instance) EnemyManager.Instance.KillAll();
+            for (float t = 0f; t < VictoryDelay; t += Time.deltaTime) yield return null;
+            if (!IsOver) End(true);
+        }
+
+        public void SetPaused(bool paused)
+        {
+            IsPaused = paused;
+            Time.timeScale = paused ? 0f : 1f;
+            PauseChanged?.Invoke(paused);
+        }
+
+        void End(bool won)
+        {
+            StopAllCoroutines();
+            currentChoices = null;
+            levelUpBusy = false;
+            IsOver = true;
+            Won = won;
+            int bosses = BossDirector.Instance != null ? BossDirector.Instance.Defeated : 0;
+            KulEarned = KulInfo.Earn(Kills, Elapsed, MiniBossKills, bosses, won);
+            var summary = new RunSummary
+            {
+                mode = Mode, character = Character, won = won, seconds = Elapsed, kills = Kills,
+                miniBosses = MiniBossKills, bosses = bosses, evolutions = Stats.EvolvedCount,
+                portals = RegionDirector.Instance != null ? RegionDirector.Instance.PortalsTaken : 0,
+                weapons = skills.Count, maxedWeapons = skills.Values.Count(l => l >= SkillInfo.MaxLevel),
+            };
+            var fresh = AchievementBook.Shared.Evaluate(summary);
+            NewAchievements = fresh;
+            AchievementKul = AchievementBook.TotalReward(fresh);
+            KulBank.Shared.Add(KulEarned + AchievementKul);
+            if (Mode == RunMode.Sonsuz && Elapsed > EndlessRecord) { NewRecord = EndlessRecord > 0f || Elapsed > 60f; EndlessRecord = Elapsed; }
+            Time.timeScale = 0f;
+            RunEnded?.Invoke(won);
+        }
+
+        public void Restart()
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        public void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}

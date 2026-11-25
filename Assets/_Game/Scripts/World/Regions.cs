@@ -1,0 +1,136 @@
+﻿using UnityEngine;
+
+namespace KulSunagi
+{
+    public enum RegionId { KulluOrman, DonmusMezarlik, LavSunagi }
+
+    /// <summary>Bir bölgenin ışık ve renk düzeni (sahne kurucudaki ışıklarla aynı alanlar).</summary>
+    public struct RegionPalette
+    {
+        public Color sun, fill, ambientSky, ambientEquator, ambientGround, fog;
+        public float sunIntensity, fillIntensity, fogStart, fogEnd;
+        /// <summary>Zemin ve dünya nesnelerinin rengiyle çarpılır.</summary>
+        public Color groundTint, propTint, grassTint;
+        /// <summary>Son işlemde tüm görüntüye uygulanan renk filtresi ve sıcaklık.</summary>
+        public Color colorFilter;
+        public float temperature, saturation;
+        /// <summary>Portal ve başlık rengi.</summary>
+        public Color accent;
+    }
+
+    /// <summary>
+    /// Bölgeler: Küllü Orman → Donmuş Mezarlık → Lav Sunağı. Ara boss ölünce portal açılır, içine girince sıradaki bölgeye geçilir.
+    /// Bölüm modunda üç bölge (5:00 ve 10:00 ara bossları), Kemik Lordu Lav Sunağı'nda. Sonsuz modda her boss ve ara boss sonrası portal, bölgeler döngüyle tekrarlar.
+    /// </summary>
+    public static class RegionInfo
+    {
+        public const int Count = 3;
+
+        public static string Name(RegionId r) => r switch
+        {
+            RegionId.DonmusMezarlik => "Donmuş Mezarlık",
+            RegionId.LavSunagi => "Lav Sunağı",
+            _ => "Küllü Orman",
+        };
+
+        /// <summary>Başlık kartında büyük harfle (Türkçe İ/I doğru).</summary>
+        public static string UpperName(RegionId r) => r switch
+        {
+            RegionId.DonmusMezarlik => "DONMUŞ MEZARLIK",
+            RegionId.LavSunagi => "LAV SUNAĞI",
+            _ => "KÜLLÜ ORMAN",
+        };
+
+        public static string Tagline(RegionId r) => r switch
+        {
+            RegionId.DonmusMezarlik => "Ayaz kemiklere işledi: düşmanlar yavaş ama daha dayanıklı",
+            RegionId.LavSunagi => "Toprak kaynıyor: kızaran halkalardan uzak dur",
+            _ => "Kül yağıyor, ölüler uyanıyor",
+        };
+
+        public static float HealthMul(RegionId r) => r switch
+        {
+            RegionId.DonmusMezarlik => 1.15f,
+            RegionId.LavSunagi => 1.25f,
+            _ => 1f,
+        };
+
+        public static float DamageMul(RegionId r) => r == RegionId.LavSunagi ? 1.15f : 1f;
+        public static float SpeedMul(RegionId r) => r == RegionId.DonmusMezarlik ? 0.88f : 1f;
+
+        public static string MiniBossName(RegionId r) => r switch
+        {
+            RegionId.DonmusMezarlik => "Ayaz Örümcek Anası",
+            RegionId.LavSunagi => "Kor Akrebi",
+            _ => "Ruh Ayısı Devi",
+        };
+
+        /// <summary>Her bölgenin kendi ara bossu: orman ayısı, mezarlık örümcek anası, lav akrebi.</summary>
+        public static EnemyKind MiniBossKind(RegionId r) => r switch
+        {
+            RegionId.DonmusMezarlik => EnemyKind.Spider,
+            RegionId.LavSunagi => EnemyKind.Scorpion,
+            _ => EnemyKind.Elite,
+        };
+
+        /// <summary>Ara bossun rengi (beyaz = modelin kendi rengi).</summary>
+        public static Color MiniBossTint(RegionId r) => r switch
+        {
+            RegionId.DonmusMezarlik => new Color(0.6f, 0.85f, 1.25f),
+            RegionId.LavSunagi => new Color(1.3f, 0.55f, 0.35f),
+            _ => Color.white,
+        };
+
+        /// <summary>Kaçıncı portaldan sonra hangi bölgedeyiz.</summary>
+        public static RegionId At(RunMode mode, int portalsTaken) => mode == RunMode.Sonsuz
+            ? (RegionId)(portalsTaken % Count)
+            : (RegionId)Mathf.Min(portalsTaken, Count - 1);
+
+        /// <summary>Sonsuz modda kaçıncı tur (1'den).</summary>
+        public static int Loop(int portalsTaken) => portalsTaken / Count + 1;
+
+        /// <summary>Bu ölüm portal açar mı: bölümde yalnız ara bosslar (son bölgeye kadar), sonsuzda her boss.</summary>
+        public static bool OpensPortal(RunMode mode, int portalsTaken, bool isBoss) => mode == RunMode.Sonsuz || (!isBoss && portalsTaken < Count - 1);
+
+        public static RegionPalette Palette(RegionId r)
+        {
+            switch (r)
+            {
+                case RegionId.DonmusMezarlik:
+                    return new RegionPalette
+                    {
+                        sun = new Color(0.78f, 0.88f, 1f), sunIntensity = 1.55f,
+                        fill = new Color(0.35f, 0.55f, 0.95f), fillIntensity = 0.5f,
+                        ambientSky = new Color(0.55f, 0.66f, 0.88f), ambientEquator = new Color(0.38f, 0.45f, 0.58f), ambientGround = new Color(0.2f, 0.23f, 0.3f),
+                        fog = new Color(0.5f, 0.6f, 0.74f), fogStart = 24f, fogEnd = 88f,
+                        groundTint = new Color(0.95f, 1.12f, 1.45f), propTint = new Color(0.78f, 0.9f, 1.15f), grassTint = new Color(0.9f, 1.15f, 1.5f),
+                        colorFilter = new Color(0.88f, 0.95f, 1.08f), temperature = -22f, saturation = -12f,
+                        accent = new Color(0.45f, 0.85f, 1f),
+                    };
+                case RegionId.LavSunagi:
+                    return new RegionPalette
+                    {
+                        sun = new Color(1f, 0.58f, 0.36f), sunIntensity = 1.75f,
+                        fill = new Color(0.55f, 0.2f, 0.35f), fillIntensity = 0.45f,
+                        ambientSky = new Color(0.44f, 0.32f, 0.34f), ambientEquator = new Color(0.32f, 0.21f, 0.2f), ambientGround = new Color(0.16f, 0.08f, 0.06f),
+                        fog = new Color(0.2f, 0.09f, 0.08f), fogStart = 26f, fogEnd = 95f,
+                        groundTint = new Color(0.5f, 0.4f, 0.4f), propTint = new Color(0.45f, 0.4f, 0.42f), grassTint = new Color(0.85f, 0.45f, 0.28f),
+                        colorFilter = new Color(1.03f, 0.96f, 0.92f), temperature = 12f, saturation = -4f,
+                        accent = new Color(1f, 0.45f, 0.15f),
+                    };
+                default:
+                    // Sahne kurucudaki özgün değerler
+                    return new RegionPalette
+                    {
+                        sun = new Color(1f, 0.66f, 0.42f), sunIntensity = 1.9f,
+                        fill = new Color(0.45f, 0.4f, 0.75f), fillIntensity = 0.35f,
+                        ambientSky = new Color(0.56f, 0.52f, 0.74f), ambientEquator = new Color(0.42f, 0.36f, 0.42f), ambientGround = new Color(0.21f, 0.18f, 0.17f),
+                        fog = new Color(0.30f, 0.26f, 0.36f), fogStart = 32f, fogEnd = 105f,
+                        groundTint = Color.white, propTint = Color.white, grassTint = Color.white,
+                        colorFilter = Color.white, temperature = 4f, saturation = 10f,
+                        accent = new Color(0.65f, 1f, 0.55f),
+                    };
+            }
+        }
+    }
+}

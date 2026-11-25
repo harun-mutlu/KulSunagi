@@ -1,0 +1,132 @@
+﻿using System.Collections.Generic;
+using UnityEngine;
+
+namespace KulSunagi
+{
+    /// <summary>Kıvılcım Oku: bekleme süresi dolunca en yakın düşmanlara ateş okları atar ve okları yönetir.</summary>
+    public sealed class SparkBoltSkill : MonoBehaviour
+    {
+        const float HitRadius = 0.35f;
+
+        sealed class Bolt
+        {
+            public Transform t;
+            public Vector3 velocity;
+            public float life, damage;
+            public int pierce;
+            public TrailRenderer trail;
+            public readonly HashSet<Enemy> hits = new HashSet<Enemy>();
+        }
+
+        readonly List<Bolt> live = new List<Bolt>();
+        readonly Stack<Bolt> pool = new Stack<Bolt>();
+        readonly List<Enemy> targets = new List<Enemy>(8);
+        readonly List<Enemy> nearby = new List<Enemy>(32);
+        float cooldown;
+        Transform root;
+
+        void Awake() => root = new GameObject("KivilcimOklari").transform;
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            var run = RunManager.Instance;
+            var enemies = EnemyManager.Instance;
+            if (dt <= 0f || run == null || enemies == null || run.IsOver) return;
+
+            int level = run.LevelOf(SkillId.Kivilcim);
+            if (level > 0) cooldown -= dt;
+            if (level > 0 && cooldown <= 0f)
+            {
+                var origin = run.Player.transform.position + Vector3.up * 1.5f;
+                enemies.FindNearest(origin, SparkBoltStats.Count(level) + run.Stats.ExtraProjectiles + run.Stats.EvoCount(SkillId.Kivilcim), SparkBoltStats.Range, targets);
+                if (targets.Count > 0)
+                {
+                    cooldown = SparkBoltStats.Cooldown(level, run.Stats.CooldownMul);
+                    foreach (var target in targets) Fire(run, origin, target.transform.position + Vector3.up * 0.8f, level);
+                    run.Player.PlayCast();
+                }
+            }
+
+            float hitR = HitRadius * run.Stats.AreaMul + EnemyManager.Radius;
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                var b = live[i];
+                b.t.position += b.velocity * dt;
+                b.life -= dt;
+                bool dead = b.life <= 0f;
+                if (!dead)
+                {
+                    var p = b.t.position;
+                    nearby.Clear();
+                    enemies.Grid.Query(p, hitR, nearby);
+                    foreach (var e in nearby)
+                    {
+                        if (e.index < 0 || b.hits.Contains(e)) continue;
+                        var ep = e.transform.position;
+                        float dx = ep.x - p.x, dz = ep.z - p.z;
+                        if (dx * dx + dz * dz > hitR * hitR) continue;
+                        b.hits.Add(e);
+                        enemies.Damage(e, b.damage, b.velocity * 0.15f, SkillId.Kivilcim);
+                        if (Effects.Instance) Effects.Instance.Sparks(p, new Color(1f, 0.6f, 0.2f), 8);
+                        if (--b.pierce <= 0) { dead = true; break; }
+                    }
+                }
+                if (dead)
+                {
+                    b.t.gameObject.SetActive(false);
+                    live.RemoveAt(i);
+                    pool.Push(b);
+                }
+            }
+        }
+
+        void Fire(RunManager run, Vector3 origin, Vector3 target, int level)
+        {
+            GameAudio.Play("zap", 0.35f, 0.12f, 0.06f);
+            var b = pool.Count > 0 ? pool.Pop() : CreateBolt(run.Config);
+            var dir = target - origin;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) dir = run.Player.transform.forward;
+            dir.Normalize();
+            b.t.SetPositionAndRotation(origin, Quaternion.LookRotation(dir, Vector3.up));
+            b.t.localScale = Vector3.one * 1.4f * run.Stats.AreaMul;
+            if (b.trail) b.trail.Clear();
+            b.velocity = dir * SparkBoltStats.Speed;
+            b.life = SparkBoltStats.Lifetime;
+            b.damage = SparkBoltStats.Damage(level) * RunManager.Instance.Stats.SkillDamageMul(SkillId.Kivilcim);
+            b.pierce = SparkBoltStats.Pierce(level) + RunManager.Instance.Stats.EvoPierce(SkillId.Kivilcim);
+            b.hits.Clear();
+            b.t.gameObject.SetActive(true);
+            live.Add(b);
+        }
+
+        Bolt CreateBolt(RunConfig config)
+        {
+            var go = new GameObject("KivilcimOku", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(root);
+            go.GetComponent<MeshFilter>().sharedMesh = config.projectileMesh;
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterials = config.projectileMaterials;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            var trail = go.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = config.trailMaterial;
+            trail.time = 0.22f;
+            trail.minVertexDistance = 0.1f;
+            trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.45f, 1f, 0f);
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.85f, 0.4f), 0f), new GradientColorKey(new Color(1f, 0.3f, 0.05f), 1f) },
+                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            trail.colorGradient = g;
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.55f, 0.2f);
+            light.range = 4f;
+            light.intensity = 2f;
+            light.shadows = LightShadows.None;
+            return new Bolt { t = go.transform, trail = trail };
+        }
+    }
+}

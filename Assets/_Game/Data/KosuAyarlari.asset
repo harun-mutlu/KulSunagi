@@ -1,0 +1,122 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28ed7ac6d1f209648add254f1d3c55f3, type: 3}
+  m_Name: KosuAyarlari
+  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.RunConfig
+  enemyPrefab: {fileID: 728773936614525782, guid: b3f43d1dc7884d94fb99e772828afdf2, type: 3}
+  elitePrefab: {fileID: 5875321040901005048, guid: d9f6daad622079641a83e450847b811d, type: 3}
+  bossPrefab: {fileID: 75835435595505984, guid: e16fec881c641df49ab576c29fb06969, type: 3}
+  roguePrefab: {fileID: 5902406894271556227, guid: 45ff87078723ec14fba0105c4053e607, type: 3}
+  magePrefab: {fileID: 6015354460308527635, guid: 9da895c97a7c59b42ba94b5aef81e6b3, type: 3}
+  spiderPrefab: {fileID: 4427695681688332275, guid: b6b96110464079445b37bb8e1c289f18, type: 3}
+  spiderSmallPrefab: {fileID: 2224917712503508999, guid: 198517bbe4d4de74287f7ec6129eaeb1, type: 3}
+  bugPrefab: {fileID: 4188311189052320509, guid: 53ff5de3cca210547b1333914effb556, type: 3}
+  scorpionPrefab: {fileID: 131053615730212433, guid: 00763445bdaee8f4091a6f0f1f9a7f2a, type: 3}
+  exploderPrefab: {fileID: 276769054986555726, guid: 47ffc5d446d20ed41b6f772085529866, type: 3}
+  shieldPrefab: {fileID: 6727294217035559293, guid: edfd2529d99724948857721cdc581211, type: 3}
+  archerPrefab: {fileID: 6422367985172592874, guid: 730fb1425bc40b14b83a37c69368cbfc, type: 3}
+  dragonPrefab: {fileID: 6921415175211060096, guid: 8c516db7040253a4c8a0f2863dd47f01, type: 3}
+  knightPrefab: {fileID: 2220383814444330897, guid: 136c655e06d36c6408c91786883d0db9, type: 3}
+  titleFont: {fileID: 12800000, guid: cb7bd878c360e9f4a82a8216d03e3183, type: 3}
+  bodyFont: {fileID: 12800000, guid: 7b5c163cf6ab76f48a3cc0cbed8cbaf6, type: 3}
+  cardFill: {fileID: 21300000, guid: ca79cdabbfafd594cb7b1d2a93743abd, type: 3}
+  cardBorder: {fileID: 21300000, guid: d84ff96f201bfe14395517716abf6612, type: 3}
+  cardGlow: {fileID: 21300000, guid: 1c3b423399e05ed428db2b8eb5fae84a, type: 3}
+  circleSoft: {fileID: 21300000, guid: 720d67323a3aa09408b58754092a0ea5, type: 3}
+  shineBand: {fileID: 21300000, guid: e5148b56d5c6d2b40839eebc55b9e59a, type: 3}
+  pip: {fileID: 21300000, guid: ba9ac1347e173b04ebafe0e08e840e1d, type: 3}
+  skillIcons:
+  - {fileID: 21300000, guid: cfa23fdbf56980748abfb0bf06f548d9, type: 3}
+  - {fileID: 21300000, guid: 2eac2511bfea1f24a9c6bd1c8957392b, type: 3}
+  - {fileID: 21300000, guid: 36ce554899b686842a97a117a903e595, type: 3}
+  - {fileID: 21300000, guid: 79b548c8d9610194687452b06e0c4d81, type: 3}
+  - {fileID: 21300000, guid: c63c3a9ec443ed64baa8aaa6ec0813a6, type: 3}
+  - {fileID: 21300000, guid: ae00f4e7b8bcb23488e3a7456425f382, type: 3}
+  - {fileID: 21300000, guid: a2f842fb36f1e06448d4952b3e6a7f67, type: 3}
+  - {fileID: 21300000, guid: fdb75b5f02076f04d92269ac3e301f4a, type: 3}
+  passiveIcons:
+  - {fileID: 21300000, guid: 71161d8cc0ddcb6438e7b502c18dde22, type: 3}
+  - {fileID: 21300000, guid: 1fb39fb9067d2614dbd403b017115278, type: 3}
+  - {fileID: 21300000, guid: 295eaa0dfb25f0341942b7466b73b6e1, type: 3}
+  - {fileID: 21300000, guid: d0cc102f35d7b5f4fa8f1d29f227711f, type: 3}
+  - {fileID: 21300000, guid: 5f83abe548a8583459cee4223ec690b0, type: 3}
+  - {fileID: 21300000, guid: ae44ab7111c7a8648a46ec6ebe213fa8, type: 3}
+  - {fileID: 21300000, guid: 0e2971c1087c8dd4ea079839b04a8124, type: 3}
+  - {fileID: 21300000, guid: cae41a1fb7859b14f9e4c3ce53661eab, type: 3}
+  - {fileID: 21300000, guid: 86bd964223843214abdf681779123b1d, type: 3}
+  - {fileID: 21300000, guid: e651ff67cd922b7438b4debcaf9a85d9, type: 3}
+  - {fileID: 21300000, guid: bf54933df45dece41a10f30a4d5d0d6d, type: 3}
+  - {fileID: 21300000, guid: 079382b7461c72e408b0fa6fbfef4a35, type: 3}
+  - {fileID: 21300000, guid: 21a372b18b9befb4d9f1c07a0921a164, type: 3}
+  - {fileID: 21300000, guid: 4b3911b98ce68db40bae5f6c16db8613, type: 3}
+  healIcon: {fileID: 21300000, guid: 3b49deaa62a05314b871f0ada8780c8c, type: 3}
+  itemIcons:
+  - {fileID: 21300000, guid: 47ff460efbe6100478f12ccedffab97c, type: 3}
+  - {fileID: 21300000, guid: afdf36fd9f24499459b484d34ff9f625, type: 3}
+  - {fileID: 21300000, guid: 9ae0244398f8f6b4fb305a3a852ce6da, type: 3}
+  - {fileID: 21300000, guid: 3dff721c211583940adb433dd2dfd297, type: 3}
+  - {fileID: 21300000, guid: 948ae0758f0393741b5aee5a9bf0a06a, type: 3}
+  - {fileID: 21300000, guid: 3ff3dc9d581a0bf4bb674edfcce6f6bd, type: 3}
+  - {fileID: 21300000, guid: 69658abc28a5cee4db7e1dfcb6a4463c, type: 3}
+  - {fileID: 21300000, guid: f81f1d3b974b14f47b08cad09fe3279a, type: 3}
+  - {fileID: 21300000, guid: a95ea006c53658f4cb8d12f0ee397b42, type: 3}
+  - {fileID: 21300000, guid: c9af215f345bad4408bf213c8c993b6c, type: 3}
+  - {fileID: 21300000, guid: 09d267348157c274ab8ad8048bf5c45c, type: 3}
+  - {fileID: 21300000, guid: de4d1578ddbc0e14ea79159765e2a965, type: 3}
+  - {fileID: 21300000, guid: 7e1c654ddc1dba84083724710b84aa41, type: 3}
+  - {fileID: 21300000, guid: 80751c2c28fee6a44a17593379d2244f, type: 3}
+  - {fileID: 21300000, guid: e6520205529312e4088b9f9a205552c6, type: 3}
+  - {fileID: 21300000, guid: 6251ac6eee9586d4ba505704cfa6bf77, type: 3}
+  - {fileID: 21300000, guid: ccdda8d3770d4e348b2a40585f71c83e, type: 3}
+  - {fileID: 21300000, guid: 65e8ec3a1bc8c0542b35a11da5cdf317, type: 3}
+  boonIcons:
+  - {fileID: 21300000, guid: 71161d8cc0ddcb6438e7b502c18dde22, type: 3}
+  - {fileID: 21300000, guid: 5f83abe548a8583459cee4223ec690b0, type: 3}
+  - {fileID: 21300000, guid: 1fb39fb9067d2614dbd403b017115278, type: 3}
+  - {fileID: 21300000, guid: 295eaa0dfb25f0341942b7466b73b6e1, type: 3}
+  - {fileID: 21300000, guid: d0cc102f35d7b5f4fa8f1d29f227711f, type: 3}
+  - {fileID: 21300000, guid: cb0d424730868294d885e69b758395a4, type: 3}
+  - {fileID: 21300000, guid: f0ce2a37e791e1b4b9ff100f2073d872, type: 3}
+  - {fileID: 21300000, guid: 3b49deaa62a05314b871f0ada8780c8c, type: 3}
+  - {fileID: 21300000, guid: 1b6badaa66e44294cbef5b4ccd3246de, type: 3}
+  - {fileID: 21300000, guid: d7a1db825b93c434f85e205bc092db6e, type: 3}
+  - {fileID: 21300000, guid: ae44ab7111c7a8648a46ec6ebe213fa8, type: 3}
+  characterPortraits:
+  - {fileID: 21300000, guid: 1c833389b12ffb34ea01f171a52aa217, type: 3}
+  - {fileID: 21300000, guid: 5a170d9422b11d943bc53ae57a45ab45, type: 3}
+  - {fileID: 21300000, guid: 9c7f15fd2eb15f8409ef62f694184183, type: 3}
+  - {fileID: 21300000, guid: 9b6e570d639c89a44b128b73abe13928, type: 3}
+  chestPrefab: {fileID: 8426574250312840803, guid: 97c34e207e6fd9543a073847a15db625, type: 3}
+  axeMesh: {fileID: 5977950904081267777, guid: 64a985cc22079a94293102ff1d8cd8cf, type: 3}
+  axeMaterials:
+  - {fileID: 2100000, guid: 675ede9646614b44a8ee5acf27421ea6, type: 2}
+  daggerMesh: {fileID: -5829020448511087073, guid: 1a5377eecaaf77449a63762d58f25af6, type: 3}
+  daggerMaterials:
+  - {fileID: 2100000, guid: ad4d101add82fdd4397c166d4d4a0f45, type: 2}
+  bladeMesh: {fileID: 6171978757605983809, guid: de47963f1d3deb3489fc6908bd1f4d9d, type: 3}
+  bladeMaterials:
+  - {fileID: 2100000, guid: 4e6f11de15ba77b41aedc789d6a798e4, type: 2}
+  - {fileID: 2100000, guid: 71184722c075e8a44bb0eae9d125686b, type: 2}
+  - {fileID: 2100000, guid: 0a3768e2965148d4b9826e6532051e95, type: 2}
+  - {fileID: 2100000, guid: 22e25113b1cecad47b5c6f7c533e8e6f, type: 2}
+  bladeMaterial: {fileID: 2100000, guid: 32ffd1f59108515438c12b4bfad31e45, type: 2}
+  projectileMesh: {fileID: -4994563988634080022, guid: c8fda77fceff6a04d94fca623ea41951, type: 3}
+  projectileMaterials:
+  - {fileID: 2100000, guid: 5ebc7ea3532a7914a84945cb94b46d3b, type: 2}
+  - {fileID: 2100000, guid: 9fad7b765b26c1b4e8fabd47ff808f7b, type: 2}
+  trailMaterial: {fileID: 2100000, guid: 834457227d98f2c428c0a1d18c3ca65e, type: 2}
+  enemyOrbMaterial: {fileID: 2100000, guid: a21898228a29a9b409b696bf54296409, type: 2}
+  gemMesh: {fileID: -4778166250243116594, guid: 280f082d72c55e941a60a9155175d517, type: 3}
+  projectileMaterial: {fileID: 2100000, guid: b612dff065c2dfc4ca1e7c283e012d17, type: 2}
+  gemMaterial: {fileID: 2100000, guid: 9d4a8d1dc32fdd044a88f090d533fafc, type: 2}
+  gemBigMaterial: {fileID: 2100000, guid: d2f05dfdfb5b78f4c9ca2fee9f562ab0, type: 2}
+  effectMaterial: {fileID: 2100000, guid: 595e868c2ca90d14aa4ce03d1a42b39d, type: 2}

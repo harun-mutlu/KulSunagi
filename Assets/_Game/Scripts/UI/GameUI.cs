@@ -1,0 +1,975 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace KulSunagi
+{
+    /// <summary>Oyun içi arayüz: can, tecrübe, süre, animasyonlu kartlar, bantlar, boss çubuğu, duraklatma ve son ekranı.</summary>
+    public sealed class GameUI : MonoBehaviour
+    {
+        static readonly Color Panel = new Color(0.106f, 0.129f, 0.188f, 0.98f);
+        static readonly Color Accent = new Color(1f, 0.54f, 0.24f);
+        static readonly Color Muted = new Color(0.66f, 0.71f, 0.8f);
+        static readonly Color Gold = new Color(1f, 0.78f, 0.3f);
+
+        sealed class Card
+        {
+            public RectTransform rt, shine;
+            public CanvasGroup group;
+            public Button button;
+            public Image glow, frame, border, wash, iconBg, icon, flash;
+            public Image[] pips;
+            public Text rarity, title, level, desc, key;
+            public float hover, glowBase;
+            public bool legendary;
+            public Color tint;
+            public int pipFrom, pipTo;
+            public Vector2 home;
+        }
+
+        public static Color RarityColor(Rarity r) => r switch
+        {
+            Rarity.Nadir => new Color(0.35f, 0.66f, 1f),
+            Rarity.Destansi => new Color(0.74f, 0.42f, 1f),
+            Rarity.Efsanevi => new Color(1f, 0.76f, 0.26f),
+            _ => new Color(0.72f, 0.76f, 0.84f),
+        };
+
+        Image hpFill, hpLag, xpFill, vignette, bossFill;
+        Text modeText, hpText, levelText, timeText, killText, dashText, hintText, bannerText, bossName, dangerText, bossTimeText, altarText, promptText;
+        RectTransform bannerRt, bossBar, hud, strip;
+        CanvasGroup hudGroup;
+        Transform canvasRoot;
+        StatsPanel stats;
+        CharacterSelectUI select;
+        Minimap minimap;
+        SettingsPanel settings;
+        GameObject menuSettings;
+        KulShopPanel shop;
+        Button menuShop;
+        Text menuShopText;
+        int shownBalance = -1;
+        AchievementsPanel achievements;
+        CreditsPanel credits;
+        IntroSequence intro;
+        GameObject menuCredits, endCredits;
+        Button menuAch;
+        Text menuAchText;
+        int shownAch = -1;
+        RectTransform endAch;
+        Text fpsText;
+        float fpsTime;
+        int fpsFrames;
+        int lastDangerStep;
+        bool eliteWarned;
+        InputAction tab;
+        float hudShown;
+        CanvasGroup bannerGroup, choiceGroup;
+        GameObject choicePanel, pausePanel, endPanel;
+        RectTransform endDamage;
+        Text choiceTitle, choiceSub, endTitle, endSummary;
+        const float CardW = 340f;
+        RectTransform choiceTitleRt;
+        readonly List<Card> cards = new List<Card>();
+        InputAction pick1, pick2, pick3, restart;
+        float flash, hpLagValue = 1f;
+        Coroutine bannerRoutine;
+
+        void Awake()
+        {
+            var cfg = RunManager.Instance != null ? RunManager.Instance.Config : null;
+            if (cfg != null)
+            {
+                if (cfg.bodyFont) UiFactory.Font = cfg.bodyFont;
+                if (cfg.titleFont) UiFactory.TitleFont = cfg.titleFont;
+            }
+            GameSettings.Load();
+            GameSettings.Apply();
+            BuildEventSystem();
+            BuildCanvas();
+            foreach (var t in new[] { timeText, levelText, bannerText, bossName, endTitle, bossTimeText }) t.font = UiFactory.TitleFont;
+            minimap = new Minimap(hud, cfg);
+            stats = new StatsPanel(canvasRoot);
+            select = new CharacterSelectUI(canvasRoot, this);
+            fpsText = UiFactory.Text("Fps", canvasRoot, "", 16, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-240, 44), new Vector2(-24, 66), FontStyle.Normal);
+            fpsText.color = Muted;
+            var mb = UiFactory.Button("AyarlarDugmesi", canvasRoot, "Ayarlar", 22, new Color(0.75f, 0.78f, 0.85f), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-196, 24), new Vector2(-24, 68));
+            menuSettings = mb.gameObject;
+            settings = new SettingsPanel(canvasRoot);
+            mb.onClick.AddListener(settings.Open);
+            menuShop = UiFactory.Button("KulSunagiDugmesi", canvasRoot, "Kül Sunağı", 22, KulShopPanel.Ember, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-436, 24), new Vector2(-212, 68));
+            menuShopText = menuShop.GetComponentInChildren<Text>();
+            shop = new KulShopPanel(canvasRoot, KulBank.Shared);
+            menuShop.onClick.AddListener(shop.Open);
+            menuAch = UiFactory.Button("BasarimDugmesi", canvasRoot, "Başarımlar", 22, AchievementsPanel.Gold, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-676, 24), new Vector2(-452, 68));
+            menuAchText = menuAch.GetComponentInChildren<Text>();
+            achievements = new AchievementsPanel(canvasRoot, AchievementBook.Shared);
+            menuAch.onClick.AddListener(achievements.Open);
+            var cb = UiFactory.Button("JenerikDugmesi", canvasRoot, "Jenerik", 22, new Color(0.75f, 0.78f, 0.85f), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-856, 24), new Vector2(-692, 68));
+            menuCredits = cb.gameObject;
+            credits = new CreditsPanel(canvasRoot);
+            cb.onClick.AddListener(credits.Open);
+            intro = IntroSequence.TryCreate(canvasRoot);
+            settings.Closed += () =>
+            {
+                var r = RunManager.Instance;
+                if (r != null && r.IsPaused && !r.IsOver && !stats.IsOpen) pausePanel.SetActive(true);
+            };
+            tab = Key("<Keyboard>/tab", "<Gamepad>/select");
+            pick1 = Key("<Keyboard>/1", "<Keyboard>/numpad1");
+            pick2 = Key("<Keyboard>/2", "<Keyboard>/numpad2");
+            pick3 = Key("<Keyboard>/3", "<Keyboard>/numpad3");
+            restart = Key("<Keyboard>/r", "<Gamepad>/start");
+        }
+
+        void UpdateFps(float udt)
+        {
+            fpsText.gameObject.SetActive(GameSettings.ShowFps);
+            if (!GameSettings.ShowFps) return;
+            fpsTime += udt;
+            fpsFrames++;
+            if (fpsTime < 0.5f) return;
+            fpsText.text = $"{Mathf.RoundToInt(fpsFrames / fpsTime)} FPS";
+            fpsTime = 0f;
+            fpsFrames = 0;
+        }
+
+        static InputAction Key(string a, string b)
+        {
+            var act = new InputAction(binding: a);
+            act.AddBinding(b);
+            act.Enable();
+            return act;
+        }
+
+        void Start()
+        {
+            var run = RunManager.Instance;
+            run.PauseBlocker = () => settings.BlocksInput;
+            run.Revived += () =>
+            {
+                Banner("YENİDEN DOĞUŞ!", KulShopPanel.Ember, 1.6f, pulse: true);
+                GameAudio.Play("altar", 1f, 0f, 0.2f, 0.8f);
+            };
+            run.SkillEvolved += id =>
+            {
+                Banner($"EVRİM!  {EvolutionInfo.Title(id)}", EvoColor, 1.8f, pulse: true);
+                GameAudio.Play("altar", 1f, 0f, 0.2f, 0.7f);
+                GameAudio.Play("sparkle", 0.8f, 0f);
+                FollowCamera.Shake(0.35f);
+            };
+            run.ChoiceStarting += src => { if (src == ChoiceSource.LevelUp) { GameAudio.Play("levelup", 0.7f, 0f, 0.3f); GameAudio.Play("sparkle", 0.5f, 0.02f); } };
+            run.ChoiceOpened += o => GameAudio.Play("card_open", 0.5f, 0.02f, 0.2f);
+            run.ChoiceClosed += i => GameAudio.Play("ui_confirm", 0.7f, 0.02f);
+            run.PlayerHit += () => GameAudio.Play("player_hurt", 0.6f, 0.1f, 0.15f, 0.8f);
+            run.ShieldBlocked += () => GameAudio.Play("shield", 0.7f, 0.05f, 0.15f, 1.2f);
+            run.PauseChanged += p => GameAudio.Play(p ? "ui_click" : "ui_back", 0.6f, 0f);
+            run.RunEnded += won => GameAudio.Play(won ? "victory" : run.NewRecord ? "record" : "defeat", 0.9f, 0f, 1f);
+            if (BossDirector.Instance != null)
+            {
+                BossDirector.Instance.WarningStarted += () => GameAudio.Play("boss_warning", 0.9f, 0f, 2f);
+                BossDirector.Instance.BossDefeated += () => { GameAudio.Play("elite_death", 1f, 0f, 0.3f, 0.6f); GameAudio.Play("sparkle", 0.7f, 0f); };
+                BossDirector.Instance.MiniBossArrived += e => { GameAudio.Play("miniboss", 1f, 0f, 0.5f, 0.75f); GameAudio.Play("boss_warning", 0.5f, 0f, 2f, 1.3f); };
+            }
+            run.ChoiceStarting += src =>
+            {
+                if (stats.IsOpen) stats.Close();
+                var col = src == ChoiceSource.Altar ? AltarPurple : Gold;
+                Banner(src switch { ChoiceSource.Altar => "SUNAK KUTSAMASI!", ChoiceSource.Treasure => "HAZİNE!", _ => "SEVİYE ATLADIN!" }, col, 1.1f);
+                var fx = Effects.Instance;
+                var p = run.Player.transform.position;
+                if (fx)
+                {
+                    fx.Ring(p + Vector3.up * 0.1f, 7f, col, 0.7f, 0.5f, unscaled: true);
+                    fx.Ring(p + Vector3.up * 0.12f, 4f, Color.white, 0.45f, 0.3f, unscaled: true);
+                    fx.SparkCircle(p + Vector3.up * 0.5f, 1.2f, col, 36);
+                    fx.LightFlash(p + Vector3.up * 2f, col, 8f, 12f, 0.6f);
+                }
+            };
+            run.ChoiceOpened += o => StartCoroutine(OpenCards(o));
+            run.ChoiceClosed += i => { StartCoroutine(CloseCards(i)); RebuildStrip(); };
+            run.PauseChanged += p =>
+            {
+                if (!p && stats.IsOpen) stats.Close();
+                pausePanel.SetActive(p && !stats.IsOpen);
+            };
+            run.RunStarted += () =>
+            {
+                RebuildStrip();
+                Banner("HAYATTA KAL!", Gold, 1.2f);
+                hintText.gameObject.SetActive(true);
+            };
+            run.ShieldBlocked += () =>
+            {
+                var fx = Effects.Instance;
+                var p = run.Player.transform.position;
+                if (fx) { fx.Ring(p + Vector3.up * 1f, 3f, Gold, 0.35f, 1f); fx.Sparks(p + Vector3.up * 1.2f, Gold, 12); }
+            };
+            run.RunEnded += ShowEnd;
+            run.PlayerHit += () => { flash = Mathf.Max(flash, 0.35f); FollowCamera.Shake(0.22f); };
+            if (EnemyManager.Instance != null)
+                EnemyManager.Instance.SwarmWarning += (where, count) =>
+                {
+                    Banner($"SÜRÜ GELİYOR  ·  {where}", new Color(1f, 0.42f, 0.3f), 2.2f, pulse: true);
+                    GameAudio.Play("boss_warning", 0.55f, 0f, 1f, 1.35f);
+                    FollowCamera.Shake(0.2f);
+                };
+            run.HeavyHit += amount => { flash = 0.75f; FollowCamera.Shake(0.55f); GameAudio.Play("player_hurt", 0.9f, 0.05f, 0.2f, 0.6f); };
+            var boss = BossDirector.Instance;
+            if (boss != null)
+            {
+                boss.WarningStarted += () => Banner($"{boss.CurrentName.ToUpper()} UYANIYOR!", boss.CurrentKind == BossKind.KulEjderhasi ? new Color(1f, 0.5f, 0.12f) : new Color(1f, 0.3f, 0.25f), BossDirector.WarningTime, pulse: true);
+                boss.BossArrived += () =>
+                {
+                    bool dragon = boss.CurrentKind == BossKind.KulEjderhasi;
+                    bossName.text = boss.CurrentName.ToUpper();
+                    bossName.color = dragon ? new Color(1f, 0.78f, 0.5f) : new Color(0.9f, 0.75f, 1f);
+                    bossFill.color = dragon ? new Color(0.95f, 0.38f, 0.08f) : new Color(0.7f, 0.25f, 0.95f);
+                    bossBar.gameObject.SetActive(true);
+                    StartCoroutine(PopIn(bossBar, 0.4f));
+                };
+                boss.BossDefeated += () =>
+                {
+                    bossBar.gameObject.SetActive(false);
+                    eliteWarned = false; // sonsuz modda sıradaki boss için yine uyar
+                    bool endless = run.Mode == RunMode.Sonsuz;
+                    string fallen = boss.LastDefeatedName.ToUpper();
+                    if (endless) Banner($"{fallen} DÜŞTÜ!  SIRADAKİ DAHA GÜÇLÜ", Gold, 2.5f);
+                    else if (!boss.IsDefeated) Banner($"{fallen} DÜŞTÜ!  AMA YER SARSILIYOR...", Gold, 3f);
+                    else Banner($"{fallen} DÜŞTÜ!", Gold, 2.5f);
+                };
+                boss.MiniBossArrived += e => Banner($"{MiniName().ToUpper()} GELDİ!", new Color(1f, 0.6f, 0.2f), 1.8f, pulse: true);
+            }
+            var rd = RegionDirector.Instance;
+            if (rd != null)
+            {
+                rd.PortalOpened += () => Banner($"PORTAL AÇILDI  ·  {RegionInfo.Name(rd.NextRegion)}", RegionInfo.Palette(rd.NextRegion).accent, 2.2f, pulse: true);
+                rd.RegionChanged += r => { eliteWarned = false; lastDangerStep = SpawnSchedule.Step(run.Elapsed); };
+            }
+        }
+
+        void OnDestroy()
+        {
+            pick1.Dispose(); pick2.Dispose(); pick3.Dispose(); restart.Dispose(); tab.Dispose();
+            select?.Dispose();
+            settings?.Dispose();
+            shop?.Dispose();
+            achievements?.Dispose();
+            credits?.Dispose();
+        }
+
+        void Update()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return;
+            float udt = Time.unscaledDeltaTime;
+            settings.Update();
+            shop.Update();
+            achievements.Update();
+            credits.Update(udt);
+            intro?.Update(udt);
+            bool introOn = intro != null && intro.IsPlaying;
+            UpdateFps(udt);
+            bool menuFree = !run.Started && !settings.IsOpen && !shop.IsOpen && !achievements.IsOpen && !credits.IsOpen && !introOn;
+            menuCredits.SetActive(menuFree);
+            menuSettings.SetActive(menuFree);
+            menuShop.gameObject.SetActive(menuFree);
+            menuAch.gameObject.SetActive(menuFree);
+            if (menuFree && shownAch != AchievementBook.Shared.UnlockedCount)
+            {
+                shownAch = AchievementBook.Shared.UnlockedCount;
+                menuAchText.text = $"Başarımlar · {shownAch}/{AchievementInfo.All.Length}";
+            }
+            if (menuFree && shownBalance != KulBank.Shared.Balance)
+            {
+                shownBalance = KulBank.Shared.Balance;
+                menuShopText.text = $"Kül Sunağı · {shownBalance}";
+            }
+            minimap.SetVisible(GameSettings.Minimap);
+            if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput && !credits.BlocksInput && !introOn) select.Update();
+            stats.Update();
+            hudShown = Mathf.MoveTowards(hudShown, run.Started ? 1f : 0f, udt * 2.5f);
+            hudGroup.alpha = hudShown;
+            if (!run.Started || settings.BlocksInput) return;
+
+            if (tab.WasPressedThisFrame() && !run.IsOver && !run.IsChoosing)
+            {
+                if (stats.IsOpen) run.SetPaused(false);
+                else if (!run.IsPaused) { stats.Open(); run.SetPaused(true); }
+            }
+
+            if (run.CanChoose)
+            {
+                if (pick1.WasPressedThisFrame()) run.Choose(0);
+                else if (pick2.WasPressedThisFrame()) run.Choose(1);
+                else if (pick3.WasPressedThisFrame()) run.Choose(2);
+            }
+            if (run.IsOver && restart.WasPressedThisFrame()) run.Restart();
+
+            minimap.Update(run);
+
+            float hp = run.PlayerHealth.Fraction;
+            UiFactory.SetBar(hpFill, hp);
+            hpLagValue = hp > hpLagValue ? hp : Mathf.MoveTowards(hpLagValue, hp, udt * 0.5f);
+            UiFactory.SetBar(hpLag, hpLagValue);
+            hpText.text = $"{Mathf.CeilToInt(run.PlayerHealth.Current)} / {Mathf.RoundToInt(run.PlayerHealth.Max)}";
+            UiFactory.SetBar(xpFill, run.Xp.Fraction);
+            levelText.text = "Seviye " + run.Xp.Level;
+            timeText.text = Format(run.Elapsed);
+            modeText.text = run.Mode == RunMode.Sonsuz
+                ? (RunManager.EndlessRecord > 0f ? $"SONSUZ  ·  rekor {Format(Mathf.Max(RunManager.EndlessRecord, run.Elapsed))}" : "SONSUZ")
+                : $"BÖLÜM  ·  {Format(ModeRules.StageLength)}";
+            var region = RegionDirector.Instance;
+            if (region != null) modeText.text += $"  ·  {RegionInfo.Name(region.Current)}";
+            var bd = BossDirector.Instance;
+            if (bd != null)
+            {
+                if (bd.IsDefeated) bossTimeText.text = "";
+                else if (bd.HasArrived) bossTimeText.text = ""; // boss çubuğu adı zaten gösteriyor
+                else
+                {
+                    float left = bd.TimeUntilBoss(run.Elapsed);
+                    string nth = run.Mode == RunMode.Sonsuz && bd.Defeated > 0 ? $" #{bd.Defeated + 1}" : "";
+                    float mini = bd.NextMiniBossTime - run.Elapsed;
+                    bossTimeText.text = mini > 0f && mini < left
+                        ? $"{MiniName()}: {Format(mini)}   ·   {bd.CurrentName}{nth}: {Format(left)}"
+                        : $"{bd.CurrentName}{nth}: {Format(left)}";
+                    bossTimeText.color = left < 30f ? Color.Lerp(new Color(1f, 0.4f, 0.35f), Color.white, Mathf.PingPong(Time.unscaledTime * 2f, 1f)) : new Color(0.85f, 0.75f, 1f);
+                }
+            }
+            int altarsLeft = 0, altarsAll = Altar.All.Count;
+            Altar near = null;
+            var pp = run.Player.transform.position;
+            foreach (var a in Altar.All)
+            {
+                if (a.Used) continue;
+                altarsLeft++;
+                var ap = a.transform.position;
+                if ((new Vector2(ap.x - pp.x, ap.z - pp.z)).sqrMagnitude < Altar.Radius * Altar.Radius) near = a;
+            }
+            altarText.text = altarsAll > 0 ? $"Sunaklar  {altarsAll - altarsLeft} / {altarsAll}" : "";
+            bool portalPrompt = near == null && region != null && region.PortalOpen;
+            promptText.gameObject.SetActive((near != null || portalPrompt) && !run.IsChoosing);
+            if (portalPrompt)
+            {
+                var pp2 = region.PortalPosition;
+                float dist = new Vector2(pp2.x - pp.x, pp2.z - pp.z).magnitude;
+                promptText.text = $"Portal açık  →  {RegionInfo.Name(region.NextRegion)}  ·  {Mathf.RoundToInt(dist)} m  ·  içine gir";
+                promptText.color = RegionInfo.Palette(region.NextRegion).accent;
+            }
+            if (near != null)
+            {
+                promptText.text = $"{near.Title}  ·  yerinde dur  %{Mathf.RoundToInt(near.Charge * 100f)}";
+                promptText.color = near.Tint;
+            }
+            killText.text = "Öldürülen: " + run.Kills;
+            float hpMul = SpawnSchedule.HealthMultiplier(run.Elapsed);
+            int step = SpawnSchedule.Step(run.Elapsed);
+            float nextStep = (step + 1) * SpawnSchedule.StepLength - run.Elapsed;
+            dangerText.text = $"Düşman gücü x{hpMul:0.0}  ·  artış {Mathf.CeilToInt(nextStep)} sn";
+            if (step > lastDangerStep)
+            {
+                lastDangerStep = step;
+                if (step > 0 && !run.IsChoosing) Banner($"DÜŞMANLAR GÜÇLENDİ  x{hpMul:0.0}", new Color(1f, 0.45f, 0.3f), 1.1f);
+            }
+            if (!eliteWarned && bd != null && !bd.HasArrived && SpawnSchedule.Phase(run.Elapsed, bd.NextBossTime, false, false) == SpawnPhase.ElitesOnly)
+            {
+                eliteWarned = true;
+                Banner("SADECE ELİTLER GELİYOR — BOSS'A 1 DAKİKA", new Color(0.8f, 0.5f, 1f), 2f);
+            }
+            dangerText.color = Color.Lerp(new Color(1f, 0.85f, 0.6f), new Color(1f, 0.3f, 0.25f), Mathf.InverseLerp(1f, 5f, hpMul));
+            float dcd = run.Player.DashCooldownRemaining;
+            dashText.text = dcd > 0f ? $"Atılma {dcd:0.0} sn" : "Atılma hazır";
+
+            var boss = BossDirector.Instance;
+            if (boss != null && boss.Boss != null && bossBar.gameObject.activeSelf)
+                UiFactory.SetBar(bossFill, Mathf.Clamp01(boss.Boss.hp / boss.Boss.maxHp));
+
+            flash = Mathf.Max(0f, flash - udt);
+            vignette.color = new Color(0.9f, 0.05f, 0.05f, flash);
+            if (hintText.gameObject.activeSelf && run.Elapsed > 10f) hintText.gameObject.SetActive(false);
+
+            float now = Time.unscaledTime;
+            foreach (var c in cards)
+            {
+                if (!c.rt.gameObject.activeSelf) continue;
+                bool hovered = c.hover > 0f && run.CanChoose;
+                if (run.CanChoose) c.rt.localScale = Vector3.one * Mathf.Lerp(c.rt.localScale.x, hovered ? 1.07f : 1f, 1f - Mathf.Exp(-14f * udt));
+                // Hale: üzerine gelince güçlenir, efsanevide nabız gibi atar
+                float pulse = c.legendary ? 0.25f + Mathf.Sin(now * 4f) * 0.2f : 0f;
+                var gc = c.tint;
+                gc.a = Mathf.Clamp01(c.glowBase + pulse + (hovered ? 0.35f : 0f));
+                c.glow.color = gc;
+                // Yeni kazanılacak seviye noktaları yanıp söner
+                for (int p = c.pipFrom; p < c.pipTo && p < c.pips.Length; p++)
+                    c.pips[p].color = Color.Lerp(c.tint, Color.white, 0.5f + Mathf.Sin(now * 8f) * 0.5f);
+            }
+        }
+
+        /// <summary>Ara bossun bulunulan bölgedeki adı.</summary>
+        static string MiniName() => RegionInfo.MiniBossName(RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman);
+
+        static string Format(float t) => $"{(int)t / 60}:{(int)t % 60:00}";
+
+        static string SkillLine(RunManager run)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var kv in run.Skills) sb.Append(run.SkillName(kv.Key)).Append(' ').Append(run.Stats.IsEvolved(kv.Key) ? "EVR" : kv.Value.ToString()).Append("   ");
+            foreach (var kv in run.Stats.Levels) sb.Append(UpgradeOption.PassiveTitle(kv.Key)).Append(' ').Append(kv.Value).Append("   ");
+            return sb.ToString();
+        }
+
+        static readonly Color AltarPurple = new Color(0.8f, 0.5f, 1f);
+        static readonly Color EvoColor = new Color(1f, 0.32f, 0.5f);
+
+        /// <summary>Sol alttaki ikon şeridi: silahlar (seviye rozetli) ve eşyalar (adetli). Ayrıntılar Tab panelinde.</summary>
+        void RebuildStrip()
+        {
+            var run = RunManager.Instance;
+            var cfg = run.Config;
+            UiFactory.Clear(strip);
+            float x = 0f;
+            foreach (var kv in run.Skills)
+            {
+                var slot = UiFactory.Rect("Silah", strip, Vector2.zero, Vector2.zero, new Vector2(x, 56), new Vector2(x + 70, 126));
+                UiFactory.Sprite("Zemin", slot, cfg.cardFill, new Color(0.05f, 0.055f, 0.08f, 0.8f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+                UiFactory.Sprite("Ikon", slot, cfg.SkillIcon(kv.Key), Color.white, Vector2.zero, Vector2.one, new Vector2(6, 6), new Vector2(-6, -6));
+                bool evo = run.Stats.IsEvolved(kv.Key);
+                UiFactory.Sprite("Kenar", slot, cfg.cardBorder, evo ? EvoColor : new Color(1f, 0.6f, 0.3f, 0.7f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+                UiFactory.Title("Sv", slot, evo ? "EVR" : kv.Value.ToString(), evo ? 15 : 20, TextAnchor.LowerRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-5, 2)).color = Gold;
+                x += 78f;
+            }
+            x = 0f;
+            foreach (var id in run.Items.Items)
+            {
+                var slot = UiFactory.Rect("Esya", strip, Vector2.zero, Vector2.zero, new Vector2(x, 0), new Vector2(x + 48, 48));
+                var c = RarityColor(ItemInfo.RarityOf(id));
+                UiFactory.Sprite("Zemin", slot, cfg.cardFill, new Color(0.05f, 0.055f, 0.08f, 0.8f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+                UiFactory.Sprite("Ikon", slot, cfg.ItemIcon(id), Color.white, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
+                UiFactory.Sprite("Kenar", slot, cfg.cardBorder, c, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+                int count = run.Items.Count(id);
+                if (count > 1) UiFactory.Title("Adet", slot, count.ToString(), 15, TextAnchor.LowerRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-3, 0));
+                x += 53f;
+            }
+            var tip = UiFactory.Text("Tab", strip, "Tab: karakter", 16, TextAnchor.LowerLeft, Vector2.zero, Vector2.zero, new Vector2(0, 132), new Vector2(300, 156), FontStyle.Normal);
+            tip.color = Muted;
+        }
+
+        // ---------- Animasyonlar ----------
+
+        static IEnumerator Tween(float duration, Action<float> step)
+        {
+            for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+            {
+                step(t / duration);
+                yield return null;
+            }
+            step(1f);
+        }
+
+        static float EaseOutBack(float t)
+        {
+            const float c1 = 1.70158f, c3 = c1 + 1f;
+            return 1f + c3 * Mathf.Pow(t - 1f, 3f) + c1 * Mathf.Pow(t - 1f, 2f);
+        }
+
+        static float EaseOutCubic(float t) => 1f - Mathf.Pow(1f - t, 3f);
+
+        void Banner(string text, Color color, float hold, bool pulse = false)
+        {
+            if (RunManager.Instance != null && RunManager.Instance.IsOver) return;
+            if (bannerRoutine != null) StopCoroutine(bannerRoutine);
+            bannerRoutine = StartCoroutine(BannerRoutine(text, color, hold, pulse));
+        }
+
+        IEnumerator BannerRoutine(string text, Color color, float hold, bool pulse)
+        {
+            bannerText.text = text;
+            bannerText.color = color;
+            bannerRt.gameObject.SetActive(true);
+            yield return Tween(0.25f, t => { bannerGroup.alpha = t; bannerRt.localScale = Vector3.one * Mathf.LerpUnclamped(2.2f, 1f, EaseOutBack(t)); });
+            for (float t = 0f; t < hold; t += Time.unscaledDeltaTime)
+            {
+                if (pulse) bannerRt.localScale = Vector3.one * (1f + Mathf.Sin(t * 10f) * 0.04f);
+                yield return null;
+            }
+            yield return Tween(0.3f, t => { bannerGroup.alpha = 1f - t; bannerRt.localScale = Vector3.one * (1f + t * 0.15f); });
+            bannerRt.gameObject.SetActive(false);
+        }
+
+        static IEnumerator PopIn(RectTransform rt, float d)
+        {
+            yield return Tween(d, t => rt.localScale = new Vector3(Mathf.LerpUnclamped(0.2f, 1f, EaseOutBack(t)), 1f, 1f));
+        }
+
+        IEnumerator OpenCards(IReadOnlyList<UpgradeOption> options)
+        {
+            var run = RunManager.Instance;
+            switch (run.CurrentSource)
+            {
+                case ChoiceSource.Altar: choiceTitle.text = "Güç Sunağı"; choiceTitle.color = AltarPurple; choiceSub.text = "Sunağın lütfu: bir kutsama seç"; break;
+                case ChoiceSource.Treasure: choiceTitle.text = "Hazine!"; choiceTitle.color = Gold; choiceSub.text = "Yeni bir eşya buldun"; break;
+                default: choiceTitle.text = $"Seviye {run.Xp.Level}!"; choiceTitle.color = Gold; choiceSub.text = "Bir güçlendirme seç"; break;
+            }
+            choicePanel.SetActive(true);
+            for (int i = 0; i < cards.Count; i++)
+            {
+                var c = cards[i];
+                bool on = i < options.Count;
+                c.home = new Vector2((i - (options.Count - 1) / 2f) * (CardW + 50f), -20f);
+                c.rt.anchoredPosition = c.home;
+                c.rt.gameObject.SetActive(on);
+                c.hover = 0f;
+                c.button.interactable = on;
+                if (!on) continue;
+                Fill(c, options[i], i);
+                c.group.alpha = 0f;
+                c.rt.localScale = Vector3.one;
+            }
+            choiceGroup.alpha = 0f;
+            yield return Tween(0.18f, t => choiceGroup.alpha = t);
+            StartCoroutine(Tween(0.35f, t => { choiceTitleRt.localScale = Vector3.one * Mathf.LerpUnclamped(0.4f, 1f, EaseOutBack(t)); }));
+            for (int i = 0; i < options.Count && i < cards.Count; i++)
+            {
+                StartCoroutine(CardIn(cards[i]));
+                yield return Tween(0.08f, _ => { });
+            }
+        }
+
+        IEnumerator CardIn(Card c)
+        {
+            yield return Tween(0.42f, t =>
+            {
+                float e = EaseOutBack(t);
+                c.rt.anchoredPosition = c.home + new Vector2(0f, Mathf.LerpUnclamped(-420f, 0f, e));
+                c.rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.LerpUnclamped(8f, 0f, e));
+                c.group.alpha = Mathf.Clamp01(t * 2.5f);
+                c.icon.rectTransform.localScale = Vector3.one * Mathf.LerpUnclamped(0.3f, 1f, EaseOutBack(Mathf.Clamp01(t * 1.3f)));
+            });
+            StartCoroutine(Shine(c));
+        }
+
+        /// <summary>Kartın üstünden çapraz ışık bandı geçer; efsanevide tekrarlanır.</summary>
+        IEnumerator Shine(Card c)
+        {
+            do
+            {
+                c.shine.gameObject.SetActive(true);
+                yield return Tween(0.65f, t => c.shine.anchoredPosition = new Vector2(Mathf.Lerp(-320f, 320f, EaseOutCubic(t)), 0f));
+                c.shine.gameObject.SetActive(false);
+                if (!c.legendary) yield break;
+                for (float w = 0f; w < 1.6f && c.rt.gameObject.activeSelf; w += Time.unscaledDeltaTime) yield return null;
+            } while (c.legendary && c.rt.gameObject.activeSelf && RunManager.Instance.CanChoose);
+        }
+
+        IEnumerator CloseCards(int chosen)
+        {
+            for (int i = 0; i < cards.Count; i++)
+            {
+                var c = cards[i];
+                c.button.interactable = false;
+                if (!c.rt.gameObject.activeSelf) continue;
+                if (i == chosen) StartCoroutine(Tween(0.33f, t =>
+                {
+                    c.rt.localScale = Vector3.one * (1.06f + Mathf.Sin(t * Mathf.PI) * 0.12f);
+                    c.flash.color = new Color(1f, 1f, 1f, Mathf.Sin(t * Mathf.PI) * 0.55f);
+                    c.rt.anchoredPosition = c.home + new Vector2(0f, EaseOutCubic(t) * 60f);
+                    c.group.alpha = 1f - Mathf.Clamp01((t - 0.55f) / 0.45f);
+                }));
+                else StartCoroutine(Tween(0.25f, t =>
+                {
+                    c.rt.anchoredPosition = c.home + new Vector2(0f, -EaseOutCubic(t) * 260f);
+                    c.group.alpha = 1f - t;
+                }));
+            }
+            yield return Tween(0.33f, t => choiceGroup.alpha = 1f - Mathf.Clamp01((t - 0.4f) / 0.6f));
+            foreach (var c in cards) c.flash.color = Color.clear;
+            choicePanel.SetActive(false);
+        }
+
+        void Fill(Card c, UpgradeOption o, int i)
+        {
+            var cfg = RunManager.Instance.Config;
+            var tint = o.Kind == UpgradeKind.Heal ? new Color(0.4f, 0.92f, 0.5f) : o.Kind == UpgradeKind.Evolution ? EvoColor : RarityColor(o.Rarity);
+            bool single = RunManager.Instance.CurrentSource == ChoiceSource.Treasure;
+            c.tint = tint;
+            c.legendary = o.Rarity == Rarity.Efsanevi && o.Kind != UpgradeKind.Heal;
+            c.glowBase = o.Rarity switch { Rarity.Efsanevi => 0.55f, Rarity.Destansi => 0.42f, Rarity.Nadir => 0.3f, _ => 0.16f };
+            c.border.color = tint;
+            c.wash.color = new Color(tint.r, tint.g, tint.b, 0.32f);
+            c.iconBg.color = new Color(tint.r, tint.g, tint.b, 0.55f);
+
+            string kind = o.Kind switch
+            {
+                UpgradeKind.Skill => o.CurrentLevel == 0 ? "YENİ SİLAH" : "SİLAH",
+                UpgradeKind.Heal => "İKSİR",
+                UpgradeKind.Evolution => "SİLAH EVRİMİ",
+                UpgradeKind.Item => "EŞYA",
+                UpgradeKind.Boon => "KUTSAMA",
+                _ => "PASİF",
+            };
+            c.rarity.text = o.Kind == UpgradeKind.Heal || o.Kind == UpgradeKind.Evolution ? kind : $"{RarityInfo.Name(o.Rarity)}  ·  {kind}";
+            c.rarity.color = tint;
+
+            Sprite icon = o.Kind switch
+            {
+                UpgradeKind.Skill or UpgradeKind.Evolution => cfg.skillIcons != null && (int)o.Skill < cfg.skillIcons.Length ? cfg.skillIcons[(int)o.Skill] : null,
+                UpgradeKind.Passive => cfg.passiveIcons != null && (int)o.Passive < cfg.passiveIcons.Length ? cfg.passiveIcons[(int)o.Passive] : null,
+                UpgradeKind.Item => cfg.ItemIcon(o.Item),
+                UpgradeKind.Boon => cfg.BoonIcon(o.Boon),
+                _ => cfg.healIcon,
+            };
+            c.icon.sprite = icon;
+            c.icon.enabled = icon != null;
+            c.icon.preserveAspect = true;
+
+            c.title.text = o.Title;
+            c.desc.text = o.Description;
+            c.key.text = single ? "[ 1 ]  Al" : $"[ {i + 1} ]";
+
+            // Seviye noktaları: dolu (mevcut), yanıp sönen (kazanılacak), boş
+            int max = o.Kind == UpgradeKind.Skill ? SkillInfo.MaxLevel : o.Kind == UpgradeKind.Passive ? PlayerStats.PassiveMaxLevel : 0;
+            int target = o.Kind == UpgradeKind.Skill ? o.TargetLevel : o.CurrentLevel + 1;
+            c.pipFrom = o.CurrentLevel;
+            c.pipTo = target;
+            float spacing = 26f, startX = -(max - 1) * spacing / 2f;
+            for (int p = 0; p < c.pips.Length; p++)
+            {
+                bool on = p < max;
+                c.pips[p].gameObject.SetActive(on);
+                if (!on) continue;
+                c.pips[p].rectTransform.anchoredPosition = new Vector2(startX + p * spacing, 0f);
+                c.pips[p].color = p < o.CurrentLevel ? new Color(1f, 1f, 1f, 0.9f) : new Color(1f, 1f, 1f, 0.14f);
+            }
+            c.level.text = o.Kind switch
+            {
+                UpgradeKind.Heal => "Tek kullanımlık",
+                UpgradeKind.Item => o.CurrentLevel == 0 ? "Yeni eşya!" : $"Elinde {o.CurrentLevel} tane · yığılır",
+                UpgradeKind.Boon => "Kalıcı · sınırsız",
+                UpgradeKind.Evolution => $"{SkillInfo.Title(o.Skill)} evrimleşir",
+                _ => o.CurrentLevel == 0 ? "Yeni!" : $"Seviye {o.CurrentLevel} → {target}",
+            };
+            c.level.color = new Color(0.75f, 0.78f, 0.86f);
+        }
+
+        /// <summary>Zaferden sonra özet okunsun diye kısa bekleyip jeneriği akıt.</summary>
+        System.Collections.IEnumerator RollCredits()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            if (endPanel.activeSelf && !credits.IsOpen) credits.Open();
+        }
+
+        void ShowEnd(bool won)
+        {
+            var run = RunManager.Instance;
+            if (stats.IsOpen) stats.Close();
+            pausePanel.SetActive(false);
+            if (bannerRoutine != null) { StopCoroutine(bannerRoutine); bannerRoutine = null; }
+            bannerRt.gameObject.SetActive(false);
+            bool endless = run.Mode == RunMode.Sonsuz;
+            endTitle.text = won ? "ZAFER!" : endless ? (run.NewRecord ? "YENİ REKOR!" : "Öldün") : "Öldün";
+            endTitle.color = won || run.NewRecord ? Gold : new Color(1f, 0.45f, 0.45f);
+            var bdEnd = BossDirector.Instance;
+            string head = won ? (bdEnd != null ? $"{bdEnd.LastDefeatedName} yenildi!" : "Zafer!") : bdEnd != null && bdEnd.HasArrived ? $"{bdEnd.CurrentName} seni alt etti." : "Kül seni yuttu.";
+            if (endless)
+            {
+                int bosses = BossDirector.Instance != null ? BossDirector.Instance.Defeated : 0;
+                head = $"Sonsuz mod  ·  {Format(run.Elapsed)} dayandın  ·  {bosses} boss yendin\n" +
+                       (run.NewRecord ? "Yeni rekor!" : $"Rekor: {Format(RunManager.EndlessRecord)}");
+            }
+            endSummary.text = $"{head}\n{CharacterInfo.Name(run.Character)}  ·  Süre {Format(run.Elapsed)}  ·  Seviye {run.Xp.Level}  ·  {run.Kills} düşman  ·  {run.Items.Total} eşya  ·  <color=#FF9A48>+{run.KulEarned} Kül</color>";
+            BuildDamageTable(run);
+            BuildEndAchievements(run);
+            endCredits.SetActive(won);
+            if (won) StartCoroutine(RollCredits());
+            endPanel.SetActive(true);
+            var rt = (RectTransform)endTitle.transform;
+            StartCoroutine(Tween(0.5f, t => rt.localScale = Vector3.one * Mathf.LerpUnclamped(2f, 1f, EaseOutBack(t))));
+        }
+
+        /// <summary>Bitiş ekranında silah başına verilen hasar: en çoktan aza, çubuk ve yüzde ile.</summary>
+        /// <summary>Bu koşuda açılan başarımlar sağ sütunda; varsa hasar tablosu sola kayar.</summary>
+        void BuildEndAchievements(RunManager run)
+        {
+            UiFactory.Clear(endAch);
+            var list = run.NewAchievements;
+            bool any = list.Count > 0;
+            endDamage.offsetMin = new Vector2(any ? -620 : -400, -175);
+            endDamage.offsetMax = new Vector2(any ? 180 : 400, 125);
+            endAch.gameObject.SetActive(any);
+            if (!any) return;
+            var head = UiFactory.Text("Baslik", endAch, $"Yeni başarım  ·  +{run.AchievementKul} Kül", 22, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -36), Vector2.zero, FontStyle.Normal);
+            head.color = AchievementsPanel.Gold;
+            const int shown = 5;
+            float y = -50f;
+            for (int i = 0; i < list.Count && i < shown; i++)
+            {
+                var a = list[i];
+                var row = UiFactory.Image("Satir", endAch, new Color(1f, 0.78f, 0.3f, 0.08f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 42), new Vector2(0, y));
+                UiFactory.Image("Serit", row.transform, AchievementsPanel.Gold, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(3, 0));
+                UiFactory.Text("Ad", row.transform, AchievementInfo.Title(a), 20, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(14, 0), new Vector2(-90, 0)).color = Color.white;
+                UiFactory.Text("Odul", row.transform, $"+{AchievementInfo.Reward(a)}", 20, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-90, 0), new Vector2(-10, 0)).color = KulShopPanel.Ember;
+                y -= 48f;
+            }
+            if (list.Count > shown)
+                UiFactory.Text("Daha", endAch, $"+{list.Count - shown} başarım daha", 18, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 26), new Vector2(0, y), FontStyle.Normal).color = Muted;
+        }
+
+        void BuildDamageTable(RunManager run)
+        {
+            UiFactory.Clear(endDamage);
+            var cfg = run.Config;
+            var list = new List<SkillId>(run.Skills.Keys);
+            list.Sort((a, b) => run.DamageOf(b).CompareTo(run.DamageOf(a)));
+            float total = 0f, best = 1f;
+            foreach (var id in list) { total += run.DamageOf(id); best = Mathf.Max(best, run.DamageOf(id)); }
+            var head = UiFactory.Text("Baslik", endDamage, $"Verilen hasar  ·  {Short(total)}", 22, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -36), Vector2.zero, FontStyle.Normal);
+            head.color = Gold;
+            float y = -50f;
+            foreach (var id in list)
+            {
+                float d = run.DamageOf(id);
+                bool evo = run.Stats.IsEvolved(id);
+                var row = UiFactory.Rect("Satir", endDamage, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 40), new Vector2(0, y));
+                UiFactory.Sprite("Ikon", row, cfg.SkillIcon(id), Color.white, Vector2.zero, Vector2.zero, new Vector2(0, 2), new Vector2(36, 38));
+                var name = UiFactory.Text("Ad", row, $"{run.SkillName(id)}  {(evo ? "EVR" : run.LevelOf(id).ToString())}", 20, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), new Vector2(46, 0), new Vector2(300, 0), FontStyle.Normal);
+                name.color = evo ? EvoColor : Color.white;
+                UiFactory.Image("Zemin", row, new Color(1f, 1f, 1f, 0.08f), Vector2.zero, Vector2.zero, new Vector2(310, 12), new Vector2(620, 28));
+                float w = 310f * Mathf.Clamp01(d / best);
+                if (w > 1f) UiFactory.Image("Dolgu", row, evo ? EvoColor : new Color(1f, 0.6f, 0.3f, 0.9f), Vector2.zero, Vector2.zero, new Vector2(310, 12), new Vector2(310 + w, 28));
+                int pct = total > 0f ? Mathf.RoundToInt(d / total * 100f) : 0;
+                var val = UiFactory.Text("Deger", row, $"{Short(d)}  ·  %{pct}", 20, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-170, 0), Vector2.zero, FontStyle.Normal);
+                val.color = Muted;
+                y -= 44f;
+            }
+        }
+
+        /// <summary>12.345 → "12.3K", 1.234.567 → "1.2M".</summary>
+        public static string Short(float v)
+        {
+            if (v >= 1e6f) return (v / 1e6f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "M";
+            if (v >= 1e4f) return (v / 1e3f).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "K";
+            if (v >= 1e3f) return (v / 1e3f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "K";
+            return Mathf.RoundToInt(v).ToString();
+        }
+
+        // ---------- Kurulum ----------
+
+        static void BuildEventSystem()
+        {
+            if (FindAnyObjectByType<EventSystem>() != null) return;
+            var es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            DontDestroyOnLoad(es);
+        }
+
+        void BuildCanvas()
+        {
+            var canvasGo = new GameObject("Arayuz", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 10;
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 1f; // geniş ekranda yükseklik sabit: alt/üst taşmaz
+            var canvas0 = canvasGo.transform;
+            canvasRoot = canvas0;
+            vignette = UiFactory.Image("HasarFlas", canvas0, new Color(1, 0, 0, 0), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            hud = UiFactory.Fill("Hud", canvas0);
+            hudGroup = hud.gameObject.AddComponent<CanvasGroup>();
+            hudGroup.blocksRaycasts = false;
+            hudGroup.alpha = 0f;
+            var root = (Transform)hud;
+
+            var xpBg = UiFactory.Image("XpZemin", root, new Color(0, 0, 0, 0.55f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -14), Vector2.zero);
+            xpFill = UiFactory.Image("XpDolgu", xpBg.transform, new Color(0.3f, 0.82f, 0.95f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            levelText = UiFactory.Text("Seviye", root, "Seviye 1", 22, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-200, -50), new Vector2(200, -18));
+
+            var hpBg = UiFactory.Image("CanZemin", root, new Color(0, 0, 0, 0.6f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -60), new Vector2(364, -34));
+            hpLag = UiFactory.Image("CanGecikme", hpBg.transform, new Color(1f, 0.85f, 0.75f, 0.9f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            hpFill = UiFactory.Image("CanDolgu", hpBg.transform, new Color(0.9f, 0.25f, 0.28f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            hpText = UiFactory.Text("CanYazi", root, "100 / 100", 18, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -92), new Vector2(364, -62));
+
+            modeText = UiFactory.Text("Mod", root, "", 16, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -116), new Vector2(500, -94), FontStyle.Normal);
+            modeText.color = new Color(0.8f, 0.72f, 0.95f);
+            timeText = UiFactory.Text("Sure", root, "0:00", 40, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-250, -110), new Vector2(250, -48));
+            killText = UiFactory.Text("Olum", root, "Öldürülen: 0", 22, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-400, -64), new Vector2(-24, -30));
+            dangerText = UiFactory.Text("Tehlike", root, "Düşman gücü x1.0", 20, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-400, -94), new Vector2(-24, -64));
+            dashText = UiFactory.Text("Atilma", root, "Atılma hazır", 20, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-400, 20), new Vector2(-24, 60));
+            strip = UiFactory.Rect("Serit", root, Vector2.zero, Vector2.zero, new Vector2(24, 20), new Vector2(900, 180));
+            bossTimeText = UiFactory.Text("BossSuresi", root, "", 24, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-600, -146), new Vector2(600, -110));
+            altarText = UiFactory.Text("Sunaklar", root, "", 20, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-400, -124), new Vector2(-24, -94));
+            altarText.color = new Color(0.85f, 0.65f, 1f);
+            promptText = UiFactory.Text("SunakIstemi", root, "", 28, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-500, 170), new Vector2(500, 214));
+            promptText.gameObject.SetActive(false);
+            hintText = UiFactory.Text("Ipucu", root, "WASD hareket  ·  Boşluk zıpla (basılı tut: sürekli)  ·  Shift atıl  ·  Sağ tık + fare / Q-E kamera  ·  Tab karakter  ·  P duraklat",
+                22, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-800, 70), new Vector2(800, 110), FontStyle.Normal);
+            hintText.color = new Color(1f, 0.9f, 0.75f);
+
+            // Boss çubuğu
+            bossBar = UiFactory.Rect("BossCubugu", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-420, -176), new Vector2(420, -150));
+            var bossBg = UiFactory.Image("Zemin", bossBar, new Color(0, 0, 0, 0.7f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bossFill = UiFactory.Image("Dolgu", bossBg.transform, new Color(0.7f, 0.25f, 0.95f), Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3));
+            bossName = UiFactory.Text("Ad", bossBar, "KEMİK LORDU", 22, TextAnchor.LowerCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 2), new Vector2(0, 34));
+            bossName.color = new Color(0.9f, 0.75f, 1f);
+            bossBar.gameObject.SetActive(false);
+
+            root = canvas0;
+            // Bant (seviye atlama, boss uyarısı)
+            bannerRt = UiFactory.Rect("Bant", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-800, 170), new Vector2(800, 270));
+            bannerGroup = bannerRt.gameObject.AddComponent<CanvasGroup>();
+            bannerGroup.blocksRaycasts = false;
+            bannerText = UiFactory.Text("Yazi", bannerRt, "", 70, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var bo = bannerText.gameObject.AddComponent<Outline>();
+            bo.effectColor = new Color(0, 0, 0, 0.8f);
+            bo.effectDistance = new Vector2(3, -3);
+            bannerRt.gameObject.SetActive(false);
+
+            BuildChoicePanel(root);
+            BuildPausePanel(root);
+            BuildEndPanel(root);
+        }
+
+        void BuildChoicePanel(Transform root)
+        {
+            var cfg = RunManager.Instance.Config;
+            var bg = UiFactory.Image("KartPaneli", root, new Color(0.02f, 0.025f, 0.05f, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bg.raycastTarget = true;
+            choicePanel = bg.gameObject;
+            choiceGroup = choicePanel.AddComponent<CanvasGroup>();
+            choiceTitle = UiFactory.Title("Baslik", bg.transform, "Seviye atladın!", 64, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 280), new Vector2(600, 370));
+            choiceTitle.color = Gold;
+            choiceTitleRt = choiceTitle.rectTransform;
+            choiceSub = UiFactory.Text("Alt", bg.transform, "Bir güçlendirme seç", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 245), new Vector2(600, 280), FontStyle.Normal);
+            choiceSub.color = Muted;
+
+            const float W = CardW, H = 470f;
+            for (int i = 0; i < 3; i++)
+            {
+                float x = (i - 1) * (W + 50f);
+                var rt = UiFactory.Rect("Kart" + (i + 1), bg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x - W / 2, -H / 2 - 20), new Vector2(x + W / 2, H / 2 - 20));
+                var c = new Card { rt = rt, group = rt.gameObject.AddComponent<CanvasGroup>(), home = rt.anchoredPosition, pips = new Image[6] };
+
+                // Dış hale (kartın dışına taşar)
+                c.glow = UiFactory.Image("Hale", rt, Color.clear, Vector2.zero, Vector2.one, new Vector2(-46, -46), new Vector2(46, 46));
+                c.glow.sprite = cfg.cardGlow;
+                c.glow.type = Image.Type.Sliced;
+
+                // Gövde: koyu dolgu + ışık bandı için maske
+                c.frame = UiFactory.Image("Govde", rt, new Color(0.075f, 0.08f, 0.11f, 0.98f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                c.frame.sprite = cfg.cardFill;
+                c.frame.type = Image.Type.Sliced;
+                c.frame.raycastTarget = true;
+                c.frame.gameObject.AddComponent<RectMask2D>().softness = new Vector2Int(8, 8);
+                var body = c.frame.transform;
+
+                c.wash = UiFactory.Image("RenkYikamasi", body, Color.clear, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-260, -330), new Vector2(260, 120));
+                c.wash.sprite = cfg.circleSoft;
+
+                c.rarity = UiFactory.Title("Nadirlik", body, "", 17, TextAnchor.UpperCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -46), new Vector2(-16, -16));
+                c.iconBg = UiFactory.Image("IkonZemin", body, Color.clear, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-115, -275), new Vector2(115, -45));
+                c.iconBg.sprite = cfg.circleSoft;
+                c.icon = UiFactory.Image("Ikon", body, Color.white, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-82, -242), new Vector2(82, -78));
+
+                c.title = UiFactory.Title("Ad", body, "", 30, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(12, -322), new Vector2(-12, -278));
+                var pipRow = UiFactory.Rect("Noktalar", body, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -342), new Vector2(0, -342));
+                for (int p = 0; p < 6; p++)
+                {
+                    var pip = UiFactory.Image("Nokta" + p, pipRow, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-8, -8), new Vector2(8, 8));
+                    pip.sprite = cfg.pip;
+                    c.pips[p] = pip;
+                }
+                c.level = UiFactory.Text("Seviye", body, "", 17, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(12, -378), new Vector2(-12, -354), FontStyle.Normal);
+                c.desc = UiFactory.Text("Aciklama", body, "", 20, TextAnchor.UpperCenter, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 34), new Vector2(-18, -382), FontStyle.Normal);
+                c.desc.resizeTextForBestFit = true; // uzun metin tuş etiketine taşmasın, küçülsün
+                c.desc.resizeTextMinSize = 13;
+                c.desc.resizeTextMaxSize = 20;
+                c.desc.verticalOverflow = VerticalWrapMode.Truncate;
+                c.desc.color = new Color(0.88f, 0.9f, 0.95f);
+                c.key = UiFactory.Title("Tus", body, "", 16, TextAnchor.LowerCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 8), new Vector2(0, 30));
+                c.key.color = Muted;
+
+                c.shine = UiFactory.Rect("IsikBandi", body, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-55, -420), new Vector2(55, 420));
+                var shineImg = c.shine.gameObject.AddComponent<Image>();
+                shineImg.sprite = cfg.shineBand;
+                shineImg.color = new Color(1f, 1f, 1f, 0.22f);
+                shineImg.raycastTarget = false;
+                c.shine.localRotation = Quaternion.Euler(0f, 0f, -18f);
+                c.shine.gameObject.SetActive(false);
+
+                c.flash = UiFactory.Image("SecimParlamasi", body, Color.clear, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+                // Kenarlık en üstte
+                c.border = UiFactory.Image("Kenar", rt, Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                c.border.sprite = cfg.cardBorder;
+                c.border.type = Image.Type.Sliced;
+
+                var b = rt.gameObject.AddComponent<Button>();
+                b.targetGraphic = c.frame;
+                var colors = b.colors;
+                colors.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
+                colors.disabledColor = Color.white;
+                b.colors = colors;
+                c.button = b;
+                var hover = rt.gameObject.AddComponent<CardHover>();
+                hover.Changed = h => c.hover = h ? 1f : 0f;
+                int index = i;
+                b.onClick.AddListener(() => RunManager.Instance.Choose(index));
+                cards.Add(c);
+            }
+            choicePanel.SetActive(false);
+        }
+
+        void BuildPausePanel(Transform root)
+        {
+            var bg = UiFactory.Image("DuraklatPaneli", root, new Color(0.04f, 0.055f, 0.08f, 0.75f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bg.raycastTarget = true;
+            pausePanel = bg.gameObject;
+            var pt = UiFactory.Title("Baslik", bg.transform, "DURAKLATILDI", 64, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 110), new Vector2(600, 200));
+            pt.color = Gold;
+            var c = new Vector2(0.5f, 0.5f);
+            var b = UiFactory.Button("Devam", bg.transform, "Devam (P)", 28, Accent, c, c, new Vector2(-170, 30), new Vector2(170, 90));
+            b.onClick.AddListener(() => RunManager.Instance.SetPaused(false));
+            var s = UiFactory.Button("Ayarlar", bg.transform, "Ayarlar", 24, new Color(0.95f, 0.8f, 0.45f), c, c, new Vector2(-170, -40), new Vector2(170, 14));
+            s.onClick.AddListener(() => { pausePanel.SetActive(false); settings.Open(); });
+            var m = UiFactory.Button("Secim", bg.transform, "Seçim ekranına dön", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -110), new Vector2(170, -56));
+            m.onClick.AddListener(() => RunManager.Instance.Restart());
+            var q = UiFactory.Button("Cik", bg.transform, "Oyundan çık", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -180), new Vector2(170, -126));
+            q.onClick.AddListener(() => RunManager.Instance.Quit());
+            pausePanel.SetActive(false);
+        }
+
+        void BuildEndPanel(Transform root)
+        {
+            var bg = UiFactory.Image("SonPaneli", root, new Color(0.04f, 0.055f, 0.08f, 0.85f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bg.raycastTarget = true;
+            endPanel = bg.gameObject;
+            endTitle = UiFactory.Text("Baslik", bg.transform, "", 72, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 250), new Vector2(600, 350));
+            endSummary = UiFactory.Text("Ozet", bg.transform, "", 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-800, 135), new Vector2(800, 245), FontStyle.Normal);
+            endSummary.color = Muted;
+            endDamage = UiFactory.Rect("Hasar", bg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-400, -175), new Vector2(400, 125));
+            endAch = UiFactory.Rect("Basarimlar", bg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(240, -175), new Vector2(620, 125));
+            var b = UiFactory.Button("Tekrar", bg.transform, "Yeniden dene (R)", 28, Accent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-170, -250), new Vector2(170, -190));
+            b.onClick.AddListener(() => RunManager.Instance.Restart());
+            var q = UiFactory.Button("Cik", bg.transform, "Oyundan çık", 24, new Color(0.75f, 0.78f, 0.85f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-170, -326), new Vector2(170, -270));
+            q.onClick.AddListener(() => RunManager.Instance.Quit());
+            var jc = UiFactory.Button("Jenerik", bg.transform, "Jenerik", 24, new Color(1f, 0.8f, 0.4f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-170, -402), new Vector2(170, -346));
+            jc.onClick.AddListener(() => credits.Open());
+            endCredits = jc.gameObject;
+            endPanel.SetActive(false);
+        }
+    }
+
+    /// <summary>Kartın üstüne fare gelince haber verir.</summary>
+    public sealed class CardHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public Action<bool> Changed;
+        public void OnPointerEnter(PointerEventData e) => Changed?.Invoke(true);
+        public void OnPointerExit(PointerEventData e) => Changed?.Invoke(false);
+    }
+}
