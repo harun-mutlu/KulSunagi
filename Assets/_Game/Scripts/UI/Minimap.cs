@@ -107,8 +107,8 @@ namespace KulSunagi
             foreach (var a in Altar.All)
             {
                 var c = a.Tint;
-                if (a.Used) c = new Color(c.r * 0.4f, c.g * 0.4f, c.b * 0.4f, 0.6f);
-                Place(Dot(markers, m++, content), a.transform.position, c, a.Used ? 9f : 14f);
+                if (a.Used || !a.IsAwake) c = new Color(c.r * 0.4f, c.g * 0.4f, c.b * 0.4f, 0.6f);
+                Place(Dot(markers, m++, content), a.transform.position, c, a.Used || !a.IsAwake ? 9f : 14f);
             }
             if (ChestManager.Instance)
             {

@@ -44,6 +44,29 @@ namespace KulSunagi.Tests
         }
 
         [Test]
+        public void DoluEsyaTekrarCikmaz()
+        {
+            var rng = new System.Random(7);
+            var inv = new Inventory();
+            foreach (var id in ItemInfo.All) for (int k = 0; k < ItemInfo.MaxStack; k++) if (id != ItemId.Arbalet) inv.Add(id);
+            for (int i = 0; i < 200; i++)
+                Assert.AreEqual(ItemId.Arbalet, ItemInfo.Roll(rng, 0f, inv.Count), "yalnız boş yeri olan eşya çıkar");
+            for (int k = 0; k < ItemInfo.MaxStack; k++) inv.Add(ItemId.Arbalet);
+            Assert.IsNull(ItemInfo.Roll(rng, 0f, inv.Count), "hepsi doluysa eşya yok");
+        }
+
+        [Test]
+        public void SunaklarBolgeyeYayilir()
+        {
+            var slots = new System.Collections.Generic.HashSet<int>();
+            for (int i = 0; i < 8; i++) slots.Add(Altar.SlotOf(i, 8));
+            Assert.AreEqual(8, slots.Count, "her sunağın ayrı sırası var");
+            Assert.Less(Altar.WakeDelay(0), 15f, "ilk sunak hemen uyanır");
+            Assert.Less(Altar.WakeDelay(7), 150f, "sonuncusu bölgenin ilk yarısında uyanır");
+            Assert.Greater(Altar.WakeDelay(7), 100f, "hepsi aynı anda değil");
+        }
+
+        [Test]
         public void SilahlarArasiFarkAzaldi()
         {
             // En üst seviyede Yıldırım'ın tek vuruşu, dönen bıçağın 2.5 katından az olsun

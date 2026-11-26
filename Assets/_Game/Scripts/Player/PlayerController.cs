@@ -26,6 +26,7 @@ namespace KulSunagi
         Animator anim;
         InputAction move, jump, dash;
         float vy, dashTimer, dashCd, airTime;
+        int airJumpsUsed;
         Vector3 lastDir = Vector3.forward;
 
         static readonly int CastHash = Animator.StringToHash("Cast");
@@ -142,9 +143,23 @@ namespace KulSunagi
 
             bool grounded = cc.isGrounded;
             if (grounded && vy < 0f) vy = -2f;
+            var stats = run != null ? run.Stats : null;
+            float jumpV = JumpVelocity * (stats != null ? stats.JumpSpeedMul : 1f);
+            if (grounded) airJumpsUsed = 0;
             // Boşluk basılı tutulursa her yere değişte yeniden zıplar.
-            if (grounded && jump.IsPressed()) vy = JumpVelocity;
+            if (grounded && jump.IsPressed()) vy = jumpV;
+            else if (!grounded && airTime > 0.08f && jump.WasPressedThisFrame() && stats != null && airJumpsUsed < stats.AirJumps)
+            {
+                // Kanatlı Çizme: havada ek zıplama
+                airJumpsUsed++;
+                vy = jumpV * 0.9f;
+                var fx = Effects.Instance;
+                if (fx) fx.Ring(transform.position + Vector3.up * 0.1f, 1.4f, new Color(0.75f, 0.9f, 1f), 0.3f, 0.3f);
+                GameAudio.Play("dash", 0.4f, 0.1f);
+            }
             vy -= Gravity * dt;
+            // Uzun Atlayış: havadayken daha hızlı ilerle
+            if (airTime > 0.08f && stats != null) speed *= stats.AirSpeedMul;
 
             cc.Move((dir * speed + Vector3.up * vy) * dt);
 

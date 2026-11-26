@@ -10,12 +10,16 @@ namespace KulSunagi
         public Mode mode;
         public Transform body;
         public Transform wingLeft, wingRight;
+        /// <summary>Kurt Şövalye: kodla eklenen kalça kemikleri (bacaklar bunlara bağlı).</summary>
+        public Transform legLeft, legRight;
         public float hopSpeed = 7f;
         public float flyHeight = 1.4f;
 
         Enemy enemy;
-        Vector3 bodyBase;
-        float phase;
+        Vector3 bodyBase, lastPos;
+        float phase, gait, pace, lean;
+        /// <summary>Bir tam adım döngüsünde (sol + sağ) alınan yol, metre.</summary>
+        const float Stride = 2.6f;
 
         void Awake()
         {
@@ -26,6 +30,11 @@ namespace KulSunagi
         void OnEnable()
         {
             phase = Random.value * 10f;
+            gait = phase;
+            pace = lean = 0f;
+            lastPos = transform.position;
+            if (legLeft) legLeft.localRotation = Quaternion.identity;
+            if (legRight) legRight.localRotation = Quaternion.identity;
             if (body)
             {
                 body.localScale = Vector3.one;
@@ -41,13 +50,7 @@ namespace KulSunagi
 
             if (mode == Mode.Knight)
             {
-                // Kurt Şövalye: ağır adımlarla sallanır; gerilirken geriye yaslanır, atılırken öne eğilir
-                if (dying) { body.localPosition = bodyBase; return; }
-                float c = enemy != null ? enemy.charge : 0f;
-                float lean = c < 0f ? -14f : c > 0f ? 22f : 0f;
-                float step = Mathf.Sin(t * hopSpeed);
-                body.localPosition = bodyBase + Vector3.up * (Mathf.Abs(step) * (c != 0f ? 0.02f : 0.1f));
-                body.localRotation = Quaternion.Slerp(body.localRotation, Quaternion.Euler(lean, 0f, c != 0f ? 0f : step * 5f), 0.25f);
+                KnightGait(dying, t);
                 return;
             }
 
@@ -82,6 +85,47 @@ namespace KulSunagi
                 if (wingLeft) wingLeft.localRotation = Quaternion.Euler(0f, 0f, flap);
                 if (wingRight) wingRight.localRotation = Quaternion.Euler(0f, 0f, -flap);
             }
+        }
+
+        /// <summary>
+        /// Kurt Şövalye yürüyüşü: adım hızı gerçek yürüme hızından gelir (kaymaz). Bacaklar kalçadan öne-arkaya
+        /// salınır, gövde her adımda yükselip alçalır, ağırlık basan bacağa kayar, omuzlar ters döner.
+        /// Hücumda koşar ve öne eğilir; gerilirken durup geriye yaslanır.
+        /// </summary>
+        void KnightGait(bool dying, float t)
+        {
+            float dt = Time.deltaTime;
+            var pos = transform.position;
+            if (dying || dt <= 0f)
+            {
+                lastPos = pos;
+                if (dying)
+                {
+                    body.localPosition = bodyBase;
+                    if (legLeft) legLeft.localRotation = Quaternion.identity;
+                    if (legRight) legRight.localRotation = Quaternion.identity;
+                }
+                return;
+            }
+            float moved = new Vector2(pos.x - lastPos.x, pos.z - lastPos.z).magnitude;
+            lastPos = pos;
+            float speed = moved > 3f ? 0f : moved / dt; // havuzdan yeniden doğunca sıçrama sayılmasın
+            pace = Mathf.Lerp(pace, speed, 1f - Mathf.Exp(-10f * dt));
+            gait += pace / Stride * Mathf.PI * 2f * dt;
+
+            float c = enemy != null ? enemy.charge : 0f;
+            float walk = c < 0f ? 0f : Mathf.Clamp01(pace / 2.2f);
+            float s = Mathf.Sin(gait), co = Mathf.Cos(gait);
+            float swing = s * (c > 0f ? 34f : 25f) * walk;
+            if (legLeft) legLeft.localRotation = Quaternion.Euler(swing, 0f, 0f);
+            if (legRight) legRight.localRotation = Quaternion.Euler(-swing, 0f, 0f);
+
+            // Bacaklar dikken gövde en yüksekte; durunca hafif nefes
+            float bob = Mathf.Abs(co) * 0.09f * walk + Mathf.Sin(t * 1.7f) * 0.025f * (1f - walk);
+            body.localPosition = bodyBase + Vector3.up * bob;
+            float target = c < 0f ? -14f : c > 0f ? 24f : 7f * walk;
+            lean = Mathf.Lerp(lean, target, 1f - Mathf.Exp(-8f * dt));
+            body.localRotation = Quaternion.Euler(lean, s * 6f * walk, -s * 4f * walk);
         }
     }
 }

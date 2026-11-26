@@ -269,6 +269,77 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>Play modunda deneme: oyuncu canı çok yüksek (ölmesin), 4. seviye silah.</summary>
+        /// <summary>Kurt Şövalye prefabının köşe dağılımı: her yükseklik bandında x doluluğu (bacak arası boşluğu bulmak için).</summary>
+        public static string KurtGeometri()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Data/Prefabs/KurtSovalye.prefab");
+            var sb = new StringBuilder();
+            float minX = 9, maxX = -9, minZ = 9, maxZ = -9, maxY = 0; int total = 0;
+            var pts = new List<Vector3>();
+            foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var m = mf.sharedMesh; if (m == null) continue;
+                var tr = prefab.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                foreach (var v in m.vertices) pts.Add(tr.MultiplyPoint3x4(v));
+                sb.Append(mf.name).Append(" v=").Append(m.vertexCount).Append(" sub=").Append(m.subMeshCount).Append(" | ");
+            }
+            foreach (var smr in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true)) sb.Append("SKIN ").Append(smr.name).Append(" | ");
+            foreach (var v in pts) { minX = Mathf.Min(minX, v.x); maxX = Mathf.Max(maxX, v.x); minZ = Mathf.Min(minZ, v.z); maxZ = Mathf.Max(maxZ, v.z); maxY = Mathf.Max(maxY, v.y); total++; }
+            sb.Append($"x[{minX:F2},{maxX:F2}] z[{minZ:F2},{maxZ:F2}] ymax {maxY:F2} n {total} || ");
+            for (float y = 0f; y < maxY; y += 0.15f)
+            {
+                var row = new char[30];
+                for (int i = 0; i < 30; i++) row[i] = '.';
+                float zs = 0; int zc = 0;
+                foreach (var v in pts)
+                {
+                    if (v.y < y || v.y >= y + 0.15f) continue;
+                    int i = Mathf.Clamp((int)((v.z + 1.5f) / 3f * 30f), 0, 29);
+                    row[i] = '#'; zs += v.z; zc++;
+                }
+                sb.Append($"y{y:F2} {new string(row)} Z || ");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Bir prefabı sahne dışında geçici kamerayla önden/yandan çizip PNG kaydeder (edit modunda, sahneyi kirletmeden).</summary>
+        public static string PrefabResmi(string prefabPath, string outPath, float yaw, float legSwing = 0f)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null) return "prefab yok";
+            var go = (GameObject)Object.Instantiate(prefab, new Vector3(5000f, 0f, 5000f), Quaternion.Euler(0f, yaw, 0f));
+            go.hideFlags = HideFlags.HideAndDontSave;
+            foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) mb.enabled = false;
+            var pa = go.GetComponent<ProceduralAnim>();
+            if (pa && pa.legLeft) { pa.legLeft.localRotation = Quaternion.Euler(legSwing, 0f, 0f); pa.legRight.localRotation = Quaternion.Euler(-legSwing, 0f, 0f); }
+            var lightGo = new GameObject("tmpLight") { hideFlags = HideFlags.HideAndDontSave };
+            var li = lightGo.AddComponent<Light>(); li.type = LightType.Directional; li.intensity = 1.6f;
+            lightGo.transform.rotation = Quaternion.Euler(35f, yaw + 160f, 0f);
+            var camGo = new GameObject("tmpCam") { hideFlags = HideFlags.HideAndDontSave };
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.35f, 0.38f, 0.42f);
+            cam.orthographic = true; cam.orthographicSize = 1.8f;
+            cam.transform.position = new Vector3(5000f, 1.5f, 5000f) + new Vector3(0f, 0f, -10f);
+            cam.transform.rotation = Quaternion.identity;
+            var rt = new RenderTexture(512, 512, 24);
+            cam.targetTexture = rt; cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(512, 512, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 512, 512), 0, 0); tex.Apply();
+            System.IO.File.WriteAllBytes(outPath, tex.EncodeToPNG());
+            RenderTexture.active = null; cam.targetTexture = null;
+            Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
+            Object.DestroyImmediate(go); Object.DestroyImmediate(camGo); Object.DestroyImmediate(lightGo);
+            return "kaydedildi " + outPath;
+        }
+
+        public static string KurtResimleri()
+        {
+            var p = "Assets/_Game/Data/Prefabs/KurtSovalye.prefab";
+            return PrefabResmi(p, "D:/OyunGelistirme/Proje/komut/kurt_on.png", 180f) + " / "
+                 + PrefabResmi(p, "D:/OyunGelistirme/Proje/komut/kurt_yan.png", 90f, 25f);
+        }
+
         public static string Olumsuz()
         {
             var h = RunManager.Instance.PlayerHealth;
@@ -624,6 +695,16 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>Play modunda deneme için: tüm skiller 3. seviye, süre boss uyarısının hemen öncesi.</summary>
+        /// <summary>Alev İzi'ni 5. seviyeye çıkarır (görsel kontrol).</summary>
+        public static string AlevVer()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+            skills[SkillId.Alev] = 5;
+            return "Alev 5";
+        }
+
         public static string TumSkillerVeBoss()
         {
             var run = RunManager.Instance;

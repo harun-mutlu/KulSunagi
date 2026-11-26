@@ -3,29 +3,40 @@ using UnityEngine;
 
 namespace KulSunagi
 {
-    /// <summary>Alev İzi: oyuncu yürüdükçe yere yanan kor lekeleri bırakır; lekelerin üstündeki düşmanlar yarım saniyede bir yanar.</summary>
+    /// <summary>
+    /// Alev İzi: oyuncunun arkasında kesintisiz yanan bir kor şeridi. Hasar, şerit boyunca bırakılan
+    /// görünmez lekelerle hesaplanır (üstündeki düşmanlar yarım saniyede bir yanar); görüntü, lekelerin
+    /// merkezlerinden geçen tek parça şerittir. Yanıp sönme yok: kuyruk yavaşça kısalarak söner.
+    /// </summary>
     public sealed class FlameTrailSkill : MonoBehaviour
     {
-        static readonly Color Fire = new Color(1f, 0.3f, 0.02f);
-        static readonly Color Core = new Color(1f, 0.55f, 0.1f);
-        const int Segments = 24;
+        static readonly Color Fire = new Color(1f, 0.28f, 0.02f);
+        static readonly Color Core = new Color(1f, 0.62f, 0.15f);
+        /// <summary>Şeridin son lekesi, ömrünün bu son kesrinde bir sonrakine doğru kısalarak söner.</summary>
+        const float TailShrink = 0.3f;
 
         sealed class Patch
         {
-            public LineRenderer disc, rim;
             public Vector3 pos;
-            public float radius, life, maxLife, damage, phase;
+            public float radius, life, maxLife, damage;
+        }
+
+        sealed class Strip
+        {
+            public LineRenderer glow, core;
         }
 
         readonly List<Patch> live = new List<Patch>();
         readonly Stack<Patch> pool = new Stack<Patch>();
+        readonly List<Strip> strips = new List<Strip>();
         readonly List<Enemy> hits = new List<Enemy>(64);
         readonly HashSet<Enemy> burned = new HashSet<Enemy>();
+        readonly List<Vector3> points = new List<Vector3>(64);
         Vector3 lastDrop;
-        float sinceDrop = 99f, tick;
+        float sinceDrop = 99f, tick, lastRadius = 1.4f;
         Transform root;
 
-        void Awake() => root = new GameObject("AlevIzleri").transform;
+        void Awake() => root = new GameObject("AlevIzi").transform;
 
         void Update()
         {
@@ -38,105 +49,134 @@ namespace KulSunagi
             {
                 var p = live[i];
                 p.life -= dt;
-                if (p.life <= 0f)
-                {
-                    p.disc.enabled = p.rim.enabled = false;
-                    live.RemoveAt(i);
-                    pool.Push(p);
-                    continue;
-                }
-                float k = p.life / p.maxLife;
-                float fade = Mathf.Clamp01(k * 3f) * Mathf.Clamp01((p.maxLife - p.life) * 6f);
-                float flick = 0.75f + 0.25f * Mathf.Sin(Time.time * 11f + p.phase);
-                var c = Fire * (0.6f * fade * flick);
-                c.a = 1f;
-                p.disc.startColor = p.disc.endColor = c;
-                var r = Core * (0.9f * fade * flick);
-                r.a = 1f;
-                p.rim.startColor = p.rim.endColor = r;
+                if (p.life <= 0f) { live.RemoveAt(i); pool.Push(p); }
             }
 
-            if (dt <= 0f || run.IsOver) return;
             int level = run.LevelOf(SkillId.Alev);
-            if (level == 0) return;
-            var s = run.Stats;
-
+            bool active = level > 0 && !run.IsOver;
             var pos = run.Player.transform.position;
             pos.y = 0f;
-            float radius = FlameStats.Radius(level, s.AreaMul) * s.EvoArea(SkillId.Alev);
-            sinceDrop += dt;
-            if (FlameStats.ShouldDrop((pos - lastDrop).magnitude, sinceDrop, radius))
+
+            if (active && dt > 0f)
             {
-                lastDrop = pos;
-                sinceDrop = 0f;
-                if (live.Count >= FlameStats.MaxPatches) Recycle(live[0], 0);
-                Drop(pos, radius, FlameStats.Duration(level) * s.DurationMul, FlameStats.Damage(level) * s.SkillDamageMul(SkillId.Alev));
+                var s = run.Stats;
+                float radius = FlameStats.Radius(level, s.AreaMul) * s.EvoArea(SkillId.Alev);
+                lastRadius = radius;
+                sinceDrop += dt;
+                if (FlameStats.ShouldDrop((pos - lastDrop).magnitude, sinceDrop, radius))
+                {
+                    lastDrop = pos;
+                    sinceDrop = 0f;
+                    if (live.Count >= FlameStats.MaxPatches) { pool.Push(live[0]); live.RemoveAt(0); }
+                    Drop(pos, radius, FlameStats.Duration(level) * s.DurationMul, FlameStats.Damage(level) * s.SkillDamageMul(SkillId.Alev));
+                }
             }
 
+            Draw(active ? pos : (Vector3?)null);
+
+            if (!active || dt <= 0f) return;
             tick -= dt;
             if (tick > 0f) return;
             tick = FlameStats.TickInterval;
             burned.Clear();
             var fx = Effects.Instance;
-            foreach (var p in live)
+            for (int i = 0; i < live.Count; i++)
             {
+                var p = live[i];
                 enemies.Within(p.pos, p.radius, hits);
                 foreach (var e in hits)
                     if (burned.Add(e)) enemies.Damage(e, p.damage, Vector3.zero, SkillId.Alev);
-                if (fx)
+                // Kıvılcımlar seyrek: her tikte lekelerin üçte birinden
+                if (fx && (i % 3) == (Time.frameCount % 3))
                 {
-                    var o = Random.insideUnitCircle * p.radius * 0.8f;
-                    fx.Sparks(p.pos + new Vector3(o.x, 0.15f, o.y), Core, 3);
+                    var o = Random.insideUnitCircle * p.radius * 0.6f;
+                    fx.Sparks(p.pos + new Vector3(o.x, 0.15f, o.y), Core, 2);
                 }
             }
         }
 
-        void Recycle(Patch p, int index)
-        {
-            p.disc.enabled = p.rim.enabled = false;
-            live.RemoveAt(index);
-            pool.Push(p);
-        }
-
         void Drop(Vector3 pos, float radius, float duration, float damage)
         {
-            var p = pool.Count > 0 ? pool.Pop() : Create();
+            var p = pool.Count > 0 ? pool.Pop() : new Patch();
             p.pos = pos;
             p.radius = radius;
             p.life = p.maxLife = duration;
             p.damage = damage;
-            p.phase = Random.value * 10f;
-            // Dolu disk: çizgi kalınlığı yarıçap kadar, merkez çizgisi yarıçapın yarısında
-            Circle(p.disc, pos, radius * 0.5f, 0.06f);
-            p.disc.widthMultiplier = radius;
-            Circle(p.rim, pos, radius, 0.08f);
-            p.rim.widthMultiplier = 0.14f;
-            p.disc.enabled = p.rim.enabled = true;
             live.Add(p);
         }
 
-        static void Circle(LineRenderer line, Vector3 center, float r, float y)
+        /// <summary>Lekeleri eskiden yeniye bağlayıp şerit(ler) çizer; arada büyük boşluk varsa (ışınlanma) şeridi böler.</summary>
+        void Draw(Vector3? head)
         {
-            for (int i = 0; i < Segments; i++)
+            int used = 0;
+            points.Clear();
+            float gap = Mathf.Max(4f, lastRadius * 3f);
+            for (int i = 0; i < live.Count; i++)
             {
-                float a = i / (float)Segments * Mathf.PI * 2f;
-                line.SetPosition(i, center + new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r));
+                var p = live[i];
+                var at = p.pos;
+                // En eski lekenin noktası, ömrü biterken bir sonrakine doğru kayar: kuyruk düzgünce kısalır
+                if (points.Count == 0 && i + 1 < live.Count)
+                {
+                    float k = p.life / (p.maxLife * TailShrink);
+                    if (k < 1f) at = Vector3.Lerp(live[i + 1].pos, p.pos, Mathf.Clamp01(k));
+                }
+                if (points.Count > 0 && (at - points[points.Count - 1]).sqrMagnitude > gap * gap)
+                {
+                    Emit(used++);
+                    points.Clear();
+                }
+                points.Add(at);
             }
+            if (head.HasValue && points.Count > 0 && (head.Value - points[points.Count - 1]).sqrMagnitude <= gap * gap)
+                points.Add(head.Value);
+            if (points.Count >= 2) Emit(used++);
+            for (int i = used; i < strips.Count; i++) strips[i].glow.enabled = strips[i].core.enabled = false;
         }
 
-        Patch Create() => new Patch { disc = Line("Kor"), rim = Line("KorKenar") };
+        void Emit(int index)
+        {
+            if (points.Count < 2) return;
+            while (strips.Count <= index) strips.Add(new Strip { glow = Line("AlevIziKor"), core = Line("AlevIziOz") });
+            var st = strips[index];
+            Fill(st.glow, 0.05f, lastRadius * 2f, Fire, 0.55f);
+            Fill(st.core, 0.07f, lastRadius * 0.9f, Core, 0.5f);
+        }
+
+        void Fill(LineRenderer line, float y, float width, Color color, float strength)
+        {
+            line.positionCount = points.Count;
+            for (int i = 0; i < points.Count; i++) line.SetPosition(i, points[i] + Vector3.up * y);
+            line.widthMultiplier = width;
+            // Sabit renk: kuyrukta (eski uç) koyulaşıp sönüyor, gövde ve baş eşit yanıyor
+            var g = new Gradient();
+            g.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(color * 0.05f, 0f),
+                    new GradientColorKey(color * (strength * 0.7f), 0.25f),
+                    new GradientColorKey(color * strength, 0.6f),
+                    new GradientColorKey(color * strength, 1f),
+                },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+            line.colorGradient = g;
+            line.enabled = true;
+        }
 
         LineRenderer Line(string name)
         {
             var go = new GameObject(name);
             go.transform.SetParent(root);
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             var line = go.AddComponent<LineRenderer>();
             line.sharedMaterial = RunManager.Instance.Config.trailMaterial;
-            line.positionCount = Segments;
-            line.loop = true;
             line.useWorldSpace = true;
+            line.loop = false;
             line.alignment = LineAlignment.TransformZ;
-            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            line.numCapVertices = 6;
+            line.numCornerVertices = 4;
+            // Kuyruk ucu incelir, gövde tam kalınlıkta
+            line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(0.3f, 1f), new Keyframe(1f, 1f));
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
             line.enabled = false;

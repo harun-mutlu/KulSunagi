@@ -13,6 +13,13 @@ namespace KulSunagi
 
         public const float Radius = 3.4f;
         public const float ChargeTime = 3f;
+        /// <summary>Bölge başladıktan bu kadar sonra ilk sunak uyanır; sonrakiler bu aralıkla.
+        /// (Bot testi: 8 sunağın hepsi ilk dakikada toplanıyordu; 30 sn aralıkla da kalabalıkta uyanıp çoğu alınamıyordu.)</summary>
+        public const float FirstWake = 8f, WakeInterval = 18f;
+        /// <summary>slot'uncu (0'dan) sunağın bölge başından kaç sn sonra uyandığı.</summary>
+        public static float WakeDelay(int slot) => FirstWake + Mathf.Max(0, slot) * WakeInterval;
+        /// <summary>Haritadaki sırayı karıştırır: art arda uyananlar komşu açılarda olmasın.</summary>
+        public static int SlotOf(int index, int count) => count <= 1 ? 0 : (index * 3) % count;
         const int RingPoints = 72;
 
         public static readonly List<Altar> All = new List<Altar>();
@@ -22,12 +29,16 @@ namespace KulSunagi
         public Light glow;
 
         float charge, pulse, crystalBaseY, fade = 1f;
-        bool used;
+        bool used, awake;
+        float wakeAt;
         LineRenderer ringBase, ringFill;
         Renderer[] crystalRenderers;
         MaterialPropertyBlock block;
 
         public bool Used => used;
+        public bool IsAwake => awake;
+        /// <summary>Uyanmasına kalan oyun süresi (sn).</summary>
+        public float WakeIn => RunManager.Instance != null ? Mathf.Max(0f, wakeAt - RunManager.Instance.Elapsed) : 0f;
         public float Charge => charge;
         public Color Tint => type == AltarType.Hazine ? new Color(1f, 0.75f, 0.3f) : new Color(0.75f, 0.4f, 1f);
         public string Title => type == AltarType.Hazine ? "Hazine Sunağı" : "Güç Sunağı";
@@ -46,7 +57,14 @@ namespace KulSunagi
             if (crystal) crystalBaseY = crystal.localPosition.y;
             crystalRenderers = crystal ? crystal.GetComponentsInChildren<Renderer>() : new Renderer[0];
             block = new MaterialPropertyBlock();
-            ApplyTint(1f);
+            ScheduleWake(0f);
+        }
+
+        void ScheduleWake(float regionStart)
+        {
+            awake = false;
+            wakeAt = regionStart + WakeDelay(SlotOf(All.IndexOf(this), All.Count));
+            if (block != null) ApplyTint(0.18f);
         }
 
         /// <summary>Yeni bölgeye geçince sunak yeniden kullanılabilir olur.</summary>
@@ -56,7 +74,7 @@ namespace KulSunagi
             charge = 0f;
             fade = 1f;
             if (crystal) crystal.localPosition = new Vector3(0f, crystalBaseY, 0f);
-            if (block != null) ApplyTint(1f);
+            ScheduleWake(RunManager.Instance != null ? RunManager.Instance.Elapsed : 0f);
         }
 
         LineRenderer Ring(string name, Material mat, float width)
@@ -111,6 +129,16 @@ namespace KulSunagi
                 return;
             }
 
+            if (!awake)
+            {
+                // Uyuyan sunak: sönük kristal yerde, halka dolmaz
+                if (crystal) crystal.localPosition = new Vector3(0f, crystalBaseY - 0.5f, 0f);
+                ringFill.positionCount = 0;
+                if (glow) glow.intensity = 0.6f;
+                if (run.Elapsed < wakeAt) return;
+                Wake();
+            }
+
             var p = run.Player.transform.position;
             float dx = p.x - transform.position.x, dz = p.z - transform.position.z;
             bool inside = dx * dx + dz * dz < Radius * Radius && !run.IsChoosing && !run.IsOver;
@@ -138,6 +166,19 @@ namespace KulSunagi
                 fx.Sparks(transform.position + Vector3.up * (2.6f + charge * 0.4f), Tint, 3);
             }
             if (charge >= 1f) Activate(run);
+        }
+
+        void Wake()
+        {
+            awake = true;
+            ApplyTint(1f);
+            var fx = Effects.Instance;
+            if (fx)
+            {
+                fx.Ring(transform.position + Vector3.up * 0.12f, Radius * 1.6f, Tint, 0.6f, Radius);
+                fx.LightFlash(transform.position + Vector3.up * 2.6f, Tint, 6f, 10f, 0.4f);
+            }
+            GameAudio.Play("sparkle", 0.35f, 0.03f);
         }
 
         void Activate(RunManager run)

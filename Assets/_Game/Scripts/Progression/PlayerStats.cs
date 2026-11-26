@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace KulSunagi
 {
-    public enum PassiveId { Guc, Ceviklik, Genislik, SeriEl, Dayaniklilik, Miknatis, Keskinlik, Zirh, Yenilenme, Bilgelik, Talih, Atilganlik, KanEmici, DevAvcisi }
+    public enum PassiveId { Guc, Ceviklik, Genislik, SeriEl, Dayaniklilik, Miknatis, Keskinlik, Zirh, Yenilenme, Bilgelik, Talih, Atilganlik, KanEmici, DevAvcisi, Yaylanma, UzunAtlayis }
 
     /// <summary>Oyuncunun pasifler, eşyalar, sunak kutsamaları ve kahraman bonusuyla değişen istatistikleri.</summary>
     public sealed class PlayerStats
@@ -48,6 +48,15 @@ namespace KulSunagi
         public float BigGameDamage { get; private set; }
         /// <summary>Süreli etkilerin (alev izi, buz yavaşlatması) süre çarpanı.</summary>
         public float DurationMul { get; private set; } = 1f;
+        /// <summary>Zıplama yüksekliği çarpanı (Yaylanma). Zıplama hızı bunun kareköküyle büyür.</summary>
+        public float JumpHeightMul { get; private set; } = 1f;
+        /// <summary>Havadayken yatay hız çarpanı (Uzun Atlayış): aynı zıplamada daha uzağa gidilir.</summary>
+        public float AirSpeedMul { get; private set; } = 1f;
+        /// <summary>Havadayken yapılabilen ek zıplama sayısı (Kanatlı Çizme).</summary>
+        public int AirJumps { get; private set; }
+        public const int MaxAirJumps = 2;
+        /// <summary>Zıplama hızı çarpanı: yükseklik v² ile orantılı olduğundan karekök.</summary>
+        public float JumpSpeedMul => (float)Math.Sqrt(JumpHeightMul);
 
         /// <summary>Kan emme havuzu: verilen hasarın payı eklenir, havuz <see cref="LeechCap"/> ile sınırlı.</summary>
         public static float LeechPool(float pool, float dealt, float steal) => Math.Min(LeechCap, pool + Math.Max(0f, dealt) * steal);
@@ -104,6 +113,8 @@ namespace KulSunagi
             PassiveId.Atilganlik => 0.12f,
             PassiveId.KanEmici => 0.012f,
             PassiveId.DevAvcisi => 0.12f,
+            PassiveId.Yaylanma => 0.15f,
+            PassiveId.UzunAtlayis => 0.15f,
             _ => 0.30f,
         };
 
@@ -131,6 +142,8 @@ namespace KulSunagi
                 case PassiveId.Atilganlik: DashCooldownMul *= 1f - a; break;
                 case PassiveId.KanEmici: LifeSteal += a; break;
                 case PassiveId.DevAvcisi: BigGameDamage += a; break;
+                case PassiveId.Yaylanma: JumpHeightMul += a; break;
+                case PassiveId.UzunAtlayis: AirSpeedMul += a; break;
             }
             return true;
         }
@@ -157,6 +170,7 @@ namespace KulSunagi
                 case ItemId.OfkeBaltasi: LowHealthDamage += 0.35f; break;
                 case ItemId.KorTasi: DurationMul += 0.3f; break;
                 case ItemId.KizilDis: LifeSteal += 0.03f; break;
+                case ItemId.KanatliCizme: AirJumps = Math.Min(MaxAirJumps, AirJumps + 1); break;
                 case ItemId.KoruyucuKalkan:
                     ShieldInterval = ShieldInterval <= 0f ? ShieldBaseInterval : Math.Max(6f, ShieldInterval - 2f);
                     break;

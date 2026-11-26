@@ -101,6 +101,8 @@ namespace KulSunagi
             PassiveId.Atilganlik => "Atılganlık",
             PassiveId.KanEmici => "Kan Emici",
             PassiveId.DevAvcisi => "Dev Katili",
+            PassiveId.Yaylanma => "Yaylanma",
+            PassiveId.UzunAtlayis => "Uzun Atlayış",
             _ => "Mıknatıs",
         };
 
@@ -160,6 +162,8 @@ namespace KulSunagi
                 PassiveId.Atilganlik => $"-%{pct} atılma bekleme süresi",
                 PassiveId.KanEmici => $"Verdiğin hasarın %{a * 100f:0.#}'i can olur",
                 PassiveId.DevAvcisi => $"+%{pct} elit ve boss hasarı",
+                PassiveId.Yaylanma => $"+%{pct} zıplama yüksekliği",
+                PassiveId.UzunAtlayis => $"+%{pct} havada hız (daha uzağa zıplarsın)",
                 _ => $"+%{pct} kristal toplama mesafesi",
             };
         }

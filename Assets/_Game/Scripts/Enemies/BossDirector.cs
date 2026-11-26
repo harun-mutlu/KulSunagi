@@ -215,6 +215,7 @@ namespace KulSunagi
                 rest -= dt;
                 if (rest > 0f) return;
                 float dist = Vector3.Distance(Flat(player), Flat(bp));
+                if (!DragonRules.CanAttack(dist)) { rest = 0.4f; return; }
                 attack = DragonRules.Pick(dist, attackCounter++);
                 attackTimer = 0f;
                 burnTick = 0f;

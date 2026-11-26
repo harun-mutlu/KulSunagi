@@ -343,24 +343,30 @@ namespace KulSunagi
                 }
             }
             int altarsLeft = 0, altarsAll = Altar.All.Count;
-            Altar near = null;
+            Altar near = null, sleeping = null;
             var pp = run.Player.transform.position;
             foreach (var a in Altar.All)
             {
                 if (a.Used) continue;
                 altarsLeft++;
                 var ap = a.transform.position;
+                if (!a.IsAwake && (new Vector2(ap.x - pp.x, ap.z - pp.z)).sqrMagnitude < Altar.Radius * Altar.Radius) { sleeping = a; continue; }
                 if ((new Vector2(ap.x - pp.x, ap.z - pp.z)).sqrMagnitude < Altar.Radius * Altar.Radius) near = a;
             }
             altarText.text = altarsAll > 0 ? $"Sunaklar  {altarsAll - altarsLeft} / {altarsAll}" : "";
-            bool portalPrompt = near == null && region != null && region.PortalOpen;
-            promptText.gameObject.SetActive((near != null || portalPrompt) && !run.IsChoosing);
+            bool portalPrompt = near == null && sleeping == null && region != null && region.PortalOpen;
+            promptText.gameObject.SetActive((near != null || sleeping != null || portalPrompt) && !run.IsChoosing);
             if (portalPrompt)
             {
                 var pp2 = region.PortalPosition;
                 float dist = new Vector2(pp2.x - pp.x, pp2.z - pp.z).magnitude;
                 promptText.text = $"Portal açık  →  {RegionInfo.Name(region.NextRegion)}  ·  {Mathf.RoundToInt(dist)} m  ·  içine gir";
                 promptText.color = RegionInfo.Palette(region.NextRegion).accent;
+            }
+            if (sleeping != null && near == null)
+            {
+                promptText.text = $"{sleeping.Title} uyuyor  ·  {Mathf.CeilToInt(sleeping.WakeIn)} sn sonra uyanır";
+                promptText.color = new Color(0.65f, 0.65f, 0.7f);
             }
             if (near != null)
             {
@@ -513,7 +519,7 @@ namespace KulSunagi
             switch (run.CurrentSource)
             {
                 case ChoiceSource.Altar: choiceTitle.text = "Güç Sunağı"; choiceTitle.color = AltarPurple; choiceSub.text = "Sunağın lütfu: bir kutsama seç"; break;
-                case ChoiceSource.Treasure: choiceTitle.text = "Hazine!"; choiceTitle.color = Gold; choiceSub.text = "Yeni bir eşya buldun"; break;
+                case ChoiceSource.Treasure: choiceTitle.text = "Hazine!"; choiceTitle.color = Gold; choiceSub.text = options.Count > 0 && options[0].Kind == UpgradeKind.Boon ? "Eşyaların tamam: bir kutsama buldun" : "Yeni bir eşya buldun"; break;
                 default: choiceTitle.text = $"Seviye {run.Xp.Level}!"; choiceTitle.color = Gold; choiceSub.text = "Bir güçlendirme seç"; break;
             }
             choicePanel.SetActive(true);

@@ -11,6 +11,7 @@ namespace KulSunagi
         AvciSadagi, Arbalet, SansAsasi,
         OfkeBaltasi, KoruyucuKalkan,
         KorTasi, KizilDis,
+        KanatliCizme,
     }
 
     public static class ItemInfo
@@ -20,7 +21,7 @@ namespace KulSunagi
         public static Rarity RarityOf(ItemId id) => id switch
         {
             ItemId.EjderKalkani or ItemId.KumSaati or ItemId.KadimAsa or ItemId.DumanBombasi or ItemId.YesilIksir or ItemId.KanKupasi or ItemId.KorTasi => Rarity.Nadir,
-            ItemId.AvciSadagi or ItemId.Arbalet or ItemId.SansAsasi or ItemId.KizilDis => Rarity.Destansi,
+            ItemId.AvciSadagi or ItemId.Arbalet or ItemId.SansAsasi or ItemId.KizilDis or ItemId.KanatliCizme => Rarity.Destansi,
             ItemId.OfkeBaltasi or ItemId.KoruyucuKalkan => Rarity.Efsanevi,
             _ => Rarity.Siradan,
         };
@@ -44,6 +45,7 @@ namespace KulSunagi
             ItemId.OfkeBaltasi => "Öfke Baltası",
             ItemId.KorTasi => "Kor Taşı",
             ItemId.KizilDis => "Kızıl Diş",
+            ItemId.KanatliCizme => "Kanatlı Çizme",
             _ => "Koruyucu Kalkan",
         };
 
@@ -66,21 +68,33 @@ namespace KulSunagi
             ItemId.OfkeBaltasi => "Canın yarının altındayken +%35 hasar",
             ItemId.KorTasi => "Alev izleri ve buz yavaşlatması %30 uzun sürer",
             ItemId.KizilDis => "Verdiğin hasarın %3'ü can olur",
+            ItemId.KanatliCizme => "Havadayken bir kez daha zıplarsın (en çok 2 ek zıplama)",
             _ => "Her 12 saniyede bir gelen hasarı tamamen engeller",
         };
 
+        /// <summary>Bir eşyadan en çok bu kadar taşınır (bot testi: sınırsız birikim Sonsuz'un geç oyununu kolaylaştırıyordu).</summary>
+        public const int MaxStack = 3;
+
         /// <summary>Nadirliği şansla çeker, o nadirlikteki eşyalardan birini seçer.</summary>
-        public static ItemId Roll(Random rng, float luck = 0f)
+        public static ItemId Roll(Random rng, float luck = 0f) => Roll(rng, luck, null) ?? ItemId.KeskinKilic;
+
+        /// <summary>
+        /// Elde <see cref="MaxStack"/> tane olan eşyaları atlayarak çeker; o nadirlikte boş yer yoksa bir alt nadirliğe,
+        /// en alttan da yukarı doğru bakar. Hiç eşya kalmadıysa null.
+        /// </summary>
+        public static ItemId? Roll(Random rng, float luck, Func<ItemId, int> owned)
         {
-            var rarity = RarityInfo.Roll(rng, luck);
+            var start = RarityInfo.Roll(rng, luck);
             var pool = new List<ItemId>();
-            while (pool.Count == 0)
+            for (int step = 0; step <= (int)Rarity.Efsanevi * 2 && pool.Count == 0; step++)
             {
-                foreach (var id in All) if (RarityOf(id) == rarity) pool.Add(id);
-                if (rarity == Rarity.Siradan) break;
-                rarity--;
+                // önce aşağı (start, start-1 ... Siradan), sonra yukarı (start+1 ...)
+                int r = step <= (int)start ? (int)start - step : step;
+                if (r > (int)Rarity.Efsanevi) break;
+                foreach (var id in All)
+                    if ((int)RarityOf(id) == r && (owned == null || owned(id) < MaxStack)) pool.Add(id);
             }
-            return pool[rng.Next(pool.Count)];
+            return pool.Count == 0 ? (ItemId?)null : pool[rng.Next(pool.Count)];
         }
     }
 

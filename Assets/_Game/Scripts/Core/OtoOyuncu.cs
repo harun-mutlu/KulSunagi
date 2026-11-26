@@ -33,7 +33,7 @@ namespace KulSunagi
         readonly List<string> errorOrder = new List<string>();
         readonly HashSet<string> warnedOnce = new HashSet<string>();
         float realStart, lastFlush, nextTimeline = 60f, worstFrame;
-        int spikes, choicesMade, dashes, chestsSeen, altarsUsedSeen, portalsSeen;
+        int spikes, choicesMade, dashes, chestsSeen, altarsUsedSeen, altarsTotal, portalsSeen;
         float frozenFor, choiceOpenFor, stillFor, stalledFor, lastElapsed;
         Vector3 lastPos;
         float lastHp;
@@ -296,10 +296,10 @@ namespace KulSunagi
             }
             if (goal == null)
             {
-                float bd = 40f;
+                float bd = 80f;
                 foreach (var a in Altar.All)
                 {
-                    if (a == null || a.Used || !a.isActiveAndEnabled) continue;
+                    if (a == null || a.Used || !a.IsAwake || !a.isActiveAndEnabled) continue;
                     var ap = a.transform.position;
                     float d = Vector3.Distance(pos, new Vector3(ap.x, 0f, ap.z));
                     if (d < bd) { bd = d; goal = ap; goalStop = Altar.Radius * 0.5f; }
@@ -468,7 +468,9 @@ namespace KulSunagi
             // Sayaçlar
             if (chests != null && chests.Waiting > chestsSeen) chestsSeen = chests.Waiting;
             int used = Altar.All.Count(a => a != null && a.Used);
-            if (used > altarsUsedSeen) { Line($"[{T(run)}] Sunak kullanıldı (toplam {used})"); altarsUsedSeen = used; }
+            // Bölge değişince sunaklar sıfırlanır: sayaç da bölge başına
+            if (used < altarsUsedSeen) altarsUsedSeen = used;
+            if (used > altarsUsedSeen) { altarsTotal += used - altarsUsedSeen; altarsUsedSeen = used; Line($"[{T(run)}] Sunak kullanıldı (bölgede {used}, toplam {altarsTotal})"); }
             if (region != null && region.PortalsTaken > portalsSeen) { portalsSeen = region.PortalsTaken; Line($"[{T(run)}] Portal geçildi → {region.Current}"); }
 
             if (run.Elapsed >= nextTimeline)
@@ -529,7 +531,7 @@ namespace KulSunagi
                 var st = run.Stats;
                 sb.AppendLine($"Çarpanlar: hasar x{st.DamageMul:0.00} · bekleme x{st.CooldownMul:0.00} · alan x{st.AreaMul:0.00} · kritik %{st.CritChance * 100f:0} · ek mermi {st.ExtraProjectiles} · eşya {run.Items.Total}");
                 sb.AppendLine($"Hasar: {string.Join(", ", run.Skills.Keys.Select(k => k + " " + run.DamageOf(k).ToString("0")))}");
-                sb.AppendLine($"Seçim {choicesMade} · darbe {hits} · atılma {dashes} · sıkışıp kayma {unsticks} · gerçek süre {Time.realtimeSinceStartup - realStart:0}s · {spikes} kare takılması (en kötü {worstFrame * 1000f:0} ms)");
+                sb.AppendLine($"Sunak {altarsTotal} · Seçim {choicesMade} · darbe {hits} · atılma {dashes} · sıkışıp kayma {unsticks} · gerçek süre {Time.realtimeSinceStartup - realStart:0}s · {spikes} kare takılması (en kötü {worstFrame * 1000f:0} ms)");
             }
             if (hitCauses.Count > 0)
                 sb.AppendLine("Darbe kaynakları: " + string.Join(", ", hitCauses.OrderByDescending(kv => kv.Value).Select(kv => kv.Key + " " + kv.Value)));

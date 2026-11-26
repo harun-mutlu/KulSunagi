@@ -68,7 +68,9 @@ namespace KulSunagi.Tests
         public void SaldiriSecimi()
         {
             Assert.AreEqual(DragonAttack.Tail, DragonRules.Pick(3f, 0));
-            Assert.AreEqual(DragonAttack.Rain, DragonRules.Pick(20f, 0), "uzaktaysan gökten yağar");
+            Assert.AreEqual(DragonAttack.Rain, DragonRules.Pick(16f, 0), "uzaktaysan gökten yağar");
+            Assert.IsTrue(DragonRules.CanAttack(DragonRules.BreathRange + 3f), "yağmur menzili nefesten uzun");
+            Assert.IsFalse(DragonRules.CanAttack(DragonRules.AttackReach + 1f), "çok uzaktaysan koşarak kaçabilirsin");
             Assert.AreNotEqual(DragonRules.Pick(9f, 0), DragonRules.Pick(9f, 1), "orta mesafede sırayla");
         }
 

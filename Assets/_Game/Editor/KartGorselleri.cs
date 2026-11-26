@@ -56,6 +56,8 @@ namespace KulSunagi.Editor
                 Esya("atilganlik", "smokebomb", "rogue", new Vector3(0f, 30f, 0f)),
                 Ikon("kanemici", $"{Icons}/Ikon_Kalp.fbx", new Vector3(0f, -25f, 15f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonKirmizi.mat")),
                 Esya("devavcisi", "axe_2handed", "barbarian", new Vector3(0f, 180f, 35f)),
+                Ikon("yaylanma", $"{Icons}/Ikon_Cizme.fbx", new Vector3(-25f, 200f, 0f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonMavi.mat")),
+                Ikon("uzunatlayis", $"{Icons}/Ikon_Cizme.fbx", new Vector3(0f, 250f, -25f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonYesil.mat")),
             };
             config.healIcon = Ikon("iksir", $"{Icons}/Ikon_Iksir.fbx", new Vector3(0f, 20f, 0f));
             var p = config.passiveIcons;
@@ -79,6 +81,7 @@ namespace KulSunagi.Editor
                 Esya("e_koruyucu", "shield_badge_color", "knight", new Vector3(0f, 180f, 0f)),
                 Ikon("e_kortasi", $"{Env}/Kul_Kristali.fbx", new Vector3(0f, 30f, 10f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonKirmizi.mat")),
                 Ikon("e_kizildis", "Assets/_Game/Art/Items/dagger.fbx", new Vector3(0f, 0f, 140f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonKirmizi.mat")),
+                Ikon("e_kanatli", $"{Icons}/Ikon_Cizme.fbx", new Vector3(-15f, 160f, 15f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonAltin.mat")),
             };
             // Hasar, Can, Hız, Alan, Bekleme, Kritik, Tecrübe, Yenilenme, Zırh, Şans, Mıknatıs
             config.boonIcons = new[]

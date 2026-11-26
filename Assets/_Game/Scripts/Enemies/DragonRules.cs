@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace KulSunagi
 {
@@ -25,6 +25,11 @@ namespace KulSunagi
         public const float TailRadius = 6.5f;
         public const float TailWindup = 0.8f;
         public const float TailDamage = 22f;
+
+        /// <summary>Ejderha yalnız bu mesafedeki oyuncuya saldırır; daha uzaktaysa saldırmadan peşinden yürür.
+        /// (Oyuncu geri bildirimi: yağmur nerede olursan ol üstüne düşüyordu, koşarak kaçılamıyordu.)</summary>
+        public const float AttackReach = 18f;
+        public static bool CanAttack(float distance) => distance <= AttackReach;
 
         /// <summary>İki saldırı arası dinlenme.</summary>
         public const float Rest = 3.2f;

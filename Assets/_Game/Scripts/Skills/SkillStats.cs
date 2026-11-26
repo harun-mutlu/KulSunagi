@@ -64,13 +64,13 @@ namespace KulSunagi
     public static class FlameStats
     {
         public const float TickInterval = 0.5f;
-        public const int MaxPatches = 28;
+        public const int MaxPatches = 48;
         /// <summary>Bir yanma vuruşunun hasarı (her yarım saniyede).</summary>
         public static float Damage(int level) => 4f + 2.5f * level;
         public static float Radius(int level, float areaMul) => (1.3f + 0.1f * level) * areaMul;
         public static float Duration(int level) => 2f + 0.3f * level;
-        /// <summary>Yeni leke: oyuncu lekenin çapı kadar yürüdüyse ya da bir süredir yeni leke düşmediyse.</summary>
-        public static bool ShouldDrop(float moved, float sinceDrop, float radius) => moved >= radius * 1.2f || sinceDrop >= 1.2f;
+        /// <summary>Yeni leke: oyuncu yarıçapın yarısından fazla yürüdüyse (şerit kesintisiz görünsün) ya da bir süredir yeni leke düşmediyse.</summary>
+        public static bool ShouldDrop(float moved, float sinceDrop, float radius) => moved >= radius * 0.6f || sinceDrop >= 1.2f;
     }
 
     /// <summary>Buz Mızrağı: en yakın düşmana doğru delip geçen buz ışını; vurduklarını yavaşlatır.</summary>

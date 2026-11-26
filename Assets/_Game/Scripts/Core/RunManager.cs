@@ -246,8 +246,10 @@ namespace KulSunagi
         /// <summary>Hazine ödülü: şansa göre tek bir eşya.</summary>
         public List<UpgradeOption> RollItem()
         {
-            var id = ItemInfo.Roll(rng, Stats.Luck);
-            return new List<UpgradeOption> { UpgradeOption.ForItem(id, Items.Count(id)) };
+            var id = ItemInfo.Roll(rng, Stats.Luck, Items.Count);
+            // Bütün eşyalar dolduysa sandık tek bir kutsama verir
+            if (id == null) return new List<UpgradeOption> { RollBoons()[0] };
+            return new List<UpgradeOption> { UpgradeOption.ForItem(id.Value, Items.Count(id.Value)) };
         }
 
         public List<UpgradeOption> RollBoons() => BoonInfo.Pick(rng, Stats.Luck);
