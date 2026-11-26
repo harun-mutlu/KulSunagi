@@ -54,6 +54,9 @@ namespace KulSunagi
         public float AirSpeedMul { get; private set; } = 1f;
         /// <summary>Havadayken yapılabilen ek zıplama sayısı (Kanatlı Çizme).</summary>
         public int AirJumps { get; private set; }
+        /// <summary>Öldürülen düşmanın patlama şansı (Kor Kalbi).</summary>
+        public float KillBlastChance { get; private set; }
+        public const float KillBlastRadius = 2.8f, KillBlastDamage = 30f;
         public const int MaxAirJumps = 2;
         /// <summary>Zıplama hızı çarpanı: yükseklik v² ile orantılı olduğundan karekök.</summary>
         public float JumpSpeedMul => (float)Math.Sqrt(JumpHeightMul);
@@ -171,6 +174,11 @@ namespace KulSunagi
                 case ItemId.KorTasi: DurationMul += 0.3f; break;
                 case ItemId.KizilDis: LifeSteal += 0.03f; break;
                 case ItemId.KanatliCizme: AirJumps = Math.Min(MaxAirJumps, AirJumps + 1); break;
+                case ItemId.KemikZirh: AddMaxHealth(15f); AddArmor(0.03f); break;
+                case ItemId.GezginFeneri: AddMagnet(0.20f); AddXp(0.06f); break;
+                case ItemId.TitanKemeri: AddDamage(0.08f); AddMaxHealth(10f); break;
+                case ItemId.KorKalbi: KillBlastChance = Math.Min(0.3f, KillBlastChance + 0.10f); break;
+                case ItemId.FirtinaMuhru: AddCooldown(0.10f); AddArea(0.10f); break;
                 case ItemId.KoruyucuKalkan:
                     ShieldInterval = ShieldInterval <= 0f ? ShieldBaseInterval : Math.Max(6f, ShieldInterval - 2f);
                     break;

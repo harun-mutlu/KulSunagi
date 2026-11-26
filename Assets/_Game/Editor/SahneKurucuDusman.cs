@@ -76,6 +76,9 @@ namespace KulSunagi.Editor
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", new Color(0.16f, 0.09f, 0.24f));
                 m.SetColor("_BaseColor", new Color(1.25f, 1.2f, 1.3f));
+                // Pelerin tek katlı: arkadan bakınca delik deşik görünmesin
+                m.SetFloat("_Cull", 0f);
+                m.doubleSidedGI = true;
                 EditorUtility.SetDirty(m);
             }
             var root = new GameObject("KurtSovalye");

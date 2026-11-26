@@ -2,7 +2,19 @@
 
 namespace KulSunagi
 {
-    public enum SkillId { Kivilcim, Bicak, Halka, Yildirim, Balta, Hancer, Alev, Buz }
+    public enum SkillId { Kivilcim, Bicak, Halka, Yildirim, Balta, Hancer, Alev, Buz, Meteor }
+
+    /// <summary>Göktaşı: düşman kümelerine gökten düşen, yere değdiği yerde alan hasarı veren kor taşları.</summary>
+    public static class MeteorStats
+    {
+        public const float Range = 15f;
+        /// <summary>Gökten yere düşme süresi; bu sürede yerde hedef halkası görünür.</summary>
+        public const float FallTime = 0.55f;
+        public static int Count(int level) => 1 + (level - 1) / 2;
+        public static float Damage(int level) => 30f + 12f * level;
+        public static float Radius(int level, float areaMul) => (2.2f + 0.15f * level) * areaMul;
+        public static float Cooldown(int level, float cooldownMul) => System.Math.Max(1.8f, 3.4f - 0.25f * level) * cooldownMul;
+    }
 
     /// <summary>Savrulan Balta: dışarı fırlayıp dönerek geri gelen baltalar; gidişte ve dönüşte keser.</summary>
     public static class AxeStats
@@ -109,6 +121,7 @@ namespace KulSunagi
             SkillId.Hancer => "Hançer Yağmuru",
             SkillId.Alev => "Alev İzi",
             SkillId.Buz => "Buz Mızrağı",
+            SkillId.Meteor => "Göktaşı",
             _ => "Yıldırım",
         };
 
@@ -121,6 +134,7 @@ namespace KulSunagi
             SkillId.Hancer => DaggerStats.Damage(l),
             SkillId.Alev => FlameStats.Damage(l),
             SkillId.Buz => FrostStats.Damage(l),
+            SkillId.Meteor => MeteorStats.Damage(l),
             _ => LightningStats.Damage(l),
         };
 
@@ -133,6 +147,7 @@ namespace KulSunagi
             SkillId.Hancer => $"{DaggerStats.Count(l)} hançer",
             SkillId.Yildirim => $"{LightningStats.Strikes(l)} şimşek",
             SkillId.Buz => $"{FrostStats.Count(l)} mızrak",
+            SkillId.Meteor => $"{MeteorStats.Count(l)} taş",
             _ => null,
         };
 
@@ -154,6 +169,7 @@ namespace KulSunagi
             SkillId.Hancer => "Düşmanlara kilitlenip peşlerinden giden hançerler.",
             SkillId.Alev => "Yürüdüğün yere yanan kor bırakır; üstündekiler yanar.",
             SkillId.Buz => "Sıradaki herkesi delen buz ışını; vurduklarını yavaşlatır.",
+            SkillId.Meteor => "Düşman kümelerine gökten kor taşları düşer; alan hasarı verir.",
             _ => "Yakındaki düşmanlara gökten yıldırım düşürür.",
         };
     }

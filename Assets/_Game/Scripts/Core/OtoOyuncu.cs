@@ -33,7 +33,8 @@ namespace KulSunagi
         readonly List<string> errorOrder = new List<string>();
         readonly HashSet<string> warnedOnce = new HashSet<string>();
         float realStart, lastFlush, nextTimeline = 60f, worstFrame;
-        int spikes, choicesMade, dashes, chestsSeen, altarsUsedSeen, altarsTotal, portalsSeen;
+        int spikes, choicesMade, dashes, chestsSeen, altarsUsedSeen, altarsTotal, portalsSeen, waveJumps;
+        readonly HashSet<Shockwaves.Wave> waveJumped = new HashSet<Shockwaves.Wave>();
         float frozenFor, choiceOpenFor, stillFor, stalledFor, lastElapsed;
         Vector3 lastPos;
         float lastHp;
@@ -279,6 +280,25 @@ namespace KulSunagi
                 if (d < z.radius + 0.3f) inDanger = true;
             }
 
+            // Gelen mermiler: yörüngesi üstümüzden geçecekse yana çekil (insan oyuncu da görüp kaçar)
+            var shots = EnemyProjectiles.Instance;
+            if (shots != null)
+                for (int i = 0; i < shots.Count; i++)
+                {
+                    shots.Get(i, out var sp, out var sv);
+                    var rel = new Vector3(sp.x - pos.x, 0f, sp.z - pos.z);
+                    var v = new Vector3(sv.x, 0f, sv.z);
+                    float vv = v.sqrMagnitude;
+                    if (vv < 0.01f) continue;
+                    float tca = -Vector3.Dot(rel, v) / vv;
+                    if (tca < Reaction * 0.5f || tca > 1f) continue;
+                    var closest = rel + v * tca;
+                    float miss = closest.magnitude;
+                    if (miss > 1.6f) continue;
+                    var side = miss > 0.05f ? -closest / miss : new Vector3(-v.z, 0f, v.x).normalized;
+                    flee += side * (5f + 8f * (1f - miss / 1.6f)) * (0.4f + 0.6f * skill);
+                }
+
             // Hedefler: sandık > kullanılmamış sunak > açık portal
             Vector3? goal = null;
             float goalStop = 0f;
@@ -354,6 +374,20 @@ namespace KulSunagi
                 move = unstickDir;
             }
             pc.BotWorldDir = move.normalized;
+
+            // Şok dalgası yaklaşıyorsa üstünden zıpla (beceri düşükse bazen geç kalır)
+            foreach (var w in Shockwaves.Active)
+            {
+                if (w.hit) continue;
+                float gap = new Vector2(pos.x - w.center.x, pos.z - w.center.z).magnitude - w.Radius;
+                float arrive = gap / ShockwaveRules.Speed;
+                if (arrive > 0.04f && arrive < 0.16f && !waveJumped.Contains(w))
+                {
+                    waveJumped.Add(w);
+                    if (UnityEngine.Random.value > (1f - skill) * 0.6f) { pc.BotJump = true; waveJumps++; }
+                }
+            }
+            if (waveJumped.Count > 8) waveJumped.Clear();
 
             if ((inDanger || close >= (skill >= 0.9f ? 4 : 6)) && pc.DashCooldownRemaining <= 0f && !pc.IsDashing)
             {
@@ -492,6 +526,8 @@ namespace KulSunagi
         {
             var pos = run.Player.transform.position;
             pos.y = 0f;
+            foreach (var w in Shockwaves.Active)
+                if (w.hit && Mathf.Abs((pos - w.center).magnitude - w.Radius) < 1.5f) return "şok dalgası";
             foreach (var z in DangerZones.Active())
                 if ((pos - z.pos).magnitude < z.radius + 0.5f) return "işaretli tehlike";
             var em = EnemyManager.Instance;
@@ -531,7 +567,7 @@ namespace KulSunagi
                 var st = run.Stats;
                 sb.AppendLine($"Çarpanlar: hasar x{st.DamageMul:0.00} · bekleme x{st.CooldownMul:0.00} · alan x{st.AreaMul:0.00} · kritik %{st.CritChance * 100f:0} · ek mermi {st.ExtraProjectiles} · eşya {run.Items.Total}");
                 sb.AppendLine($"Hasar: {string.Join(", ", run.Skills.Keys.Select(k => k + " " + run.DamageOf(k).ToString("0")))}");
-                sb.AppendLine($"Sunak {altarsTotal} · Seçim {choicesMade} · darbe {hits} · atılma {dashes} · sıkışıp kayma {unsticks} · gerçek süre {Time.realtimeSinceStartup - realStart:0}s · {spikes} kare takılması (en kötü {worstFrame * 1000f:0} ms)");
+                sb.AppendLine($"Sunak {altarsTotal} · Seçim {choicesMade} · darbe {hits} · atılma {dashes} · dalga zıplaması {waveJumps} · sıkışıp kayma {unsticks} · gerçek süre {Time.realtimeSinceStartup - realStart:0}s · {spikes} kare takılması (en kötü {worstFrame * 1000f:0} ms)");
             }
             if (hitCauses.Count > 0)
                 sb.AppendLine("Darbe kaynakları: " + string.Join(", ", hitCauses.OrderByDescending(kv => kv.Value).Select(kv => kv.Key + " " + kv.Value)));

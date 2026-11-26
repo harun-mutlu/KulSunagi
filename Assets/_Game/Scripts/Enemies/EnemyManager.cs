@@ -49,6 +49,9 @@ namespace KulSunagi
         readonly List<Enemy> active = new List<Enemy>();
         readonly List<Enemy> dying = new List<Enemy>();
         readonly List<(Enemy e, float left)> pendingSlams = new List<(Enemy, float)>();
+        /// <summary>Kor Kalbi patlamaları: ölüm sırasında zincirleme özyineleme olmasın diye sonraki kareye bırakılır.</summary>
+        readonly List<Vector3> killBlasts = new List<Vector3>();
+        readonly List<Enemy> blastBuffer = new List<Enemy>(32);
         readonly Stack<Enemy>[] pools = MakePools();
 
         static Stack<Enemy>[] MakePools()
@@ -60,7 +63,8 @@ namespace KulSunagi
 
         /// <summary>Zamana göre hangi tür doğacak: başta sadece iskelet, sonra çeşitlenir.</summary>
         static EnemyKind PickKind(float t) => SpawnSchedule.PickKind(t, Random.value);
-        const float ArcherRange = 13f, ArcherPreferred = 10f, ArrowSpeed = 17f;
+        // Ok hızı 17 → 14, atış arası 2.6 → 3.0: bot testlerinde darbelerin yarısından fazlası uzaktan geliyordu
+        const float ArcherRange = 13f, ArcherPreferred = 10f, ArrowSpeed = 14f, ArcherInterval = 3f;
         readonly List<Enemy> pendingBlasts = new List<Enemy>();
         readonly List<Enemy> blastHits = new List<Enemy>();
         static readonly Color Ember = new Color(1f, 0.45f, 0.1f);
@@ -124,6 +128,7 @@ namespace KulSunagi
 
             grid.Clear();
             for (int i = 0; i < active.Count; i++) grid.Insert(active[i]);
+            if (killBlasts.Count > 0) KillBlasts(run);
 
             var player = run.Player.transform.position;
             bool playerLow = run.Player.HeightAboveGround < 1.2f;
@@ -182,7 +187,7 @@ namespace KulSunagi
                     e.attackTimer -= dt;
                     if (e.attackTimer <= 0f && d < ArcherRange + 2f)
                     {
-                        e.attackTimer = 2.6f;
+                        e.attackTimer = ArcherInterval;
                         e.PlayAttack();
                         if (EnemyProjectiles.Instance) EnemyProjectiles.Instance.Fire(p + Vector3.up * 1.2f + new Vector3(dx, 0f, dz) / d * 0.6f, player, ArrowSpeed, e.damage, true);
                     }
@@ -531,6 +536,7 @@ namespace KulSunagi
 
             var pos = e.transform.position;
             run.AddKill();
+            if (run.Stats.KillBlastChance > 0f && Random.value < run.Stats.KillBlastChance && killBlasts.Count < 24) killBlasts.Add(pos);
             if (GemManager.Instance)
             {
                 if (e.xp < 5) GemManager.Instance.Drop(pos, e.xp);
@@ -604,6 +610,25 @@ namespace KulSunagi
         }
 
         /// <summary>Konuma en yakın en fazla <paramref name="count"/> düşmanı yakından uzağa sıralı ekler.</summary>
+        /// <summary>Kor Kalbi: biriken ölüm patlamalarını uygular (zincirleme ölümler sonraki kareye kalır).</summary>
+        void KillBlasts(RunManager run)
+        {
+            var list = new List<Vector3>(killBlasts);
+            killBlasts.Clear();
+            var fx = Effects.Instance;
+            float dmg = PlayerStats.KillBlastDamage * run.Stats.DamageMul;
+            foreach (var p in list)
+            {
+                Within(p, PlayerStats.KillBlastRadius, blastBuffer);
+                for (int i = 0; i < blastBuffer.Count; i++) if (blastBuffer[i].index >= 0) Damage(blastBuffer[i], dmg, Vector3.zero);
+                if (fx)
+                {
+                    fx.Ring(p + Vector3.up * 0.12f, PlayerStats.KillBlastRadius, new Color(1f, 0.45f, 0.1f), 0.3f, 0.4f);
+                    fx.Sparks(p + Vector3.up * 0.4f, new Color(1f, 0.6f, 0.2f), 6);
+                }
+            }
+        }
+
         public void FindNearest(Vector3 from, int count, float maxDistance, List<Enemy> results)
         {
             results.Clear();

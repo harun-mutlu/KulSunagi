@@ -163,7 +163,7 @@ namespace KulSunagi
 
         /// <summary>Kalkan bu vuruşu keser mi: önden (facingDot = kalkanın yönü · vuruşun geldiği yön) ve alan/gök silahı değilse.</summary>
         public static bool ShieldBlocks(SkillId? source, float facingDot) =>
-            source.HasValue && source.Value != SkillId.Halka && source.Value != SkillId.Yildirim && source.Value != SkillId.Alev && facingDot > 0.35f;
+            source.HasValue && source.Value != SkillId.Halka && source.Value != SkillId.Yildirim && source.Value != SkillId.Alev && source.Value != SkillId.Meteor && facingDot > 0.35f;
 
         /// <summary>Buzla yavaşlayan düşmanın hız çarpanı: boss ve ara boss daha az yavaşlar.</summary>
         public static float SlowMul(EnemyKind kind, bool champion) => IsBoss(kind) ? 0.8f : champion ? 0.7f : 0.55f;

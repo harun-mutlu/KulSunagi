@@ -35,6 +35,24 @@ namespace KulSunagi.Tests
         }
 
         [Test]
+        public void SokDalgasininUstundenZiplanir()
+        {
+            // Yerdeyken halka üstünden geçerse çarpar
+            Assert.IsTrue(ShockwaveRules.Hits(8f, 7.8f, 8.1f, 0f));
+            // Zıplamışsan altından geçer
+            Assert.IsFalse(ShockwaveRules.Hits(8f, 7.8f, 8.1f, ShockwaveRules.JumpClear + 0.1f));
+            // Hızlandırılmış zamanda büyük adım atlasa da yakalanır
+            Assert.IsTrue(ShockwaveRules.Hits(8f, 6f, 10f, 0f));
+            // Henüz ulaşmadı / çoktan geçti
+            Assert.IsFalse(ShockwaveRules.Hits(12f, 7f, 8f, 0f));
+            Assert.IsFalse(ShockwaveRules.Hits(3f, 7f, 8f, 0f));
+            // Temel zıplama, dalganın geçtiği an boyunca yeterince yüksekte kalır
+            float v = PlayerController.JumpVelocity, g = PlayerController.Gravity;
+            float peak = v * v / (2f * g);
+            Assert.Greater(peak, ShockwaveRules.JumpClear * 2f);
+        }
+
+        [Test]
         public void ZiplamaKartlariHavuzdaVeYaziliyor()
         {
             StringAssert.Contains("zıplama", UpgradeOption.FormatPassive(PassiveId.Yaylanma, 0.15f));

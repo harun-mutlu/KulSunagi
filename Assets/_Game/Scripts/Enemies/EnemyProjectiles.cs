@@ -49,6 +49,10 @@ namespace KulSunagi
 
         public void Fire(Vector3 from, Vector3 target) => Fire(from, target, Speed, Damage, false);
 
+        /// <summary>Uçan mermi sayısı ve konum/hızları (Oto Oyuncu kaçmak için okur).</summary>
+        public int Count => live.Count;
+        public void Get(int i, out Vector3 pos, out Vector3 velocity) { pos = live[i].t.position; velocity = live[i].velocity; }
+
         /// <summary>Ok: hızlı, ince uzun, yeşilimsi; küre: yavaş mor büyü.</summary>
         public void Fire(Vector3 from, Vector3 target, float speed, float damage, bool arrow)
         {

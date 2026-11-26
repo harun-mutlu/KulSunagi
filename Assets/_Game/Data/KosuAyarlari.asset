@@ -25,7 +25,7 @@ MonoBehaviour:
   shieldPrefab: {fileID: 6727294217035559293, guid: edfd2529d99724948857721cdc581211, type: 3}
   archerPrefab: {fileID: 6422367985172592874, guid: 730fb1425bc40b14b83a37c69368cbfc, type: 3}
   dragonPrefab: {fileID: 6921415175211060096, guid: 8c516db7040253a4c8a0f2863dd47f01, type: 3}
-  knightPrefab: {fileID: 5555243104062613734, guid: 136c655e06d36c6408c91786883d0db9, type: 3}
+  knightPrefab: {fileID: 7230903321059740150, guid: 136c655e06d36c6408c91786883d0db9, type: 3}
   titleFont: {fileID: 12800000, guid: cb7bd878c360e9f4a82a8216d03e3183, type: 3}
   bodyFont: {fileID: 12800000, guid: 7b5c163cf6ab76f48a3cc0cbed8cbaf6, type: 3}
   cardFill: {fileID: 21300000, guid: ca79cdabbfafd594cb7b1d2a93743abd, type: 3}
@@ -43,6 +43,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: ae00f4e7b8bcb23488e3a7456425f382, type: 3}
   - {fileID: 21300000, guid: a2f842fb36f1e06448d4952b3e6a7f67, type: 3}
   - {fileID: 21300000, guid: fdb75b5f02076f04d92269ac3e301f4a, type: 3}
+  - {fileID: 21300000, guid: 9f6a2683313080640b7a97e272f70b29, type: 3}
   passiveIcons:
   - {fileID: 21300000, guid: 71161d8cc0ddcb6438e7b502c18dde22, type: 3}
   - {fileID: 21300000, guid: 1fb39fb9067d2614dbd403b017115278, type: 3}
@@ -81,6 +82,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: ccdda8d3770d4e348b2a40585f71c83e, type: 3}
   - {fileID: 21300000, guid: 65e8ec3a1bc8c0542b35a11da5cdf317, type: 3}
   - {fileID: 21300000, guid: c41f26e2a59fe5d40b6208f2efceeba0, type: 3}
+  - {fileID: 21300000, guid: 2e9f53a5b185e454ebfac72a214f46d8, type: 3}
+  - {fileID: 21300000, guid: 9ccf621e96ed3f2449137d9c70caea81, type: 3}
+  - {fileID: 21300000, guid: a617de1de20839a46aab3a667ed8333a, type: 3}
+  - {fileID: 21300000, guid: 5ab358e72e9bcb84cbe27ed09968823c, type: 3}
+  - {fileID: 21300000, guid: b512222085340c34585a6ec77ceafc4a, type: 3}
   boonIcons:
   - {fileID: 21300000, guid: 71161d8cc0ddcb6438e7b502c18dde22, type: 3}
   - {fileID: 21300000, guid: 5f83abe548a8583459cee4223ec690b0, type: 3}

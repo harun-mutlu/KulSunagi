@@ -12,6 +12,7 @@ namespace KulSunagi
         OfkeBaltasi, KoruyucuKalkan,
         KorTasi, KizilDis,
         KanatliCizme,
+        KemikZirh, GezginFeneri, TitanKemeri, KorKalbi, FirtinaMuhru,
     }
 
     public static class ItemInfo
@@ -20,9 +21,9 @@ namespace KulSunagi
 
         public static Rarity RarityOf(ItemId id) => id switch
         {
-            ItemId.EjderKalkani or ItemId.KumSaati or ItemId.KadimAsa or ItemId.DumanBombasi or ItemId.YesilIksir or ItemId.KanKupasi or ItemId.KorTasi => Rarity.Nadir,
-            ItemId.AvciSadagi or ItemId.Arbalet or ItemId.SansAsasi or ItemId.KizilDis or ItemId.KanatliCizme => Rarity.Destansi,
-            ItemId.OfkeBaltasi or ItemId.KoruyucuKalkan => Rarity.Efsanevi,
+            ItemId.TitanKemeri or ItemId.EjderKalkani or ItemId.KumSaati or ItemId.KadimAsa or ItemId.DumanBombasi or ItemId.YesilIksir or ItemId.KanKupasi or ItemId.KorTasi => Rarity.Nadir,
+            ItemId.AvciSadagi or ItemId.Arbalet or ItemId.SansAsasi or ItemId.KizilDis or ItemId.KanatliCizme or ItemId.KorKalbi => Rarity.Destansi,
+            ItemId.OfkeBaltasi or ItemId.KoruyucuKalkan or ItemId.FirtinaMuhru => Rarity.Efsanevi,
             _ => Rarity.Siradan,
         };
 
@@ -46,6 +47,11 @@ namespace KulSunagi
             ItemId.KorTasi => "Kor Taşı",
             ItemId.KizilDis => "Kızıl Diş",
             ItemId.KanatliCizme => "Kanatlı Çizme",
+            ItemId.KemikZirh => "Kemik Zırh",
+            ItemId.GezginFeneri => "Gezgin Feneri",
+            ItemId.TitanKemeri => "Titan Kemeri",
+            ItemId.KorKalbi => "Kor Kalbi",
+            ItemId.FirtinaMuhru => "Fırtına Mührü",
             _ => "Koruyucu Kalkan",
         };
 
@@ -69,6 +75,11 @@ namespace KulSunagi
             ItemId.KorTasi => "Alev izleri ve buz yavaşlatması %30 uzun sürer",
             ItemId.KizilDis => "Verdiğin hasarın %3'ü can olur",
             ItemId.KanatliCizme => "Havadayken bir kez daha zıplarsın (en çok 2 ek zıplama)",
+            ItemId.KemikZirh => "+15 maks can · alınan hasar -%3",
+            ItemId.GezginFeneri => "+%20 kristal toplama mesafesi · +%6 tecrübe",
+            ItemId.TitanKemeri => "+%8 hasar · +10 maks can",
+            ItemId.KorKalbi => "Öldürdüğün düşmanların %10'u patlayıp çevresine hasar verir",
+            ItemId.FirtinaMuhru => "-%10 bekleme süresi · +%10 silah alanı",
             _ => "Her 12 saniyede bir gelen hasarı tamamen engeller",
         };
 

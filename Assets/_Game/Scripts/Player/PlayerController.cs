@@ -55,6 +55,8 @@ namespace KulSunagi
         public Vector3? BotWorldDir;
         /// <summary>Bot bir sonraki karede atılsın.</summary>
         public bool BotDash;
+        /// <summary>Oto Oyuncu: bu kare zıpla.</summary>
+        public bool BotJump;
 
         /// <summary>Oyuncuyu bir noktaya ışınlar (bölge geçişi).</summary>
         public void Teleport(Vector3 p)
@@ -147,7 +149,9 @@ namespace KulSunagi
             float jumpV = JumpVelocity * (stats != null ? stats.JumpSpeedMul : 1f);
             if (grounded) airJumpsUsed = 0;
             // Boşluk basılı tutulursa her yere değişte yeniden zıplar.
-            if (grounded && jump.IsPressed()) vy = jumpV;
+            bool botJump = BotJump;
+            BotJump = false;
+            if (grounded && (jump.IsPressed() || botJump)) vy = jumpV;
             else if (!grounded && airTime > 0.08f && jump.WasPressedThisFrame() && stats != null && airJumpsUsed < stats.AirJumps)
             {
                 // Kanatlı Çizme: havada ek zıplama

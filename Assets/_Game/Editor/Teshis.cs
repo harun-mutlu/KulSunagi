@@ -333,6 +333,12 @@ namespace KulSunagi.Editor
             return "kaydedildi " + outPath;
         }
 
+        public static string KurtHamResim()
+        {
+            return PrefabResmi("Assets/_Game/Art/Monsters/KurtSovalye_Ham.fbx", "D:/OyunGelistirme/Proje/komut/kurt_ham.png", 90f)
+                 + " / " + PrefabResmi("Assets/_Game/Art/Monsters/KurtSovalye.fbx", "D:/OyunGelistirme/Proje/komut/kurt_fbx.png", 90f);
+        }
+
         public static string KurtResimleri()
         {
             var p = "Assets/_Game/Data/Prefabs/KurtSovalye.prefab";

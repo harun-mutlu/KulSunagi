@@ -40,6 +40,8 @@ namespace KulSunagi
         readonly Vector3[] rain = new Vector3[DragonRules.RainCount];
         readonly List<Enemy> burnBuffer = new List<Enemy>();
         float broodTimer;
+        readonly List<LineRenderer> waveLines = new List<LineRenderer>();
+        const int WaveSegments = 64;
 
         static RunMode Mode => RunManager.Instance != null ? RunManager.Instance.Mode : RunMode.Bolum;
         /// <summary>Sıradaki bossun zamanı (kalmadıysa sonsuz). Bölümde ejderha, Kemik Lordu düşünce gelir.</summary>
@@ -90,6 +92,7 @@ namespace KulSunagi
             }
 
             UpdateBrood(run, enemies, fx, dt);
+            UpdateShockwaves(run, player, dt);
 
             switch (state)
             {
@@ -167,6 +170,64 @@ namespace KulSunagi
             }
         }
 
+        /// <summary>Şok dalgalarını genişletir, oyuncuya çarpanı uygular ve halkaları çizer.</summary>
+        void UpdateShockwaves(RunManager run, Vector3 player, float dt)
+        {
+            var list = Shockwaves.Active;
+            float height = run.Player.HeightAboveGround;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                var w = list[i];
+                float prev = w.Radius;
+                w.age += dt;
+                float now = w.Radius;
+                if (now > ShockwaveRules.MaxRadius) { list.RemoveAt(i); continue; }
+                if (!w.hit && ShockwaveRules.Hits(Vector3.Distance(Flat(player), w.center), prev, now, height))
+                {
+                    w.hit = true;
+                    run.DamagePlayer(w.damage);
+                }
+            }
+            while (waveLines.Count < list.Count) waveLines.Add(WaveLine());
+            for (int i = 0; i < waveLines.Count; i++)
+            {
+                var line = waveLines[i];
+                if (i >= list.Count) { line.enabled = false; continue; }
+                var w = list[i];
+                float r = w.Radius;
+                float k = 1f - Mathf.InverseLerp(w.start, ShockwaveRules.MaxRadius, r);
+                for (int s = 0; s < WaveSegments; s++)
+                {
+                    float a = s / (float)WaveSegments * Mathf.PI * 2f;
+                    var p = w.center + new Vector3(Mathf.Cos(a) * r, 0.12f, Mathf.Sin(a) * r);
+                    p = RunConfig.ClampToArena(p, 0f);
+                    line.SetPosition(s, p);
+                }
+                line.widthMultiplier = ShockwaveRules.Band;
+                var c = Color.Lerp(new Color(0.5f, 0.2f, 0.1f), new Color(1f, 0.55f, 0.3f), k) * (0.4f + 0.6f * k);
+                c.a = 1f;
+                line.startColor = line.endColor = c;
+                line.enabled = true;
+            }
+        }
+
+        LineRenderer WaveLine()
+        {
+            var go = new GameObject("SokDalgasi");
+            go.transform.SetParent(transform, false);
+            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            var line = go.AddComponent<LineRenderer>();
+            line.sharedMaterial = RunManager.Instance.Config.trailMaterial;
+            line.useWorldSpace = true;
+            line.loop = true;
+            line.positionCount = WaveSegments;
+            line.alignment = LineAlignment.TransformZ;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.enabled = false;
+            return line;
+        }
+
         void LordFight(RunManager run, Effects fx, Vector3 player, float dt)
         {
             var bp = Boss.transform.position;
@@ -180,6 +241,8 @@ namespace KulSunagi
                         run.DamagePlayer(SlamDamage * LateDamage(run.Elapsed));
                     FollowCamera.Shake(0.45f);
                     GameAudio.Play("boss_slam", 0.9f, 0.06f, 0.3f, 0.85f);
+                    // Dışa yayılan şok dalgası: üstünden zıplanır
+                    Shockwaves.Spawn(bp, SlamRadius, SlamDamage * ShockwaveRules.DamageMul * LateDamage(run.Elapsed));
                     if (fx)
                     {
                         fx.Ring(bp + Vector3.up * 0.15f, SlamRadius + 1f, Red, 0.4f, 1f);

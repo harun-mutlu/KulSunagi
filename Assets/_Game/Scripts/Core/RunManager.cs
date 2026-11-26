@@ -122,6 +122,7 @@ namespace KulSunagi
             // Sonradan eklenen silahlar: sahne yeniden kurulmadan da çalışsın
             if (!GetComponent<FlameTrailSkill>()) gameObject.AddComponent<FlameTrailSkill>();
             if (!GetComponent<FrostLanceSkill>()) gameObject.AddComponent<FrostLanceSkill>();
+            if (!GetComponent<MeteorSkill>()) gameObject.AddComponent<MeteorSkill>();
             PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
             pauseAction = new InputAction("Pause", binding: "<Keyboard>/p");
             pauseAction.AddBinding("<Keyboard>/escape");
