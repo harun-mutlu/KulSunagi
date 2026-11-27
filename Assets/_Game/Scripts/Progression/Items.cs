@@ -13,6 +13,8 @@ namespace KulSunagi
         KorTasi, KizilDis,
         KanatliCizme,
         KemikZirh, GezginFeneri, TitanKemeri, KorKalbi, FirtinaMuhru,
+        KulMuskasi, GolgePelerini, BuzKalbi,
+        KanTasi,
     }
 
     public static class ItemInfo
@@ -21,8 +23,8 @@ namespace KulSunagi
 
         public static Rarity RarityOf(ItemId id) => id switch
         {
-            ItemId.TitanKemeri or ItemId.EjderKalkani or ItemId.KumSaati or ItemId.KadimAsa or ItemId.DumanBombasi or ItemId.YesilIksir or ItemId.KanKupasi or ItemId.KorTasi => Rarity.Nadir,
-            ItemId.AvciSadagi or ItemId.Arbalet or ItemId.SansAsasi or ItemId.KizilDis or ItemId.KanatliCizme or ItemId.KorKalbi => Rarity.Destansi,
+            ItemId.TitanKemeri or ItemId.EjderKalkani or ItemId.KumSaati or ItemId.KadimAsa or ItemId.DumanBombasi or ItemId.YesilIksir or ItemId.KanKupasi or ItemId.KorTasi or ItemId.GolgePelerini or ItemId.BuzKalbi or ItemId.KanTasi => Rarity.Nadir,
+            ItemId.AvciSadagi or ItemId.Arbalet or ItemId.SansAsasi or ItemId.KizilDis or ItemId.KanatliCizme or ItemId.KorKalbi or ItemId.KulMuskasi => Rarity.Destansi,
             ItemId.OfkeBaltasi or ItemId.KoruyucuKalkan or ItemId.FirtinaMuhru => Rarity.Efsanevi,
             _ => Rarity.Siradan,
         };
@@ -52,6 +54,10 @@ namespace KulSunagi
             ItemId.TitanKemeri => "Titan Kemeri",
             ItemId.KorKalbi => "Kor Kalbi",
             ItemId.FirtinaMuhru => "Fırtına Mührü",
+            ItemId.KulMuskasi => "Kül Muskası",
+            ItemId.GolgePelerini => "Gölge Pelerini",
+            ItemId.BuzKalbi => "Buz Kalbi",
+            ItemId.KanTasi => "Kan Taşı",
             _ => "Koruyucu Kalkan",
         };
 
@@ -80,6 +86,10 @@ namespace KulSunagi
             ItemId.TitanKemeri => "+%8 hasar · +10 maks can",
             ItemId.KorKalbi => "Öldürdüğün düşmanların %10'u patlayıp çevresine hasar verir",
             ItemId.FirtinaMuhru => "-%10 bekleme süresi · +%10 silah alanı",
+            ItemId.KulMuskasi => "Kül Öfkesi %15 hızlı dolar · patlaması %25 geniş",
+            ItemId.GolgePelerini => "Atıldıktan sonraki 1,5 sn +%25 hasar",
+            ItemId.BuzKalbi => "Hasar alınca yakındaki düşmanlar 2,5 sn yavaşlar (4 sn'de bir)",
+            ItemId.KanTasi => "Kan Ayı sürerken +%30 hasar ve her öldürme 1 can verir; Kan Ayı'nı 30 sn öne çeker",
             _ => "Her 12 saniyede bir gelen hasarı tamamen engeller",
         };
 

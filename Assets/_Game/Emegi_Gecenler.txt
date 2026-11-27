@@ -10,7 +10,14 @@ Canavarlar (CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)
   "Armoured Spirit Bear" — borisvdb — https://sketchfab.com/3d-models/armoured-spirit-bear-ee35b05e40ac463da7c8ae92f701cf78
   "Shadow Wolf Warlord Knight" — Pigcraft — https://sketchfab.com/3d-models/shadow-wolf-warlord-knight-2838faddd383439cb0c067402cb4c61f
   "Tarisland - Dragon (High Poly)" — Doctor A. — Sketchfab (Kül Ejderhası)
-  Değişiklikler: sadeleştirildi (poligon azaltma), animasyon adları düzenlendi, oyun için ölçeklendi.
+  "Skeleton Lord" — DJMaesen (bumstrum) — https://sketchfab.com/3d-models/skeleton-lord-a3f7b44275cf4c489ad62c535268ac16 (Kemik Lordu)
+  "Lich" — Spinnee — https://sketchfab.com/3d-models/lich-4ad4ece50273473ba1d843797b8f4fa6 (İskelet Büyücü)
+  "Ancient Undead Egyptian Warrior - Rigged & Animated" — fabip — https://sketchfab.com/3d-models/ancient-undead-egyptian-warrior-rigged-animated-250d1e5c12ae413884813bb25860ef9d (iskelet sürüsü)
+  "Soulkeeper" — Efarys — https://sketchfab.com/3d-models/soulkeeper-cb2aa37bf09549e39ee5f5531145e109 (Kemik Lordu'nun kılıcı)
+  Değişiklikler: sadeleştirildi (poligon azaltma), animasyon adları düzenlendi, oyun için ölçeklendi, renk varyasyonları eklendi.
+
+Animasyonlar
+  Universal Animation Library (Standard) — Quaternius (quaternius.com) — CC0
 
 Çevre modelleri, efektler ve kod — Kül Sunağı ekibi
 

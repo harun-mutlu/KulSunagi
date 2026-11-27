@@ -35,14 +35,22 @@ namespace KulSunagi
         static RunMode Mode => RunManager.Instance != null ? RunManager.Instance.Mode : RunMode.Bolum;
 
         Light sun, fill;
+        Color paletteFilter = Color.white, paletteSun = Color.white;
+        float lastBlood = -1f;
         Camera cam;
         Material groundMat;
         Color groundBase;
+        TerrainLayer[] groundLayers;
+        Color[] groundLayerBase;
         readonly List<(Material mat, Color baseColor)> propMats = new List<(Material, Color)>();
         readonly List<(Material mat, Color baseColor)> grassMats = new List<(Material, Color)>();
         ColorAdjustments adjust;
         WhiteBalance balance;
+        Bloom bloom;
+        ShadowsMidtonesHighlights tones;
+        DepthOfField dof;
         ParticleSystem weather;
+        YerSisi groundMist;
 
         Transform portal, portalRing, portalCore;
         Light portalLight;
@@ -73,6 +81,8 @@ namespace KulSunagi
             cam = Camera.main;
             CloneWorldMaterials();
             BuildVolume();
+            groundMist = new GameObject("YerSisi").AddComponent<YerSisi>();
+            groundMist.transform.SetParent(transform, false);
             BuildWeather();
             BuildOverlay();
             ApplyPalette(RegionInfo.Palette(RegionId.KulluOrman));
@@ -82,6 +92,34 @@ namespace KulSunagi
         }
 
         // ---------- Kurulum ----------
+
+        /// <summary>Arazi verisini ve katmanlarını bu oturum için kopyalar (varlık dosyaları değişmez); bölge tonu katmanlara uygulanır.</summary>
+        void CloneTerrain()
+        {
+            var t = Terrain.activeTerrain;
+            if (t == null || t.terrainData == null) return;
+            var data = Instantiate(t.terrainData);
+            var src = data.terrainLayers;
+            groundLayers = new TerrainLayer[src.Length];
+            groundLayerBase = new Color[src.Length];
+            for (int i = 0; i < src.Length; i++)
+            {
+                var s = src[i];
+                groundLayers[i] = new TerrainLayer
+                {
+                    diffuseTexture = s.diffuseTexture, normalMapTexture = s.normalMapTexture, maskMapTexture = s.maskMapTexture,
+                    tileSize = s.tileSize, tileOffset = s.tileOffset, normalScale = s.normalScale, metallic = s.metallic, smoothness = s.smoothness,
+                    specular = s.specular, diffuseRemapMin = s.diffuseRemapMin, diffuseRemapMax = s.diffuseRemapMax,
+                    maskMapRemapMin = s.maskMapRemapMin, maskMapRemapMax = s.maskMapRemapMax,
+                };
+                var m = s.diffuseRemapMax;
+                groundLayerBase[i] = new Color(m.x, m.y, m.z);
+            }
+            data.terrainLayers = groundLayers;
+            t.terrainData = data;
+            var col = t.GetComponent<TerrainCollider>();
+            if (col) col.terrainData = data;
+        }
 
         /// <summary>Dünya nesnelerinin malzemelerini kopyalar: renklendirme yalnız bu oturumda geçerli olur.</summary>
         void CloneWorldMaterials()
@@ -97,6 +135,7 @@ namespace KulSunagi
                 return c;
             }
 
+            CloneTerrain();
             var world = GameObject.Find("Dunya");
             if (world != null)
             {
@@ -128,6 +167,25 @@ namespace KulSunagi
             adjust.saturation.Override(10f);
             balance = profile.Add<WhiteBalance>(true);
             balance.temperature.Override(4f);
+            adjust.contrast.Override(0f);
+            adjust.postExposure.Override(GorselAyarlar.PostExposure);
+            profile.Add<Tonemapping>(true).mode.Override(TonemappingMode.ACES);
+            bloom = profile.Add<Bloom>(true);
+            bloom.threshold.Override(GorselAyarlar.BloomThreshold);
+            bloom.intensity.Override(GorselAyarlar.BloomIntensity);
+            bloom.scatter.Override(0.7f);
+            bloom.highQualityFiltering.Override(true);
+            tones = profile.Add<ShadowsMidtonesHighlights>(true);
+            tones.shadows.Override(new Vector4(1f, 1f, 1f, 0f));
+            tones.highlights.Override(new Vector4(1f, 1f, 1f, 0f));
+            dof = profile.Add<DepthOfField>(true);
+            dof.mode.Override(DepthOfFieldMode.Gaussian);
+            dof.gaussianMaxRadius.Override(1f);
+            dof.highQualitySampling.Override(true);
+            var grain = profile.Add<FilmGrain>(true);
+            grain.type.Override(FilmGrainLookup.Thin1);
+            grain.intensity.Override(0.12f);
+            profile.Add<Vignette>(true).intensity.Override(0.22f);
             var vol = new GameObject("BolgeRengi").AddComponent<Volume>();
             vol.transform.SetParent(transform, false);
             vol.isGlobal = true;
@@ -263,23 +321,73 @@ namespace KulSunagi
 
         // ---------- Renk düzeni ----------
 
+        /// <summary>Kan Ayı sürerken renk süzgeci ve güneş kızıla döner.</summary>
+        void UpdateBloodMoon()
+        {
+            float k = KanAyi.Intensity;
+            if (Mathf.Abs(k - lastBlood) < 0.005f) return;
+            lastBlood = k;
+            adjust.colorFilter.value = Color.Lerp(paletteFilter, paletteFilter * KanAyiRules.Tint, k);
+            if (sun) sun.color = Color.Lerp(paletteSun, new Color(1f, 0.4f, 0.32f), k * 0.5f);
+        }
+
         void ApplyPalette(RegionPalette p)
         {
+            paletteFilter = p.colorFilter;
+            paletteSun = p.sun;
+            lastBlood = -1f;
             if (sun) { sun.color = p.sun; sun.intensity = p.sunIntensity; }
             if (fill) { fill.color = p.fill; fill.intensity = p.fillIntensity; }
             RenderSettings.ambientSkyColor = p.ambientSky;
             RenderSettings.ambientEquatorColor = p.ambientEquator;
             RenderSettings.ambientGroundColor = p.ambientGround;
             RenderSettings.fogColor = p.fog;
-            RenderSettings.fogStartDistance = p.fogStart;
-            RenderSettings.fogEndDistance = p.fogEnd;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = p.fogDensity;
+            if (groundMist) groundMist.Uygula(p.fog, p.fogHeight);
+            GorselYoneticisi.SondaYenile();
             if (cam) cam.backgroundColor = p.fog;
             if (groundMat) groundMat.SetColor(BaseColorId, groundBase * p.groundTint);
+            if (groundLayers != null)
+                for (int i = 0; i < groundLayers.Length; i++)
+                {
+                    var c = groundLayerBase[i] * p.groundTint;
+                    groundLayers[i].diffuseRemapMax = new Vector4(c.r, c.g, c.b, 1f);
+                }
             foreach (var (m, b) in propMats) if (m.HasProperty(BaseColorId)) m.SetColor(BaseColorId, b * p.propTint);
             foreach (var (m, b) in grassMats) if (m.HasProperty(BaseColorId)) m.SetColor(BaseColorId, b * p.grassTint);
             adjust.colorFilter.value = p.colorFilter;
             adjust.saturation.value = p.saturation;
+            adjust.contrast.value = p.contrast;
             balance.temperature.value = p.temperature;
+            bloom.threshold.value = p.bloomThreshold;
+            bloom.intensity.value = p.bloomIntensity;
+            tones.shadows.value = Tint(p.shadowsTint);
+            tones.highlights.value = Tint(p.highlightsTint);
+            UpdateFocus(p.dofFocus);
+        }
+
+        /// <summary>Alan derinliği odağı kameranın gerçek uzaklığını izler: uzaklaşınca oyuncu bulanıklaşmaz.</summary>
+        void UpdateFocus(float fallback)
+        {
+            if (dof == null) return;
+            var (start, end) = KameraKurallari.DofRange(FollowCamera.Instance ? FollowCamera.Instance.FocusDistance : fallback);
+            dof.gaussianStart.value = start;
+            dof.gaussianEnd.value = end;
+        }
+
+        static Vector4 Tint(Color c) => new Vector4(c.r, c.g, c.b, 0f);
+
+        /// <summary>Teşhis: geçiş ekranı olmadan bölgeyi değiştirir (görüntü karşılaştırması için).</summary>
+        public string DebugSetRegion(RegionId r)
+        {
+            Current = r;
+            wind.Reset();
+            spirit.Reset();
+            ApplyPalette(RegionInfo.Palette(Current));
+            SetWeather(Current);
+            RegionChanged?.Invoke(Current);
+            return RegionInfo.UpperName(Current);
         }
 
         // ---------- Portal ----------
@@ -293,7 +401,7 @@ namespace KulSunagi
         void OpenPortalNear(Vector3 at)
         {
             if (portal != null || RunManager.Instance == null || RunManager.Instance.IsOver) return;
-            var pos = RunConfig.ClampToArena(new Vector3(at.x, 0f, at.z), 6f);
+            var pos = Zemin.Yere(RunConfig.ClampToArena(new Vector3(at.x, 0f, at.z), 6f));
             BuildPortal(pos, RegionInfo.Palette(NextRegion).accent);
             GameAudio.Play("altar", 1f, 0f, 0.5f, 0.6f);
             GameAudio.Play("sparkle", 0.8f, 0f);
@@ -427,6 +535,8 @@ namespace KulSunagi
             foreach (var a in Altar.All) a.ResetForRegion();
             run.Player.Teleport(Vector3.zero);
             if (FollowCamera.Instance) FollowCamera.Instance.SnapToTarget();
+            wind.Reset();
+            spirit.Reset();
             ApplyPalette(RegionInfo.Palette(Current));
             SetWeather(Current);
             RegionChanged?.Invoke(Current);
@@ -474,11 +584,23 @@ namespace KulSunagi
                 var p = run.Player.transform.position;
                 weather.transform.position = new Vector3(p.x, weatherHeight, p.z);
             }
+            UpdateFocus(KameraKurallari.DefaultDistance);
             float dt = Time.deltaTime;
             if (!run.Started || run.IsOver || Transitioning || dt <= 0f) return;
+
             if (portal != null) UpdatePortal(run, dt);
+            UpdateBloodMoon();
             if (Current == RegionId.LavSunagi) UpdateLava(run, dt);
+            if (Current == RegionId.KulluOrman) spirit.Tick(run, dt);
+            if (Current == RegionId.DonmusMezarlik) wind.Tick(run, dt);
+            else if (run.Player.ExternalPush != Vector3.zero) run.Player.ExternalPush = Vector3.zero;
         }
+
+        readonly AyazRuzgari wind = new AyazRuzgari();
+        readonly KayipRuh spirit = new KayipRuh();
+        public KayipRuh Spirit => spirit;
+        public string DebugSpirit(bool force) { if (force) spirit.ForceSoon(); return spirit.Debug; }
+        public string DebugWind(bool force) { if (force) wind.ForceSoon(); return wind.Debug; }
 
         /// <summary>Lav Sunağı: oyuncunun yanında ve önünde kızaran halkalar, kısa süre sonra patlar.</summary>
         void UpdateLava(RunManager run, float dt)

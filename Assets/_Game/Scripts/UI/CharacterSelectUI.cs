@@ -8,8 +8,8 @@ using UnityEngine.UI;
 namespace KulSunagi
 {
     /// <summary>
-    /// Koşu öncesi seçim: önce oyun modu (Bölüm / Sonsuz), sonra kahraman. Kahraman kartının üstüne gelince arkadaki model değişir,
-    /// seçince kartlar dağılır ve koşu başlar. Esc ile kahramandan mod seçimine dönülür.
+    /// Oyun açılınca ana menü (Oyna, Kül Sunağı, Başarımlar, Ayarlar, Çıkış); Oyna → mod → zorluk → kahraman.
+    /// Kahraman kartının üstüne gelince arkadaki model değişir, seçince kartlar dağılır ve koşu başlar. Esc bir önceki adıma döner.
     /// </summary>
     public sealed class CharacterSelectUI
     {
@@ -45,16 +45,59 @@ namespace KulSunagi
 
         public static Color ModeColor(RunMode m) => m == RunMode.Sonsuz ? new Color(0.95f, 0.38f, 0.55f) : new Color(1f, 0.74f, 0.3f);
 
+        sealed class DiffCard
+        {
+            public Zorluk z;
+            public RectTransform rt;
+            public CanvasGroup group;
+            public Image glow, border;
+            public Vector2 home;
+        }
+
+        public static Color DiffColor(Zorluk z) => z switch
+        {
+            Zorluk.Kolay => new Color(0.45f, 0.9f, 0.55f),
+            Zorluk.Zor => new Color(1f, 0.45f, 0.25f),
+            Zorluk.Kabus => new Color(0.78f, 0.3f, 1f),
+            _ => new Color(1f, 0.78f, 0.35f),
+        };
+
+        sealed class MenuItem
+        {
+            public Action act;
+            public RectTransform rt;
+            public CanvasGroup group;
+            public Image bar;
+            public Text label, left, right;
+            public Vector2 home;
+        }
+
+        readonly RectTransform menuPage;
+        readonly List<MenuItem> menuItems = new List<MenuItem>();
+        readonly InputAction up, down;
+        bool menuStage = true, menuPicking;
+        int menuFocus;
+        /// <summary>Ana menüden açılan paneller (GameUI bağlar).</summary>
+        public Action OpenSettings, OpenShop, OpenAchievements;
+        /// <summary>"Yeniden dene" sahneyi yeniden yükler: ana menü atlanır, doğrudan mod seçimi açılır.</summary>
+        public static bool SkipMainMenu;
+
+        readonly RectTransform diffPage;
+        readonly List<DiffCard> diffCards = new List<DiffCard>();
+        bool diffStage, diffPicking;
+        Zorluk focusedDiff;
+
         readonly GameObject root;
         readonly RectTransform heroPage, modePage;
         readonly Text subtitle;
         readonly List<ModeCard> modeCards = new List<ModeCard>();
         readonly InputAction back;
-        bool modeStage = true, modePicking;
+        bool modeStage, modePicking;
         RunMode focusedMode;
         float firstOpen;
         readonly CanvasGroup group;
         readonly RectTransform title;
+        readonly Image titleGlow;
         readonly List<HeroCard> cards = new List<HeroCard>();
         readonly InputAction[] keys = new InputAction[4];
         readonly InputAction confirm, left, right;
@@ -64,6 +107,9 @@ namespace KulSunagi
         float openTime;
 
         public bool IsOpen => root.activeSelf;
+        /// <summary>Seçim ekranı arka planının (Kor Gecesi) malzemesi.</summary>
+        public static Material Backdrop { get; private set; }
+
 
         public CharacterSelectUI(Transform canvas, MonoBehaviour host)
         {
@@ -73,23 +119,55 @@ namespace KulSunagi
             bg.raycastTarget = true;
             root = bg.gameObject;
             group = root.AddComponent<CanvasGroup>();
+            // Harita görünmez: seçim ekranının kendi canlı arka planı var; haritaya iniş giriş animasyonunda görülür
+            var backdrop = UiFactory.Image("MenuArkaPlan", bg.transform, Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            backdrop.raycastTarget = false;
+            Backdrop = new Material(Resources.Load<Shader>("MenuArkaPlan"));
+            backdrop.material = Backdrop;
+
             // Üst ve alt kararma: başlık ve kartlar okunaklı olsun, ortadaki kahraman görünsün
 
             title = UiFactory.Box("Baslik", bg.transform, 0f, 410f, 1400f, 200f);
-            var t = UiFactory.Title("Oyun", title, "KÜL SUNAĞI", 96, TextAnchor.MiddleCenter, new Vector2(0, 0.4f), Vector2.one, Vector2.zero, Vector2.zero);
-            t.color = Gold;
+            // Başlık: arkasında nefes alan kor parıltısı, üstten soluk altına, alta koyu köze inen renk geçişi,
+            // koyu kontur + derin gölge; altında ortası elmaslı süs çizgisi. Hepsi aynı orta eksende.
+            titleGlow = UiFactory.Sprite("Parilti", title, cfg.circleSoft, new Color(1f, 0.45f, 0.1f, 0.35f), new Vector2(0.5f, 0.4f), new Vector2(0.5f, 1f), new Vector2(-520, -40), new Vector2(520, 40));
+            titleGlow.raycastTarget = false;
+            var t = UiFactory.Title("Oyun", title, "KÜL SUNAĞI", 112, TextAnchor.MiddleCenter, new Vector2(0, 0.4f), Vector2.one, Vector2.zero, Vector2.zero);
+            t.color = Color.white;
+            t.gameObject.AddComponent<UiGradient>().Set(new Color(1f, 0.95f, 0.72f), new Color(0.96f, 0.42f, 0.08f));
+            var sh = t.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0.08f, 0.02f, 0f, 0.85f);
+            sh.effectDistance = new Vector2(0, -7);
             var o = t.gameObject.AddComponent<Outline>();
-            o.effectColor = new Color(0.25f, 0.08f, 0f, 0.8f);
-            o.effectDistance = new Vector2(3, -3);
-            subtitle = UiFactory.Text("Alt", title, "Oyun modunu seç", 30, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(1, 0.4f), Vector2.zero, Vector2.zero, FontStyle.Normal);
+            o.effectColor = new Color(0.22f, 0.06f, 0f, 0.9f);
+            o.effectDistance = new Vector2(2.5f, -2.5f);
+            var fadeGold = new Color(Gold.r, Gold.g, Gold.b, 0f);
+            var lineL = UiFactory.Image("SusSol", title, Color.white, new Vector2(0.5f, 0.4f), new Vector2(0.5f, 0.4f), new Vector2(-300, -1), new Vector2(-22, 1));
+            lineL.gameObject.AddComponent<UiGradient>().Set(fadeGold, Gold, true);
+            var lineR = UiFactory.Image("SusSag", title, Color.white, new Vector2(0.5f, 0.4f), new Vector2(0.5f, 0.4f), new Vector2(22, -1), new Vector2(300, 1));
+            lineR.gameObject.AddComponent<UiGradient>().Set(Gold, fadeGold, true);
+            UiFactory.Title("SusElmas", title, "◆", 22, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.4f), new Vector2(0.5f, 0.4f), new Vector2(-20, -16), new Vector2(20, 16)).color = Gold;
+            subtitle = UiFactory.Text("Alt", title, "", 30, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(1, 0.4f), new Vector2(0, -20), new Vector2(0, -20), FontStyle.Normal);
             subtitle.color = new Color(0.9f, 0.88f, 0.95f);
 
+            menuPage = UiFactory.Fill("AnaMenu", bg.transform);
+            AddMenu("OYNA", ShowModesFromMenu);
+            AddMenu("KÜL SUNAĞI", () => OpenShop?.Invoke());
+            AddMenu("BAŞARIMLAR", () => OpenAchievements?.Invoke());
+            AddMenu("AYARLAR", () => OpenSettings?.Invoke());
+            AddMenu("ÇIKIŞ", () => RunManager.Instance.Quit());
+
             modePage = UiFactory.Fill("Modlar", bg.transform);
+            diffPage = UiFactory.Fill("Zorluklar", bg.transform);
+            for (int i = 0; i < 4; i++)
+                diffCards.Add(BuildDiffCard(diffPage, cfg, (Zorluk)i, i, (i - 1.5f) * (330f + 34f), -185f, 330f, 400f));
+
+
+            diffPage.gameObject.SetActive(false);
             heroPage = UiFactory.Fill("Kahramanlar", bg.transform);
             for (int i = 0; i < 2; i++)
                 modeCards.Add(BuildModeCard(modePage, cfg, (RunMode)i, i, (i - 0.5f) * 600f, -200f, 560f, 470f));
-            UiFactory.Text("Ipucu", modePage, "1-2 ya da fare ile seç  ·  ← → gez, Enter devam", 20, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-600, 18), new Vector2(600, 46), FontStyle.Normal).color = Muted;
+            modePage.gameObject.SetActive(false);
 
             const float W = 330f, H = 462f, Gap = 34f;
             var heroes = CharacterInfo.All;
@@ -100,8 +178,6 @@ namespace KulSunagi
                 cards.Add(BuildCard(heroPage, cfg, id, i, x, -238f, W, H));
             }
 
-            UiFactory.Text("Ipucu", heroPage, "1-4 ya da fare ile seç  ·  ← → gez, Enter başla  ·  Esc mod seçimi", 20, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-600, 18), new Vector2(600, 46), FontStyle.Normal).color = Muted;
 
             for (int i = 0; i < 4; i++)
             {
@@ -123,17 +199,144 @@ namespace KulSunagi
             back.AddBinding("<Keyboard>/backspace");
             back.AddBinding("<Gamepad>/buttonEast");
             back.Enable();
+            up = new InputAction(binding: "<Keyboard>/upArrow");
+            up.AddBinding("<Keyboard>/w");
+            up.AddBinding("<Gamepad>/dpad/up");
+            up.Enable();
+            down = new InputAction(binding: "<Keyboard>/downArrow");
+            down.AddBinding("<Keyboard>/s");
+            down.AddBinding("<Gamepad>/dpad/down");
+            down.Enable();
 
             focused = RunManager.LastCharacter;
             focusedMode = RunManager.LastMode;
+            focusedDiff = RunManager.LastDifficulty;
             heroPage.gameObject.SetActive(false);
             openTime = firstOpen = Time.unscaledTime;
+            if (SkipMainMenu)
+            {
+                SkipMainMenu = false;
+                menuStage = false;
+                menuPage.gameObject.SetActive(false);
+                ShowModes();
+            }
+        }
+
+        void AddMenu(string text, Action act)
+        {
+            int index = menuItems.Count;
+            var m = new MenuItem { act = act };
+            m.rt = UiFactory.Box("Menu_" + index, menuPage, 0f, 40f - index * 84f, 640f, 68f);
+            m.home = m.rt.anchoredPosition;
+            m.group = m.rt.gameObject.AddComponent<CanvasGroup>();
+            // Seçili satırın arkasında yumuşak kenarlı kor parıltısı (sert dikdörtgen değil)
+            m.bar = UiFactory.Sprite("Serit", m.rt, RunManager.Instance.Config.circleSoft, new Color(1f, 1f, 1f, 0f), Vector2.zero, Vector2.one, new Vector2(-60, -14), new Vector2(60, 14));
+            m.bar.raycastTarget = true;
+            m.label = UiFactory.Title("Ad", m.rt, text, 40, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            var o = m.label.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(0f, 0f, 0f, 0.55f);
+            o.effectDistance = new Vector2(2, -2);
+            m.left = UiFactory.Title("Sol", m.rt, "◆", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(-20, 0), new Vector2(20, 0));
+            m.right = UiFactory.Title("Sag", m.rt, "◆", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(-20, 0), new Vector2(20, 0));
+            var btn = m.rt.gameObject.AddComponent<Button>();
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(() => { if (!menuStage || menuPicking) return; menuFocus = index; PickMenu(); });
+            var hover = m.rt.gameObject.AddComponent<CardHover>();
+            hover.Changed = h => { if (h && menuStage && !menuPicking && menuFocus != index) { menuFocus = index; GameAudio.Play("ui_hover", 0.5f, 0.04f); } };
+            menuItems.Add(m);
+        }
+
+        void UpdateMenu(float now, float udt)
+        {
+            if (!menuPicking)
+            {
+                if (up.WasPressedThisFrame()) { menuFocus = (menuFocus + menuItems.Count - 1) % menuItems.Count; GameAudio.Play("ui_hover", 0.5f, 0.04f); }
+                if (down.WasPressedThisFrame()) { menuFocus = (menuFocus + 1) % menuItems.Count; GameAudio.Play("ui_hover", 0.5f, 0.04f); }
+                if (confirm.WasPressedThisFrame()) { PickMenu(); return; }
+            }
+            if (menuPicking) return;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(now * 4f);
+            for (int i = 0; i < menuItems.Count; i++)
+            {
+                var m = menuItems[i];
+                bool on = i == menuFocus;
+                float k = Mathf.Clamp01((now - openTime - 0.2f - i * 0.06f) / 0.4f);
+                float e = 1f - Mathf.Pow(1f - k, 3f);
+                m.rt.anchoredPosition = m.home + new Vector2(0f, Mathf.Lerp(-60f, 0f, e));
+                m.group.alpha = k;
+                m.rt.localScale = Vector3.one * Mathf.Lerp(m.rt.localScale.x, on ? 1.06f : 1f, 1f - Mathf.Exp(-14f * udt));
+
+                m.label.color = on ? Gold : new Color(0.86f, 0.86f, 0.9f, 0.85f);
+                m.bar.color = on ? new Color(1f, 0.5f, 0.12f, 0.30f + 0.08f * pulse) : new Color(1f, 1f, 1f, 0f);
+                // Elmaslar yazının iki yanında, yalnız seçili satırda
+                float half = m.label.preferredWidth * 0.5f + 34f;
+                ((RectTransform)m.left.transform).anchoredPosition = new Vector2(-half, 0f);
+                ((RectTransform)m.right.transform).anchoredPosition = new Vector2(half, 0f);
+                var dc = new Color(Gold.r, Gold.g, Gold.b, on ? 0.7f + 0.3f * pulse : 0f);
+                m.left.color = dc;
+                m.right.color = dc;
+            }
+        }
+
+        void PickMenu()
+        {
+            if (menuPicking || !menuStage) return;
+            var m = menuItems[menuFocus];
+            GameAudio.Play("ui_confirm", 0.7f, 0f);
+            m.act?.Invoke();
+        }
+
+        void ShowModesFromMenu()
+        {
+            menuPicking = true;
+            host.StartCoroutine(MenuToModesRoutine());
+        }
+
+        IEnumerator MenuToModesRoutine()
+        {
+            for (float t = 0f; t < 0.3f; t += Time.unscaledDeltaTime)
+            {
+                float k = t / 0.3f;
+                for (int i = 0; i < menuItems.Count; i++)
+                {
+                    var m = menuItems[i];
+                    m.group.alpha = 1f - k;
+                    if (i != menuFocus) m.rt.anchoredPosition = m.home + new Vector2(0f, -k * k * 80f);
+                }
+                yield return null;
+            }
+            menuPicking = false;
+            menuStage = false;
+            menuPage.gameObject.SetActive(false);
+            ShowModes();
+        }
+
+        void ShowModes()
+        {
+            modeStage = true;
+            modePage.gameObject.SetActive(true);
+            subtitle.text = "Oyun modunu seç";
+            foreach (var c in modeCards) { c.group.alpha = 0f; c.rt.localScale = Vector3.one; c.rt.anchoredPosition = c.home + new Vector2(0f, -380f); }
+            openTime = Time.unscaledTime;
+        }
+
+        void BackToMenu()
+        {
+            GameAudio.Play("ui_back", 0.7f, 0f);
+            modeStage = false;
+            modePage.gameObject.SetActive(false);
+            menuStage = true;
+            menuPage.gameObject.SetActive(true);
+            subtitle.text = "";
+            foreach (var m in menuItems) { m.group.alpha = 0f; m.rt.localScale = Vector3.one; }
+            openTime = Time.unscaledTime - 0.15f;
         }
 
         public void Dispose()
         {
             foreach (var k in keys) k?.Dispose();
-            confirm.Dispose(); left.Dispose(); right.Dispose(); back.Dispose();
+            confirm.Dispose(); left.Dispose(); right.Dispose(); back.Dispose(); up.Dispose(); down.Dispose();
         }
 
         ModeCard BuildModeCard(Transform parent, RunConfig cfg, RunMode mode, int index, float x, float y, float w, float h)
@@ -165,9 +368,12 @@ namespace KulSunagi
             bl.lineSpacing = 1.35f;
             bl.color = new Color(0.86f, 0.88f, 0.94f);
             float rec = RunManager.EndlessRecord;
-            string foot = endless ? (rec > 0f ? $"Rekorun: {ModeRules.FormatTime(rec)}" : "Henüz rekor yok") : "Önerilen ilk mod";
-            UiFactory.Title("Alt2", b, foot, 22, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 42), new Vector2(0, 74)).color = col;
-            UiFactory.Title("Tus", b, $"[ {index + 1} ]", 17, TextAnchor.LowerCenter, Vector2.zero, new Vector2(1, 0), new Vector2(0, 10), new Vector2(0, 34)).color = Muted;
+            if (endless)
+            {
+                string foot = rec > 0f ? $"Rekorun: {ModeRules.FormatTime(rec)}" : "Henüz rekor yok";
+                UiFactory.Title("Alt2", b, foot, 22, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 42), new Vector2(0, 74)).color = col;
+            }
+
             c.border = UiFactory.Sprite("Kenar", c.rt, cfg.cardBorder, new Color(col.r, col.g, col.b, 0.5f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
             var btn = c.rt.gameObject.AddComponent<Button>();
             btn.targetGraphic = body;
@@ -177,10 +383,125 @@ namespace KulSunagi
             return c;
         }
 
+        DiffCard BuildDiffCard(Transform parent, RunConfig cfg, Zorluk z, int index, float x, float y, float w, float h)
+        {
+            var c = new DiffCard { z = z };
+            var col = DiffColor(z);
+            c.rt = UiFactory.Box("Zorluk_" + z, parent, x, y, w, h);
+            c.home = c.rt.anchoredPosition;
+            c.group = c.rt.gameObject.AddComponent<CanvasGroup>();
+            c.glow = UiFactory.Sprite("Hale", c.rt, cfg.cardGlow, new Color(col.r, col.g, col.b, 0f), Vector2.zero, Vector2.one, new Vector2(-46, -46), new Vector2(46, 46), sliced: true);
+            var body = UiFactory.Sprite("Govde", c.rt, cfg.cardFill, new Color(0.07f, 0.075f, 0.1f, 0.97f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+            body.raycastTarget = true;
+            body.gameObject.AddComponent<RectMask2D>().softness = new Vector2Int(8, 8);
+            var b = body.transform;
+            UiFactory.Sprite("Yikama", b, cfg.circleSoft, new Color(col.r, col.g, col.b, 0.4f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-240, -240), new Vector2(240, 140));
+            var name = UiFactory.Title("Ad", b, ZorlukKurallari.Ad(z).ToUpper(), 46, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(8, -104), new Vector2(-8, -26));
+            name.color = Color.Lerp(col, Color.white, 0.3f);
+            var o = name.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(0f, 0f, 0f, 0.6f);
+            o.effectDistance = new Vector2(2, -2);
+            UiFactory.Image("Cizgi", b, new Color(col.r, col.g, col.b, 0.45f), new Vector2(0.12f, 1), new Vector2(0.88f, 1), new Vector2(0, -118), new Vector2(0, -116));
+            var lines = ZorlukKurallari.Aciklama(z).Split('\n');
+            string bullets = string.Join("\n", lines, 0, lines.Length - 1).TrimEnd('\n');
+            var bl = UiFactory.Text("Maddeler", b, bullets, 21, TextAnchor.UpperCenter, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 110), new Vector2(-18, -140), FontStyle.Normal);
+            bl.lineSpacing = 1.35f;
+            bl.color = new Color(0.86f, 0.88f, 0.94f);
+            UiFactory.Title("Kul", b, lines[lines.Length - 1], 30, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 52), new Vector2(0, 96)).color = col;
+            c.border = UiFactory.Sprite("Kenar", c.rt, cfg.cardBorder, new Color(col.r, col.g, col.b, 0.5f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+            var btn = c.rt.gameObject.AddComponent<Button>();
+            btn.targetGraphic = body;
+            btn.onClick.AddListener(() => PickDiff(z));
+            var hover = c.rt.gameObject.AddComponent<CardHover>();
+            hover.Changed = h => { if (h && !diffPicking && focusedDiff != z) { focusedDiff = z; GameAudio.Play("ui_hover", 0.5f, 0.04f); } };
+            return c;
+        }
+
+        void UpdateDiffs(float now, float udt)
+        {
+            if (!diffPicking)
+            {
+                if (back.WasPressedThisFrame()) { BackToModes(); return; }
+                for (int i = 0; i < 4; i++) if (keys[i].WasPressedThisFrame()) { PickDiff((Zorluk)i); return; }
+                if (left.WasPressedThisFrame()) { focusedDiff = (Zorluk)(((int)focusedDiff + 3) % 4); GameAudio.Play("ui_hover", 0.5f, 0.04f); }
+                if (right.WasPressedThisFrame()) { focusedDiff = (Zorluk)(((int)focusedDiff + 1) % 4); GameAudio.Play("ui_hover", 0.5f, 0.04f); }
+                if (confirm.WasPressedThisFrame()) { PickDiff(focusedDiff); return; }
+            }
+            for (int i = 0; i < diffCards.Count; i++)
+            {
+                var c = diffCards[i];
+                if (diffPicking) continue;
+                bool on = c.z == focusedDiff;
+                float k = Mathf.Clamp01((now - openTime - 0.1f - i * 0.07f) / 0.45f);
+                float e = 1f + 2.70158f * Mathf.Pow(k - 1f, 3f) + 1.70158f * Mathf.Pow(k - 1f, 2f);
+                c.rt.anchoredPosition = c.home + new Vector2(0f, Mathf.LerpUnclamped(-380f, on ? 16f : 0f, e));
+                c.group.alpha = Mathf.Clamp01(k * 2f);
+                c.rt.localScale = Vector3.one * Mathf.Lerp(c.rt.localScale.x, on ? 1.04f : 0.97f, 1f - Mathf.Exp(-12f * udt));
+                var col = DiffColor(c.z);
+                c.glow.color = new Color(col.r, col.g, col.b, on ? 0.55f + Mathf.Sin(now * 4f) * 0.12f : 0.06f);
+                c.border.color = new Color(col.r, col.g, col.b, on ? 1f : 0.4f);
+            }
+        }
+
+        void PickDiff(Zorluk z)
+        {
+            if (diffPicking || !diffStage) return;
+            diffPicking = true;
+            focusedDiff = z;
+            GameAudio.Play("ui_confirm", 0.8f, 0f);
+            RunManager.LastDifficulty = z;
+            host.StartCoroutine(PickDiffRoutine(z));
+        }
+
+        IEnumerator PickDiffRoutine(Zorluk z)
+        {
+            var fx = Effects.Instance;
+            if (fx) fx.Ring(RunManager.Instance.Player.transform.position + Vector3.up * 0.1f, 6f, DiffColor(z), 0.6f, 0.5f, unscaled: true);
+            for (float t = 0f; t < 0.4f; t += Time.unscaledDeltaTime)
+            {
+                float k = t / 0.4f;
+                foreach (var c in diffCards)
+                {
+                    if (c.z == z) { c.rt.localScale = Vector3.one * (1.04f + Mathf.Sin(k * Mathf.PI) * 0.06f); c.group.alpha = 1f - Mathf.Clamp01((k - 0.5f) * 2f); }
+                    else { c.rt.anchoredPosition = c.home + new Vector2(0f, -k * k * 420f); c.group.alpha = 1f - k; }
+                }
+                yield return null;
+            }
+            diffPicking = false;
+            diffStage = false;
+            diffPage.gameObject.SetActive(false);
+            ShowHeroes();
+        }
+
+        void ShowHeroes()
+        {
+            heroPage.gameObject.SetActive(true);
+            subtitle.text = $"Kahramanını seç  ·  {ModeRules.Name(RunManager.LastMode)}  ·  {ZorlukKurallari.Ad(RunManager.LastDifficulty)}";
+            foreach (var c in cards) { c.group.alpha = 0f; c.rt.anchoredPosition = c.home + new Vector2(0f, -380f); }
+            openTime = Time.unscaledTime;
+        }
+
+        void ShowDiffs()
+        {
+            diffStage = true;
+            diffPage.gameObject.SetActive(true);
+            subtitle.text = $"Zorluğu seç  ·  {ModeRules.Name(RunManager.LastMode)}";
+            foreach (var c in diffCards) { c.group.alpha = 0f; c.rt.localScale = Vector3.one; c.rt.anchoredPosition = c.home + new Vector2(0f, -380f); }
+            openTime = Time.unscaledTime;
+        }
+
+        void BackToDiffs()
+        {
+            GameAudio.Play("ui_back", 0.7f, 0f);
+            heroPage.gameObject.SetActive(false);
+            ShowDiffs();
+        }
+
         void UpdateModes(float now, float udt)
         {
             if (!modePicking)
             {
+                if (back.WasPressedThisFrame()) { BackToMenu(); return; }
                 if (keys[0].WasPressedThisFrame()) { PickMode(RunMode.Bolum); return; }
                 if (keys[1].WasPressedThisFrame()) { PickMode(RunMode.Sonsuz); return; }
                 if (left.WasPressedThisFrame() || right.WasPressedThisFrame()) { focusedMode = focusedMode == RunMode.Bolum ? RunMode.Sonsuz : RunMode.Bolum; GameAudio.Play("ui_hover", 0.5f, 0.04f); }
@@ -229,17 +550,16 @@ namespace KulSunagi
             modePicking = false;
             modeStage = false;
             modePage.gameObject.SetActive(false);
-            heroPage.gameObject.SetActive(true);
-            subtitle.text = $"Kahramanını seç  ·  {ModeRules.Name(mode)}";
-            foreach (var c in cards) { c.group.alpha = 0f; c.rt.anchoredPosition = c.home + new Vector2(0f, -380f); }
-            openTime = Time.unscaledTime;
+            ShowDiffs();
         }
 
         void BackToModes()
         {
             GameAudio.Play("ui_back", 0.7f, 0f);
             modeStage = true;
+            diffStage = false;
             heroPage.gameObject.SetActive(false);
+            diffPage.gameObject.SetActive(false);
             modePage.gameObject.SetActive(true);
             subtitle.text = "Oyun modunu seç";
             foreach (var c in modeCards) { c.group.alpha = 0f; c.rt.localScale = Vector3.one; }
@@ -272,7 +592,7 @@ namespace KulSunagi
             UiFactory.Title("Silah", b, SkillInfo.Title(skill), 19, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(74, -366), new Vector2(-10, -338));
             var bonus = UiFactory.Text("Bonus", b, CharacterInfo.Bonus(id), 17, TextAnchor.UpperCenter, new Vector2(0, 0), new Vector2(1, 1), new Vector2(10, 30), new Vector2(-10, -372), FontStyle.Normal);
             bonus.color = new Color(0.62f, 0.95f, 0.68f);
-            UiFactory.Title("Tus", b, $"[ {index + 1} ]", 17, TextAnchor.LowerCenter, Vector2.zero, new Vector2(1, 0), new Vector2(0, 8), new Vector2(0, 32)).color = Muted;
+
             c.flash = UiFactory.Image("Parlama", b, Color.clear, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             c.border = UiFactory.Sprite("Kenar", c.rt, cfg.cardBorder, new Color(col.r, col.g, col.b, 0.5f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
@@ -302,16 +622,26 @@ namespace KulSunagi
         {
             if (!IsOpen) return;
             float udt = Time.unscaledDeltaTime, now = Time.unscaledTime;
+            // Menüde oyun duraklatılı (timeScale 0): arka plan gerçek saatle akar, korlar donmaz
+            if (Backdrop) Backdrop.SetFloat("_T", now);
             float intro = Mathf.Clamp01((now - firstOpen) / 0.6f);
+
             if (!picking)
             {
                 group.alpha = intro;
                 title.localScale = Vector3.one * Mathf.LerpUnclamped(1.25f, 1f, 1f - Mathf.Pow(1f - intro, 3f));
+                // Kor parıltısı yavaşça nefes alır
+                titleGlow.color = new Color(1f, 0.45f, 0.1f, 0.28f + 0.1f * Mathf.Sin(now * 1.6f));
+
             }
+            if (menuStage) { UpdateMenu(now, udt); return; }
             if (modeStage) { UpdateModes(now, udt); return; }
+
+            if (diffStage) { UpdateDiffs(now, udt); return; }
             if (!picking)
             {
-                if (back.WasPressedThisFrame()) { BackToModes(); return; }
+                if (back.WasPressedThisFrame()) { BackToDiffs(); return; }
+
                 for (int i = 0; i < 4; i++) if (keys[i].WasPressedThisFrame() && i < cards.Count) { Pick(cards[i].id); return; }
                 if (left.WasPressedThisFrame()) Focus((CharacterId)(((int)focused + 3) % 4));
                 if (right.WasPressedThisFrame()) Focus((CharacterId)(((int)focused + 1) % 4));
@@ -348,13 +678,7 @@ namespace KulSunagi
 
         IEnumerator PickRoutine(CharacterId id)
         {
-            var fx = Effects.Instance;
-            var p = RunManager.Instance.Player.transform.position;
-            if (fx)
-            {
-                fx.Ring(p + Vector3.up * 0.1f, 7f, HeroColor(id), 0.7f, 0.5f, unscaled: true);
-                fx.SparkCircle(p + Vector3.up * 0.6f, 1.4f, HeroColor(id), 40);
-            }
+            // Harita arka planın arkasında gizli: halka/kıvılcım efekti burada görünmezdi, kaldırıldı
             for (float t = 0f; t < 0.55f; t += Time.unscaledDeltaTime)
             {
                 float k = t / 0.55f;
@@ -373,11 +697,19 @@ namespace KulSunagi
                         c.group.alpha = 1f - k;
                     }
                 }
-                group.alpha = 1f - Mathf.Clamp01((k - 0.4f) / 0.6f);
                 yield return null;
             }
-            root.SetActive(false);
+            // Önce koşu başlar (giriş karakteri havaya kaldırır), sonra arka plan açılır:
+            // harita ilk kez karakter gökten inerken görünür
             RunManager.Instance.StartRun(id);
+            for (float t = 0f; t < 0.45f; t += Time.unscaledDeltaTime)
+            {
+                group.alpha = 1f - t / 0.45f;
+                yield return null;
+            }
+            group.alpha = 1f;
+            root.SetActive(false);
+
         }
     }
 }

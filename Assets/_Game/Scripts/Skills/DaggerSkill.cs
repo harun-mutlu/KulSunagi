@@ -72,7 +72,9 @@ namespace KulSunagi
             {
                 var d = live[i];
                 Steer(d, dt, enemies);
-                d.t.position += d.velocity * dt;
+                var dp = d.t.position + d.velocity * dt;
+                dp.y = Zemin.Yukseklik(dp.x, dp.z) + 1.2f;
+                d.t.position = dp;
                 d.life -= dt;
                 bool dead = d.life <= 0f;
                 if (!dead)

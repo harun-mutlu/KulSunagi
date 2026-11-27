@@ -35,6 +35,8 @@ namespace KulSunagi
         float realStart, lastFlush, nextTimeline = 60f, worstFrame;
         int spikes, choicesMade, dashes, chestsSeen, altarsUsedSeen, altarsTotal, portalsSeen, waveJumps;
         readonly HashSet<Shockwaves.Wave> waveJumped = new HashSet<Shockwaves.Wave>();
+        readonly HashSet<object> hazardDashed = new HashSet<object>();
+        int hazardDashes, ofkeUses;
         float frozenFor, choiceOpenFor, stillFor, stalledFor, lastElapsed;
         Vector3 lastPos;
         float lastHp;
@@ -160,6 +162,9 @@ namespace KulSunagi
                         PassiveId.Miknatis => 170,
                         _ => 160,
                     };
+                    // Can, koşunun dakikasına göre geride kaldıysa dayanıklılık silahtan önce gelir (bot 5. dakikada 100 canla geziyordu)
+                    if (run != null && run.PlayerHealth != null && o.Passive == PassiveId.Dayaniklilik
+                        && run.PlayerHealth.Max < WantedMaxHealth(run.Elapsed)) b += 150;
                     // Evrim eşi olan pasif, elde en üst seviyede silah varsa daha değerli
                     if (run != null)
                         foreach (var kv in run.Skills)
@@ -170,6 +175,9 @@ namespace KulSunagi
             }
             return rar;
         }
+
+        /// <summary>Bot için dakikaya göre hedeflenen en az maks can.</summary>
+        public static float WantedMaxHealth(float elapsed) => 100f + 18f * (elapsed / 60f);
 
         public static int Best(IReadOnlyList<UpgradeOption> options, RunManager run)
         {
@@ -389,11 +397,46 @@ namespace KulSunagi
             }
             if (waveJumped.Count > 8) waveJumped.Clear();
 
-            if ((inDanger || close >= (skill >= 0.9f ? 4 : 6)) && pc.DashCooldownRemaining <= 0f && !pc.IsDashing)
+            // Kemik çemberi / ateş duvarı gelirken atılarak içinden geç; o ana kadar atılmayı sakla
+            bool saveDash = false;
+            var flat = new Vector3(pos.x, 0f, pos.z);
+            foreach (var r in DashHazards.Rings)
+            {
+                if (r.hit) continue;
+                float arrive = (r.age < DashHazardRules.RingWindup ? DashHazardRules.RingWindup - r.age : 0f)
+                    + (r.Radius - Vector3.Distance(flat, r.center)) / DashHazardRules.RingSpeed;
+                HazardDash(pc, r, arrive, ref saveDash);
+            }
+            foreach (var w in DashHazards.Walls)
+            {
+                if (w.hit) continue;
+                var local = w.Local(flat);
+                if (Mathf.Abs(local.y) > DashHazardRules.WallHalfWidth) continue;
+                float arrive = (w.age < DashHazardRules.WallWindup ? DashHazardRules.WallWindup - w.age : 0f)
+                    + (local.x - w.Offset) / DashHazardRules.WallSpeed;
+                HazardDash(pc, w, arrive, ref saveDash);
+            }
+            if (hazardDashed.Count > 8) hazardDashed.Clear();
+
+            // Kül Öfkesi: kalabalığın ortasında ya da can azken patlat
+            var ofke = KulOfkesi.Instance;
+            if (ofke != null && ofke.Ready && (close >= 5 || run.PlayerHealth.Fraction < 0.35f)) { ofke.BotTrigger = true; ofkeUses++; }
+
+            if (!saveDash && (inDanger || close >= (skill >= 0.9f ? 4 : 6)) && pc.DashCooldownRemaining <= 0f && !pc.IsDashing)
             {
                 pc.BotDash = true;
                 dashes++;
             }
+        }
+
+        void HazardDash(PlayerController pc, object hazard, float arrive, ref bool saveDash)
+        {
+            if (arrive < -0.05f) return;
+            if (arrive < 1.6f) saveDash = true;
+            if (arrive > 0.12f || hazardDashed.Contains(hazard) || pc.DashCooldownRemaining > 0f || pc.IsDashing) return;
+            hazardDashed.Add(hazard);
+            // Beceri düşükse bazen geç kalır
+            if (UnityEngine.Random.value > (1f - skill) * 0.6f) { pc.BotDash = true; hazardDashes++; dashes++; }
         }
 
         // ================= İzleme =================
@@ -528,6 +571,10 @@ namespace KulSunagi
             pos.y = 0f;
             foreach (var w in Shockwaves.Active)
                 if (w.hit && Mathf.Abs((pos - w.center).magnitude - w.Radius) < 1.5f) return "şok dalgası";
+            foreach (var r in DashHazards.Rings)
+                if (r.hit && Mathf.Abs((new Vector3(pos.x, 0f, pos.z) - r.center).magnitude - r.Radius) < 1.5f) return "kemik çemberi";
+            foreach (var w in DashHazards.Walls)
+                if (w.hit && Mathf.Abs(w.Local(pos).x - w.Offset) < 2f) return "ateş duvarı";
             foreach (var z in DangerZones.Active())
                 if ((pos - z.pos).magnitude < z.radius + 0.5f) return "işaretli tehlike";
             var em = EnemyManager.Instance;
@@ -567,7 +614,7 @@ namespace KulSunagi
                 var st = run.Stats;
                 sb.AppendLine($"Çarpanlar: hasar x{st.DamageMul:0.00} · bekleme x{st.CooldownMul:0.00} · alan x{st.AreaMul:0.00} · kritik %{st.CritChance * 100f:0} · ek mermi {st.ExtraProjectiles} · eşya {run.Items.Total}");
                 sb.AppendLine($"Hasar: {string.Join(", ", run.Skills.Keys.Select(k => k + " " + run.DamageOf(k).ToString("0")))}");
-                sb.AppendLine($"Sunak {altarsTotal} · Seçim {choicesMade} · darbe {hits} · atılma {dashes} · dalga zıplaması {waveJumps} · sıkışıp kayma {unsticks} · gerçek süre {Time.realtimeSinceStartup - realStart:0}s · {spikes} kare takılması (en kötü {worstFrame * 1000f:0} ms)");
+                sb.AppendLine($"Sunak {altarsTotal} · Seçim {choicesMade} · darbe {hits} · atılma {dashes} · dalga zıplaması {waveJumps} · tehlike atılması {hazardDashes} · kül öfkesi {ofkeUses} · sıkışıp kayma {unsticks} · gerçek süre {Time.realtimeSinceStartup - realStart:0}s · {spikes} kare takılması (en kötü {worstFrame * 1000f:0} ms)");
             }
             if (hitCauses.Count > 0)
                 sb.AppendLine("Darbe kaynakları: " + string.Join(", ", hitCauses.OrderByDescending(kv => kv.Value).Select(kv => kv.Key + " " + kv.Value)));

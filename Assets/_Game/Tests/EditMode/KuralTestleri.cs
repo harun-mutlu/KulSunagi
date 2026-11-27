@@ -215,7 +215,7 @@ namespace KulSunagi.Tests
         [Test]
         public void SahipOlunmayanSkillYeniOlarakGelir()
         {
-            var picks = UpgradePicker.Pick(new Dictionary<SkillId, int> { [SkillId.Kivilcim] = 1 }, MaxedStats(), new Random(5), count: 10);
+            var picks = UpgradePicker.Pick(new Dictionary<SkillId, int> { [SkillId.Kivilcim] = 1 }, MaxedStats(), new Random(5), count: Enum.GetValues(typeof(SkillId)).Length);
             Assert.AreEqual(Enum.GetValues(typeof(SkillId)).Length, picks.Count);
             Assert.IsTrue(picks.All(p => p.Kind == UpgradeKind.Skill));
             Assert.AreEqual(1, picks.Single(p => p.Skill == SkillId.Kivilcim).CurrentLevel);

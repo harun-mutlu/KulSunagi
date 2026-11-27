@@ -2,7 +2,7 @@
 
 namespace KulSunagi
 {
-    public enum DragonAttack { Breath, Rain, Tail }
+    public enum DragonAttack { Breath, Rain, Tail, Wall }
 
     /// <summary>Kül Ejderhası'nın saldırı kuralları (saf, test edilebilir). Hasarlar 4. dakika ölçeğinde; boss gibi geç geldikçe büyür.</summary>
     public static class DragonRules
@@ -49,8 +49,9 @@ namespace KulSunagi
         public static DragonAttack Pick(float distance, int counter)
         {
             if (distance < TailRadius - 1f) return DragonAttack.Tail;
-            if (distance > BreathRange + 2f) return DragonAttack.Rain;
-            return counter % 2 == 0 ? DragonAttack.Breath : DragonAttack.Rain;
+            // Uzakta: yağmur ve ateş duvarı sırayla; orta mesafede nefes → yağmur → duvar
+            if (distance > BreathRange + 2f) return counter % 2 == 0 ? DragonAttack.Rain : DragonAttack.Wall;
+            return (counter % 3) switch { 0 => DragonAttack.Breath, 1 => DragonAttack.Rain, _ => DragonAttack.Wall };
         }
     }
 }

@@ -63,60 +63,91 @@ namespace KulSunagi.Editor
             return $"Ejderha hazır: boyut {b.size}, avatar={(anim.avatar != null)}, malzemeler: {string.Join(", ", mats)}";
         }
 
-        /// <summary>Kurt Şövalye (Art/Monsters/KurtSovalye.fbx): iskeleti yok, kodla canlanır (ProceduralAnim.Knight), ölünce devrilir.</summary>
-        /// <summary>Model -x yönüne bakıyor (ayaklar z ekseninde yan yana); düşmanlar +z'ye döndüğü için 90° çevrilir.</summary>
-        public static string KurtKur(float yaw = 90f)
+        /// <summary>
+        /// Kül Tazısı (Art/Monsters/KulTazisi.fbx, Blender'da yapıldı: iskelet + Kos/Saldiri/Olum). Yönü kemiklerden bulunur
+        /// (Kalça → Baş, +z'ye çevrilir), boyu en uzun kenarına göre ayarlanır, koşu ayarlarına elit tazı olarak bağlanır.
+        /// </summary>
+        public static string TaziKur()
+        {
+            var fbx = $"{Monsters}/KulTazisi.fbx";
+            AssetDatabase.ImportAsset(fbx, ImportAssetOptions.ForceUpdate);
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            if (src == null) throw new System.Exception("KulTazisi.fbx bulunamadı");
+            var tmp = Object.Instantiate(src);
+            var ts = tmp.GetComponentsInChildren<Transform>(true);
+            var hip = ts.FirstOrDefault(t => t.name == "Kalca");
+            var head = ts.FirstOrDefault(t => t.name == "Bas");
+            if (hip == null || head == null) { Object.DestroyImmediate(tmp); throw new System.Exception("Tazı kemikleri (Kalca/Bas) yok"); }
+            var fwd = head.position - hip.position; fwd.y = 0f;
+            float yaw = -Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+            Object.DestroyImmediate(tmp);
+
+            var prefab = CanavarPrefabi("KulTazisi", 3.9f, EnemyKind.Hound, run: "Kos", attack: "Saldiri", death: "Olum", loops: new[] { "Kos" }, yaw: yaw);
+            var cfg = AssetDatabase.LoadAssetAtPath<RunConfig>(Data + "/KosuAyarlari.asset");
+            cfg.houndPrefab = prefab;
+            EditorUtility.SetDirty(cfg);
+            AssetDatabase.SaveAssets();
+
+            var anim = prefab.GetComponentInChildren<Animator>();
+            if (anim.runtimeAnimatorController == null) throw new System.Exception("Tazı: animator boş");
+            var rs = prefab.GetComponentsInChildren<Renderer>(true);
+            var b = rs[0].bounds;
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            var clips = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).Select(c => $"{c.name}({c.length:0.00}s{(c.isLooping ? ",döngü" : "")})");
+            var mats = rs.SelectMany(r => r.sharedMaterials).Where(m => m != null).Select(m => $"{m.name}(renk {(m.GetTexture("_BaseMap") ? "+" : "-")}, normal {(m.GetTexture("_BumpMap") ? "+" : "-")}, ışıma {(m.GetTexture("_EmissionMap") ? "+" : "-")})").Distinct();
+            return $"Kül Tazısı hazır: yön düzeltmesi {yaw:0}°, boyut {b.size}, klipler {string.Join(", ", clips)}, malzemeler {string.Join(", ", mats)}";
+        }
+
+        /// <summary>
+        /// Saldırıda boştaki sağ kol (aynalanmış klipte kılıçsız el) geriye/yukarı savrulup kolluk ve pelerini
+        /// çarşaf gibi geriyor: eşzamanlı ikinci katman yalnız sağ kolu, yalnız saldırı durumunda durgun pozda tutar.
+        /// </summary>
+        static void SagKoluSabitle(UnityEditor.Animations.AnimatorController ac, AnimationClip still)
+        {
+            var dir = System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(ac)).Replace('\\', '/');
+            var maskPath = $"{dir}/{ac.name}_SagKol.mask";
+            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(maskPath);
+            if (mask == null) { mask = new AvatarMask(); AssetDatabase.CreateAsset(mask, maskPath); }
+            for (var bp = AvatarMaskBodyPart.Root; bp < AvatarMaskBodyPart.LastBodyPart; bp++)
+                mask.SetHumanoidBodyPartActive(bp, bp == AvatarMaskBodyPart.RightArm || bp == AvatarMaskBodyPart.RightFingers);
+            EditorUtility.SetDirty(mask);
+            ac.AddLayer("SagKol"); // kendi boş durum makinesiyle; aşağıda eşzamanlıya çevrilir
+            var layers = ac.layers;
+            var saldiri = layers[0].stateMachine.states.First(s => s.state.name == "Saldiri").state;
+            var l = layers[layers.Length - 1];
+            l.defaultWeight = 1f; l.avatarMask = mask; l.syncedLayerIndex = 0; l.blendingMode = UnityEditor.Animations.AnimatorLayerBlendingMode.Override;
+            l.SetOverrideMotion(saldiri, still);
+            ac.layers = layers;
+            EditorUtility.SetDirty(ac);
+        }
+
+        public static string KurtSaldiri = "Sword_Attack";
+
+        /// <summary>
+        /// Kurt Şövalye (Art/Monsters/KurtSovalye.fbx, Blender'da kurt_rig.py + kurt_iskelet.py ile kaynaklanıp insan iskeleti takıldı).
+        /// Humanoid: yürüyüş/saldırı/ölüm Quaternius kütüphanesinden. Atılmadan önce gerilirken sol eldeki kılıçla (aynalanmış) savurur.
+        /// </summary>
+        public static string KurtKur()
         {
             var fbx = $"{Monsters}/KurtSovalye.fbx";
-            CanavarAyarla(fbx, new string[0]);
-            // Koyu zırh karanlık zeminde kaybolmasın: hafif mor parıltı
+            InsanAyarla(fbx, false, null);
+            CanavarAyarla(fbx, new string[0], generic: false);
+            // Koyu zırh karanlık zeminde kaybolmasın: hafif mor parıltı; pelerin tek katlı, iki yüzü de çizilsin
             foreach (var m in System.IO.Directory.GetFiles(Data + "/Materials/Canavar", "KurtSovalye_*.mat").Select(x => AssetDatabase.LoadAssetAtPath<Material>(x.Replace('\\', '/'))))
             {
                 if (m == null) continue;
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", new Color(0.16f, 0.09f, 0.24f));
                 m.SetColor("_BaseColor", new Color(1.25f, 1.2f, 1.3f));
-                // Pelerin tek katlı: arkadan bakınca delik deşik görünmesin
                 m.SetFloat("_Cull", 0f);
                 m.doubleSidedGI = true;
                 EditorUtility.SetDirty(m);
             }
-            var root = new GameObject("KurtSovalye");
-            var enemy = root.AddComponent<Enemy>();
-            enemy.kind = EnemyKind.Knight;
-            enemy.hasDeathAnim = false;
-            var body = new GameObject("Govde").transform;
-            body.SetParent(root.transform, false);
-
-            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(fbx));
-            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            model.transform.SetParent(body, false);
-            model.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            foreach (var a in model.GetComponentsInChildren<Animator>(true)) Object.DestroyImmediate(a);
-
-            var renderers = model.GetComponentsInChildren<Renderer>(true);
-            var b = renderers[0].bounds;
-            foreach (var r in renderers) b.Encapsulate(r.bounds);
-            // Boyu 3 m olsun (yüksekliğe göre; kılıç/pelerin genişliği ölçeği bozmasın)
-            if (b.size.y > 0.0001f) model.transform.localScale *= 3.0f / b.size.y;
-            b = renderers[0].bounds;
-            foreach (var r in renderers) b.Encapsulate(r.bounds);
-            model.transform.localPosition += new Vector3(-b.center.x, -b.min.y, -b.center.z);
-            foreach (var r in renderers) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            var hips = KurtBacaklari(root.transform, body, model);
-
-            var pa = root.AddComponent<ProceduralAnim>();
-            pa.mode = ProceduralAnim.Mode.Knight;
-            pa.body = body;
-            pa.hopSpeed = 6f;
-            pa.legLeft = hips.l;
-            pa.legRight = hips.r;
-
-            AssetDatabase.SaveAssets();
-            var path = $"{Data}/Prefabs/KurtSovalye.prefab";
-            AssetDatabase.DeleteAsset(path);
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
-            Object.DestroyImmediate(root);
+            var av = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<Avatar>().FirstOrDefault();
+            if (av == null || !av.isHuman || !av.isValid) throw new System.Exception("Kurt Şövalye avatarı geçersiz");
+            var ac = InsanAnimatoru("KurtSovalye", Klip(Ual, "Walk_Loop"), Klip(Ual, "Death01"), Klip(Ual, KurtSaldiri), null, attackSpeed: 1.1f, runSpeed: 1.2f, attackMirror: true);
+            SagKoluSabitle(ac, Klip(Ual, "Idle_Loop"));
+            var prefab = InsanPrefabi("KurtSovalye", fbx, 3.8f, null, ac, EnemyKind.Knight);
 
             var cfg = AssetDatabase.LoadAssetAtPath<RunConfig>(Data + "/KosuAyarlari.asset");
             cfg.knightPrefab = prefab;
@@ -126,7 +157,7 @@ namespace KulSunagi.Editor
             var bb = rs[0].bounds;
             foreach (var r in rs) bb.Encapsulate(r.bounds);
             var mats = rs.SelectMany(r => r.sharedMaterials).Where(m => m != null).Select(m => $"{m.name}({(m.GetTexture("_BaseMap") ? "doku" : "dokusuz")})").Distinct();
-            return $"Kurt Şövalye hazır: boyut {bb.size}, parça {rs.Length}, malzemeler: {string.Join(", ", mats)}";
+            return $"Kurt Şövalye hazır: boy {Boy(prefab):0.00}, malzemeler: {string.Join(", ", mats)}";
         }
 
         /// <summary>

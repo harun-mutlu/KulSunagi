@@ -5,7 +5,7 @@ using UnityEngine;
 namespace KulSunagi
 {
     /// <summary>Kalıcı geliştirmeler: koşulardan kazanılan Kül ile Kül Sunağı'nda alınır, her koşunun başında uygulanır.</summary>
-    public enum KulUpgrade { Guc, Can, Hiz, Miknatis, Bilgelik, Talih, Zirh, Yenilenme, YenidenDogus }
+    public enum KulUpgrade { Guc, Can, Hiz, Miknatis, Bilgelik, Talih, Zirh, Yenilenme, YenidenDogus, YenidenSec, Ele }
 
     /// <summary>Kül ve geliştirme seviyelerinin saklandığı yer (oyunda PlayerPrefs, testte sözlük).</summary>
     public interface IKulStore
@@ -44,14 +44,17 @@ namespace KulSunagi
             KulUpgrade.Talih => "Sunak Lütfu",
             KulUpgrade.Zirh => "Taş Deri",
             KulUpgrade.Yenilenme => "Közün Sıcaklığı",
+            KulUpgrade.YenidenSec => "Yeniden Seç",
+            KulUpgrade.Ele => "Ele",
             _ => "Yeniden Doğuş",
         };
 
         public static int MaxRank(KulUpgrade u) => u switch
         {
-            KulUpgrade.Guc or KulUpgrade.Can or KulUpgrade.Bilgelik => 5,
-            KulUpgrade.YenidenDogus => 1,
-            _ => 3,
+            KulUpgrade.Guc or KulUpgrade.Can or KulUpgrade.Bilgelik => 8,
+            KulUpgrade.YenidenDogus => 2,
+            KulUpgrade.YenidenSec or KulUpgrade.Ele => 3,
+            _ => 5,
         };
 
         /// <summary>Seviye başına etki miktarı.</summary>
@@ -76,11 +79,17 @@ namespace KulSunagi
             KulUpgrade.Guc or KulUpgrade.Hiz => 60,
             KulUpgrade.Talih or KulUpgrade.Yenilenme => 75,
             KulUpgrade.Zirh => 90,
+            KulUpgrade.YenidenSec or KulUpgrade.Ele => 150,
             _ => 600,
         };
 
-        /// <summary><paramref name="rank"/> seviyesinden bir sonrakine geçmenin bedeli (her seviye 1.6 kat).</summary>
-        public static int Cost(KulUpgrade u, int rank) => (int)Math.Round(BaseCost(u) * Math.Pow(1.6, rank));
+        /// <summary>
+        /// <paramref name="rank"/> seviyesinden bir sonrakine geçmenin bedeli (her seviye 1.35 kat).
+        /// Yeniden Doğuş açık fiyatlı: 600, 1500. Hepsi ≈ 11 bin Kül = Normal'de 30-40 koşu.
+        /// </summary>
+        public static int Cost(KulUpgrade u, int rank) => u == KulUpgrade.YenidenDogus
+            ? (rank <= 0 ? 600 : 1500)
+            : (int)Math.Round(BaseCost(u) * Math.Pow(1.35, rank));
 
         /// <summary>Toplam etkiyi yazıya çevirir.</summary>
         public static string Effect(KulUpgrade u, int rank)
@@ -97,15 +106,19 @@ namespace KulSunagi
                 KulUpgrade.Talih => $"+%{pct} şans",
                 KulUpgrade.Zirh => $"+%{pct} zırh",
                 KulUpgrade.Yenilenme => $"+{a:0.0} can/sn",
-                _ => rank > 0 ? "Ölünce bir kez yarı canla dirilirsin" : "Ölünce bir kez dirilme",
+                KulUpgrade.YenidenSec => rank > 0 ? $"Koşu başına {rank} yeniden seçme hakkı" : "Seviye kartlarını yeniden çekme hakkı",
+                KulUpgrade.Ele => rank > 0 ? $"Koşu başına {rank} eleme hakkı" : "Bir kartı koşu boyunca eleme hakkı",
+                _ => rank > 0 ? $"Ölünce {rank} kez yarı canla dirilirsin" : "Ölünce yarı canla dirilme",
             };
         }
 
         /// <summary>
-        /// Koşu sonunda kazanılan Kül: her 8 düşman 1, her tam dakika 6, ara boss 25, Kemik Lordu 60, zafer 100.
+        /// Koşu sonunda kazanılan Kül (zorluk çarpanından önce): her 400 düşman 1 (dolu haritada koşu ~30 bin öldürme),
+        /// her tam dakika 5, ara boss 10, boss 40, zafer 60. Zaferli Normal koşu ≈ 310.
         /// </summary>
         public static int Earn(int kills, float seconds, int miniBosses, int bosses, bool won) =>
-            kills / 8 + (int)(seconds / 60f) * 6 + miniBosses * 25 + bosses * 60 + (won ? 100 : 0);
+            kills / 400 + (int)(seconds / 60f) * 5 + miniBosses * 10 + bosses * 40 + (won ? 60 : 0);
+
     }
 
     /// <summary>Kül bakiyesi ve satın alınmış seviyeler.</summary>
@@ -114,7 +127,31 @@ namespace KulSunagi
         const string BalanceKey = "Kul.Bakiye";
         static KulBank shared;
         /// <summary>Oyunun kullandığı kalıcı banka (PlayerPrefs).</summary>
-        public static KulBank Shared => shared ??= new KulBank(new PlayerPrefsKulStore());
+        public static KulBank Shared
+        {
+            get
+            {
+                if (shared == null) { shared = new KulBank(new PlayerPrefsKulStore()); shared.MigrateEconomy(); }
+                return shared;
+            }
+        }
+
+        const string EconomyKey = "Kul.Ekonomi";
+        const int EconomyVersion = 2;
+
+        /// <summary>
+        /// Yeni ekonomiye bir kez geçiş: bakiye ve bütün geliştirme seviyeleri sıfırlanır.
+        /// Başarım ve istatistik anahtarlarına dokunmaz.
+        /// </summary>
+        public void MigrateEconomy()
+        {
+            if (store.GetInt(EconomyKey, 0) == EconomyVersion) return;
+            store.SetInt(BalanceKey, 0);
+            foreach (var u in KulInfo.All) store.SetInt("Kul." + u, 0);
+            store.SetInt(EconomyKey, EconomyVersion);
+            store.Save();
+        }
+
 
         readonly IKulStore store;
 

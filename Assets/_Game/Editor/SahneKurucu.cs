@@ -614,10 +614,9 @@ namespace KulSunagi.Editor
             RenderSettings.ambientEquatorColor = new Color(0.42f, 0.36f, 0.42f);
             RenderSettings.ambientGroundColor = new Color(0.21f, 0.18f, 0.17f);
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = FogColor;
-            RenderSettings.fogStartDistance = 32f;
-            RenderSettings.fogEndDistance = 105f;
+            RenderSettings.fogDensity = 0.012f;
 
             var vol = new GameObject("IsikAyari").AddComponent<Volume>();
             vol.isGlobal = true;
@@ -643,13 +642,7 @@ namespace KulSunagi.Editor
         {
             var world = new GameObject("Dunya").transform;
 
-            var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            plane.name = "Zemin";
-            plane.transform.SetParent(world);
-            float size = RunConfig.MapHalf * 2f / 10f;
-            plane.transform.localScale = new Vector3(size, 1f, size);
-            plane.GetComponent<MeshRenderer>().sharedMaterial = ground;
-            GameObjectUtility.SetStaticEditorFlags(plane, StaticEditorFlags.BatchingStatic);
+            AraziKurucu.Kur(world, AraziKurucu.Katmanlar());
 
             DunyaKurucu.Kur(world, Seed);
 

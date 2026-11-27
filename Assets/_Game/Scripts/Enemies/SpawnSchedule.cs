@@ -78,7 +78,9 @@ namespace KulSunagi
         }
 
         /// <summary>Sonsuz modda boss sahadayken normal doğmanın bu kadarı sürer (bossla tek başına uzun, boş dövüşler olmasın).</summary>
-        public const float EndlessBossAdds = 0.25f;
+        /// <summary>Normal doğum boss öncesi ve boss sahadayken de tam hızda sürer (harita boşalmasın); yalnız koşu bitince durur.</summary>
+        public static bool NormalSpawnsIn(SpawnPhase p) => p != SpawnPhase.Done;
+
 
         /// <summary>
         /// Boss'a 1 dakika kala yalnız elitler; boss sahadayken hiç doğma yok; koşunun son bossu öldüyse hiç doğma yok.
@@ -140,15 +142,115 @@ namespace KulSunagi
             EnemyKind.Dragon => 1.2f,
             EnemyKind.Scorpion => 0.9f,
             EnemyKind.Knight => 0.8f,
+            EnemyKind.Hound => 0.9f,
             _ => 0f,
         };
+
+        /// <summary>Elit sayılanlar: Ruh Ayısı ve Kül Tazısı (sandık, Kül Öfkesi, Dev Avcısı, harita işareti).</summary>
+        public static bool IsElite(EnemyKind kind) => kind == EnemyKind.Elite || kind == EnemyKind.Hound;
+
+        /// <summary>Ekranın dışında kalan sürü bu kadar metrede en yüksek hıza çıkar.</summary>
+        public const float CatchUpRamp = 20f, CatchUpMax = 3f;
+
+        /// <summary>
+        /// Yetişme hızı çarpanı: görünür alanda (oyuncuya <paramref name="visibleRadius"/> metreye kadar) 1,
+        /// ekranın dışına çıktıkça yumuşakça <see cref="CatchUpMax"/>'a çıkar. Kaçan oyuncunun önü boş kalmasın.
+        /// </summary>
+        public static float CatchUp(float distance, float visibleRadius)
+        {
+            float k = UnityEngine.Mathf.Clamp01((distance - visibleRadius) / CatchUpRamp);
+            return 1f + (CatchUpMax - 1f) * k * k * (3f - 2f * k);
+        }
+
+        /// <summary>Yalnız sürü hızlanır: boss, elit ve şampiyonlar kendi temposunda kalır.</summary>
+        public static bool CatchUpApplies(EnemyKind kind, bool champion)
+            => !champion && !IsElite(kind) && kind != EnemyKind.Boss && kind != EnemyKind.Dragon;
+
+
+        /// <summary>
+        /// Kül Tazısı: lavdan doğmuş elit tazı. Uzaktan gerilip oyuncunun yerine sıçrar, indiği yeri kor patlamasıyla vurur.
+        /// İşaretli halka sıçrayıştan önce belirir; atılmayla ya da kenara koşarak kaçılır.
+        /// </summary>
+        public static class HoundLeap
+        {
+            public const float MinRange = 3.5f, MaxRange = 11f, Windup = 0.5f, Flight = 0.5f, Cooldown = 4.5f, FirstDelay = 2f;
+            public const float Radius = 2.6f, Height = 1.8f;
+            /// <summary>İnişte oyuncunun bu kadar önünde durur (üstüne çıkmasın).</summary>
+            public const float Stop = 1.1f;
+            /// <summary>Kovalarken oyuncuyla arasında bıraktığı boşluk (yarıçapına ek).</summary>
+            public const float BiteGap = 0.3f;
+
+            /// <summary>Kovalama hızı çarpanı: dibine gelince durur, ısırma menzilinde bekler.</summary>
+            public static float Approach(float distance, float radius) => distance > radius + BiteGap ? 1f : 0f;
+            /// <summary>İniş patlaması temas hasarının bu katı.</summary>
+            public const float DamageMul = 1.3f;
+
+            public static bool CanStart(float distance, float timer) => timer <= 0f && distance > MinRange && distance < MaxRange;
+
+            /// <summary>Uçuşun k (0..1) anındaki yüksekliği: kalkış ve inişte sıfır, ortada <see cref="Height"/>.</summary>
+            public static float Arc(float k) => 4f * k * (1f - k) * Height;
+
+            /// <summary>İniş noktası: oyuncunun <see cref="Stop"/> kadar önü, ama en fazla <see cref="MaxRange"/> uzağa.</summary>
+            public static UnityEngine.Vector3 Landing(UnityEngine.Vector3 from, UnityEngine.Vector3 player)
+            {
+                var d = player - from; d.y = 0f;
+                float m = d.magnitude;
+                if (m < 0.0001f) return from;
+                return from + d / m * UnityEngine.Mathf.Clamp(m - Stop, 0f, MaxRange);
+            }
+        }
+
+        /// <summary>Elit doğarken Kül Tazısı olma şansı: lav bölgesi tamamen tazıların, ormanda ara sıra.</summary>
+        public static float HoundChance(RegionId region) => region switch
+        {
+            RegionId.LavSunagi => 1f,
+            RegionId.DonmusMezarlik => 0.55f,
+            _ => 0.35f,
+        };
+
+        public static EnemyKind PickElite(RegionId region, float roll) => roll < HoundChance(region) ? EnemyKind.Hound : EnemyKind.Elite;
 
         /// <summary>Kurt Şövalye: bu saniyeden sonra gelir; bu mesafede durup gerilir, sonra düz bir çizgide atılır.</summary>
         public const float KnightFrom = 360f;
         public const float KnightChargeRange = 9f, KnightWindup = 0.8f, KnightDashTime = 0.55f, KnightDashSpeed = 15f, KnightCooldown = 4.5f;
         /// <summary>Atılırken çarpan şövalyenin hasar katı.</summary>
         public const float KnightChargeDamage = 1.6f;
+
+        /// <summary>Temas hasarı çarpanı: yalnız hücumdaki şövalye fazla vurur.</summary>
+        public static float ContactMul(EnemyKind kind, float charge) => kind == EnemyKind.Knight && charge > 0f ? KnightChargeDamage : 1f;
+
+        /// <summary>Havadaki tazı ısıramaz; vuruşunu inişte yapar.</summary>
+        public static bool ContactHits(EnemyKind kind, bool airborne) => !(kind == EnemyKind.Hound && airborne);
+
         public static bool KnightCanCharge(float distance, float attackTimer) => attackTimer <= 0f && distance < KnightChargeRange && distance > 2f;
+
+        /// <summary>Ruh Ayısı Devi'nin Yer Sarsıntısı: yakına gelince doğrulup yere vurur, dışa zıplanarak geçilen bir şok dalgası yayar.</summary>
+        public static class BearSlam
+        {
+            public const float Range = 6f, Radius = 3.5f, Windup = 0.9f, Cooldown = 6.5f, FirstDelay = 2.5f;
+            /// <summary>Vuruş hasarı temas hasarının bu katı; dalga bunun <see cref="ShockwaveRules.DamageMul"/> katı.</summary>
+            public const float DamageMul = 1.2f;
+
+            public static bool CanStart(float distance, float timer) => timer <= 0f && distance < Range;
+        }
+
+        /// <summary>Kor Akrebi'nin uzak saldırısı: oyuncunun yerine ve çevresine işaretli kor patlamaları yağdırır.</summary>
+        public static class KorYagmuru
+        {
+            public const float FirstDelay = 3f, Interval = 7f, Range = 20f;
+            public const int Count = 5;
+            public const float Radius = 2.4f, Delay = 1.0f, Stagger = 0.15f, Spread = 3.6f, DamageMul = 0.8f;
+
+            /// <summary>k'inci patlamanın oyuncuya göre konumu: ilki tam üstünde, gerisi çevresinde halka.</summary>
+            public static UnityEngine.Vector3 Offset(int k, float angle)
+            {
+                if (k <= 0) return UnityEngine.Vector3.zero;
+                float a = angle + (k - 1) / (float)(Count - 1) * UnityEngine.Mathf.PI * 2f;
+                return new UnityEngine.Vector3(UnityEngine.Mathf.Cos(a), 0f, UnityEngine.Mathf.Sin(a)) * Spread;
+            }
+
+            public static float DelayOf(int k) => Delay + k * Stagger;
+        }
 
         /// <summary>Akrep kuyruk vuruşunun menzil çarpanı (Kor Akrebi daha geniş vurur).</summary>
         public static float ScorpionReach(bool champion) => champion ? 2f : 1f;
@@ -163,13 +265,14 @@ namespace KulSunagi
 
         /// <summary>Kalkan bu vuruşu keser mi: önden (facingDot = kalkanın yönü · vuruşun geldiği yön) ve alan/gök silahı değilse.</summary>
         public static bool ShieldBlocks(SkillId? source, float facingDot) =>
-            source.HasValue && source.Value != SkillId.Halka && source.Value != SkillId.Yildirim && source.Value != SkillId.Alev && source.Value != SkillId.Meteor && facingDot > 0.35f;
+            source.HasValue && source.Value != SkillId.Halka && source.Value != SkillId.Yildirim && source.Value != SkillId.Alev && source.Value != SkillId.Meteor && source.Value != SkillId.Kasirga && source.Value != SkillId.Zincir && facingDot > 0.35f;
 
         /// <summary>Buzla yavaşlayan düşmanın hız çarpanı: boss ve ara boss daha az yavaşlar.</summary>
         public static float SlowMul(EnemyKind kind, bool champion) => IsBoss(kind) ? 0.8f : champion ? 0.7f : 0.55f;
 
         /// <summary>Dev Avcısı'nın ek hasar verdiği hedefler: elit, ara boss, boss.</summary>
-        public static bool IsBigGame(EnemyKind kind, bool champion) => champion || kind == EnemyKind.Elite || IsBoss(kind);
+        public static bool IsBigGame(EnemyKind kind, bool champion) => champion || IsElite(kind) || IsBoss(kind);
+
 
         /// <summary>Kor Hortlağı: bu mesafede fitil yanar, bu sürede patlar, bu yarıçapı vurur.</summary>
         public const float FuseRange = 2.3f, FuseTime = 0.9f, BlastRadius = 3.2f;
@@ -183,12 +286,13 @@ namespace KulSunagi
     {
         float acc;
 
-        public int Tick(float dt, float t, int alive)
+        public int Tick(float dt, float t, int alive, int maxAlive = -1)
         {
             acc += dt * SpawnSchedule.SpawnsPerSecond(t);
             int n = (int)acc;
             acc -= n;
-            int room = Math.Max(0, SpawnSchedule.MaxAliveAt(t) - alive);
+            int room = Math.Max(0, (maxAlive >= 0 ? maxAlive : SpawnSchedule.MaxAliveAt(t)) - alive);
+
             return Math.Min(n, room);
         }
     }

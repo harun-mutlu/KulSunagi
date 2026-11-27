@@ -52,7 +52,9 @@ namespace KulSunagi
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 var b = live[i];
-                b.t.position += b.velocity * dt;
+                var bp = b.t.position + b.velocity * dt;
+                bp.y = Zemin.Yukseklik(bp.x, bp.z) + 1.5f;
+                b.t.position = bp;
                 b.life -= dt;
                 bool dead = b.life <= 0f;
                 if (!dead)

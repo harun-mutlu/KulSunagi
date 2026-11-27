@@ -40,6 +40,8 @@ namespace KulSunagi.Editor
                 Ikon("alev", $"{Env}/Mesale.fbx", new Vector3(0f, 25f, -20f)),
                 Ikon("buz", $"{Env}/Kristal.fbx", new Vector3(0f, 40f, 15f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonMavi.mat")),
                 Ikon("goktasi", $"{Env}/Kul_Kristali.fbx", new Vector3(35f, 20f, 40f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonAltin.mat")),
+                Ikon("kasirga", $"{Icons}/Ikon_Halkalar.fbx", new Vector3(70f, 0f, 20f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonGumus.mat")),
+                Ikon("zincir", $"{Icons}/Ikon_Simsek.fbx", new Vector3(0f, -25f, 30f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonKirmizi.mat")),
             };
             config.passiveIcons = new[]
             {
@@ -59,6 +61,7 @@ namespace KulSunagi.Editor
                 Esya("devavcisi", "axe_2handed", "barbarian", new Vector3(0f, 180f, 35f)),
                 Ikon("yaylanma", $"{Icons}/Ikon_Cizme.fbx", new Vector3(-25f, 200f, 0f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonMavi.mat")),
                 Ikon("uzunatlayis", $"{Icons}/Ikon_Cizme.fbx", new Vector3(0f, 250f, -25f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonYesil.mat")),
+                Ikon("ofkeatesi", $"{Icons}/Ikon_Simsek.fbx", new Vector3(0f, -20f, 15f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonKirmizi.mat")),
             };
             config.healIcon = Ikon("iksir", $"{Icons}/Ikon_Iksir.fbx", new Vector3(0f, 20f, 0f));
             var p = config.passiveIcons;
@@ -88,6 +91,10 @@ namespace KulSunagi.Editor
                 Ikon("e_kemer", $"{Icons}/Ikon_Halkalar.fbx", new Vector3(60f, 0f, 0f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonDeri.mat")),
                 Ikon("e_korkalbi", $"{Icons}/Ikon_Kalp.fbx", new Vector3(0f, 25f, -10f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonAltin.mat")),
                 Ikon("e_firtina", $"{Icons}/Ikon_Simsek.fbx", new Vector3(0f, -20f, 15f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonMor.mat")),
+                Ikon("e_muska", $"{Env}/Kul_Kristali.fbx", new Vector3(0f, -30f, -10f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonGumus.mat")),
+                Ikon("e_golge", "Assets/_Game/Art/Items/smokebomb.fbx", new Vector3(0f, 30f, 0f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonMor.mat")),
+                Ikon("e_buzkalbi", $"{Icons}/Ikon_Kalp.fbx", new Vector3(0f, -15f, 10f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonMavi.mat")),
+                Ikon("e_kantasi", $"{Env}/Kul_Kristali.fbx", new Vector3(20f, 60f, -25f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonKirmizi.mat")),
             };
             // Hasar, Can, Hız, Alan, Bekleme, Kritik, Tecrübe, Yenilenme, Zırh, Şans, Mıknatıs
             config.boonIcons = new[]

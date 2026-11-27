@@ -1,15 +1,41 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace KulSunagi
 {
+    /// <summary>Meydan Okuma Sunağı kuralları: dolunca elitler çağırır; süre bitmeden hepsi ölürse çifte ödül.</summary>
+    public static class TrialRules
+    {
+        public const float TimeLimit = 40f;
+        /// <summary>Her bölgede bu sıradaki (uyanma sırası) güç sunağı meydan okumaya döner.</summary>
+        public const int Slot = 2;
+        public const float SpawnDistance = 9f;
+        /// <summary>Çağrılan elitler normalden zayıf: ilk meydan okuma ~1. dakikada, silahlar henüz zayıfken gelir.</summary>
+        public const float HealthMul = 0.55f;
+
+        /// <summary>Çağrılan elit sayısı: başta 2, her 2,5 dakikada bir fazla, en çok 7.</summary>
+        public static int Count(float t) => Mathf.Clamp(2 + (int)(t / 150f), 2, 7);
+        public static bool Won(int remaining, float timeLeft) => remaining <= 0 && timeLeft >= 0f;
+        public static bool Lost(int remaining, float timeLeft) => remaining > 0 && timeLeft < 0f;
+        /// <summary>Güç sunağı bu sıradaysa meydan okumaya döner.</summary>
+        public static bool BecomesTrial(Altar.AltarType baseType, int slot) => baseType == Altar.AltarType.Guc && slot == Slot;
+    }
+
     /// <summary>
     /// Haritadaki sunak: oyuncu halkanın içinde durdukça dolar, dolunca ödül verir ve söner.
     /// Güç sunağı üç kutsama arasından seçtirir; hazine sunağı bir eşya verir.
     /// </summary>
     public sealed class Altar : MonoBehaviour
     {
-        public enum AltarType { Guc, Hazine }
+        public enum AltarType { Guc, Hazine, Sinav }
+
+        /// <summary>Meydan okuma başladı (elit sayısı), bitti (kazandı mı).</summary>
+        public static event Action<int> TrialStarted;
+        public static event Action<bool> TrialEnded;
+        /// <summary>Süren meydan okuma (yoksa null).</summary>
+        public static Altar ActiveTrial { get; private set; }
+        static int trialCounter;
 
         public const float Radius = 3.4f;
         public const float ChargeTime = 3f;
@@ -30,6 +56,10 @@ namespace KulSunagi
 
         float charge, pulse, crystalBaseY, fade = 1f;
         bool used, awake;
+        AltarType baseType;
+        bool baseSet;
+        int trialId, trialLeftCount;
+        float trialEnd;
         float wakeAt;
         LineRenderer ringBase, ringFill;
         Renderer[] crystalRenderers;
@@ -40,11 +70,27 @@ namespace KulSunagi
         /// <summary>Uyanmasına kalan oyun süresi (sn).</summary>
         public float WakeIn => RunManager.Instance != null ? Mathf.Max(0f, wakeAt - RunManager.Instance.Elapsed) : 0f;
         public float Charge => charge;
-        public Color Tint => type == AltarType.Hazine ? new Color(1f, 0.75f, 0.3f) : new Color(0.75f, 0.4f, 1f);
-        public string Title => type == AltarType.Hazine ? "Hazine Sunağı" : "Güç Sunağı";
+        public Color Tint => type switch
+        {
+            AltarType.Hazine => new Color(1f, 0.75f, 0.3f),
+            AltarType.Sinav => new Color(1f, 0.3f, 0.25f),
+            _ => new Color(0.75f, 0.4f, 1f),
+        };
+        public string Title => type switch
+        {
+            AltarType.Hazine => "Hazine Sunağı",
+            AltarType.Sinav => "Meydan Okuma Sunağı",
+            _ => "Güç Sunağı",
+        };
+        public int TrialRemaining => trialLeftCount;
+        public float TrialTimeLeft => RunManager.Instance != null ? Mathf.Max(0f, trialEnd - RunManager.Instance.Elapsed) : 0f;
 
         void OnEnable() => All.Add(this);
-        void OnDisable() => All.Remove(this);
+        void OnDisable()
+        {
+            All.Remove(this);
+            if (ActiveTrial == this) ActiveTrial = null;
+        }
 
         void Start()
         {
@@ -63,13 +109,17 @@ namespace KulSunagi
         void ScheduleWake(float regionStart)
         {
             awake = false;
-            wakeAt = regionStart + WakeDelay(SlotOf(All.IndexOf(this), All.Count));
+            int slot = SlotOf(All.IndexOf(this), All.Count);
+            if (!baseSet) { baseType = type; baseSet = true; }
+            type = TrialRules.BecomesTrial(baseType, slot) ? AltarType.Sinav : baseType;
+            wakeAt = regionStart + WakeDelay(slot);
             if (block != null) ApplyTint(0.18f);
         }
 
         /// <summary>Yeni bölgeye geçince sunak yeniden kullanılabilir olur.</summary>
         public void ResetForRegion()
         {
+            if (ActiveTrial == this) EndTrial(false, silent: true);
             used = false;
             charge = 0f;
             fade = 1f;
@@ -119,6 +169,7 @@ namespace KulSunagi
             if (dt <= 0f || run == null || !run.Started) return;
             float time = Time.time;
 
+            if (ActiveTrial == this) UpdateTrial(run);
             if (used)
             {
                 // Sönmüş sunak: kristal yavaşça kararır ve yere iner
@@ -196,8 +247,84 @@ namespace KulSunagi
             FollowCamera.Shake(0.3f);
             GameAudio.Play("altar", 0.9f, 0.02f, 0.1f, 0.8f);
             GameAudio.Play("sparkle", 0.6f, 0.03f);
-            if (type == AltarType.Hazine) run.QueueReward(ChoiceSource.Treasure, run.RollItem());
+            if (type == AltarType.Sinav) StartTrial(run);
+            else if (type == AltarType.Hazine) run.QueueReward(ChoiceSource.Treasure, run.RollItem());
             else run.QueueReward(ChoiceSource.Altar, run.RollBoons());
+        }
+
+        void StartTrial(RunManager run)
+        {
+            var enemies = EnemyManager.Instance;
+            if (enemies == null) { run.QueueReward(ChoiceSource.Altar, run.RollBoons()); return; }
+            if (ActiveTrial != null && ActiveTrial != this) ActiveTrial.EndTrial(false, silent: true);
+            ActiveTrial = this;
+            trialId = ++trialCounter;
+            trialEnd = run.Elapsed + TrialRules.TimeLimit;
+            int n = TrialRules.Count(run.Elapsed);
+            float a0 = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            var fx = Effects.Instance;
+            for (int i = 0; i < n; i++)
+            {
+                float a = a0 + i / (float)n * Mathf.PI * 2f;
+                var pos = RunConfig.ClampToArena(transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * TrialRules.SpawnDistance, 1f);
+                var e = enemies.Spawn(EnemyRules.PickElite(RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman, UnityEngine.Random.value), pos);
+
+                e.hp = e.maxHp *= TrialRules.HealthMul;
+                e.trialId = trialId;
+                enemies.ApplyAffix(e, EliteAffixRules.Pick(run.Elapsed, 0f, UnityEngine.Random.value));
+                if (fx) { fx.Ring(pos + Vector3.up * 0.1f, 2.4f, Tint, 0.5f, 1f); fx.Burst(pos + Vector3.up, Tint, 10); }
+            }
+            trialLeftCount = n;
+            TrialStarted?.Invoke(n);
+            GameAudio.Play("shield", 0.8f, 0.05f, 0.1f, 0.6f);
+        }
+
+        int CountTrialAlive()
+        {
+            int n = 0;
+            var enemies = EnemyManager.Instance;
+            if (enemies == null) return 0;
+            foreach (var e in enemies.Active) if (e.trialId == trialId) n++;
+            return n;
+        }
+
+        void UpdateTrial(RunManager run)
+        {
+            trialLeftCount = CountTrialAlive();
+            float left = trialEnd - run.Elapsed;
+            if (TrialRules.Won(trialLeftCount, left)) EndTrial(true);
+            else if (TrialRules.Lost(trialLeftCount, left)) EndTrial(false);
+        }
+
+        void EndTrial(bool won, bool silent = false)
+        {
+            if (ActiveTrial == this) ActiveTrial = null;
+            // Kalan elitler sıradan elit olarak devam eder
+            var enemies = EnemyManager.Instance;
+            if (enemies != null) foreach (var e in enemies.Active) if (e.trialId == trialId) e.trialId = 0;
+            trialLeftCount = 0;
+            if (silent) return;
+            var run = RunManager.Instance;
+            var fx = Effects.Instance;
+            var top = crystal ? crystal.position : transform.position + Vector3.up * 2.6f;
+            if (won && run != null)
+            {
+                if (fx) { fx.SparkCircle(top, 1.6f, new Color(1f, 0.85f, 0.4f), 50); fx.LightFlash(top, new Color(1f, 0.85f, 0.4f), 12f, 16f, 0.7f); }
+                GameAudio.Play("altar", 1f, 0.02f, 0.1f, 1f);
+                run.QueueReward(ChoiceSource.Treasure, run.RollItem());
+                run.QueueReward(ChoiceSource.Altar, run.RollBoons());
+            }
+            else GameAudio.Play("dash", 0.5f, 0.05f, 0.3f, 0.4f);
+            TrialEnded?.Invoke(won);
+        }
+
+        /// <summary>Teşhis: bu sunağı meydan okumaya çevirip hemen başlatır.</summary>
+        public void DebugStartTrial()
+        {
+            type = AltarType.Sinav;
+            used = true;
+            awake = true;
+            StartTrial(RunManager.Instance);
         }
     }
 }

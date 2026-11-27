@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace KulSunagi
@@ -74,10 +74,12 @@ namespace KulSunagi
                 // Hedefler adaylar arasından dağıtılır; aynı yere iki taş düşmesin diye kaydırılır
                 var t = cand[(i * 3 + Random.Range(0, 2)) % cand.Count].transform.position;
                 if (i >= cand.Count) { var o = Random.insideUnitCircle * radius; t += new Vector3(o.x, 0f, o.y); }
-                t.y = 0f;
+                t = Zemin.Yere(t);
                 var r = pool.Count > 0 ? pool.Pop() : new Rock { streak = Streak() };
                 r.to = t;
-                r.from = t + new Vector3(Random.Range(-3f, 3f), 16f, -5f);
+                var cam = Camera.main;
+                r.from = MeteorStats.FallOrigin(t, cam ? cam.transform.forward : Vector3.forward, Random.Range(-3f, 3f));
+
                 r.time = -i * 0.12f;
                 r.radius = radius;
                 r.damage = damage;

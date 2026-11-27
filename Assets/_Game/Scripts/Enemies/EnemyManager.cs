@@ -30,6 +30,7 @@ namespace KulSunagi
             new EnemyType { hp = 12f, speed = 3.0f, damage = 7f, radius = 0.6f, xp = 3, knockbackMul = 1f, sinkStart = 1.1f, removeAt = 1.9f },    // Okçu İskelet (hasar = ok)
             new EnemyType { hp = 3200f, speed = 2.5f, damage = 18f, radius = 2.3f, xp = 120, knockbackMul = 0f, sinkStart = 3.2f, removeAt = 5f },  // Kül Ejderhası
             new EnemyType { hp = 140f, speed = 2.6f, damage = 14f, radius = 1.0f, xp = 12, knockbackMul = 0.25f, sinkStart = 1.3f, removeAt = 2.4f }, // Kurt Şövalye
+            new EnemyType { hp = 290f, speed = 3.3f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Kül Tazısı (elit)
         };
 
         const float ScorpionAttackRange = 3.2f;
@@ -44,7 +45,27 @@ namespace KulSunagi
         public const float EliteInterval = 60f;
         const float SpawnMin = 27f, SpawnMax = 36f;
 
-        public static EnemyManager Instance { get; private set; }
+        /// <summary>Kameranın gördüğü alanın oyuncuya en yakın kenarı (m): ekran kenarlarından oyuncu yüksekliğindeki düzleme ışın.</summary>
+        static float VisibleRadius(Vector3 player)
+        {
+            var cam = Camera.main;
+            if (!cam) return 999f;
+            var plane = new Plane(Vector3.up, player);
+            float best = 999f;
+            for (int k = 0; k < 4; k++)
+            {
+                var vp = k == 0 ? new Vector3(0f, 0.5f) : k == 1 ? new Vector3(1f, 0.5f) : k == 2 ? new Vector3(0.5f, 0f) : new Vector3(0.5f, 1f);
+                var ray = cam.ViewportPointToRay(vp);
+                if (!plane.Raycast(ray, out float hit)) continue;
+                var q = ray.GetPoint(hit);
+                float dd = Mathf.Sqrt((q.x - player.x) * (q.x - player.x) + (q.z - player.z) * (q.z - player.z));
+                if (dd < best) best = dd;
+            }
+            return best;
+        }
+
+        public static EnemyManager Instance
+ { get; private set; }
 
         readonly List<Enemy> active = new List<Enemy>();
         readonly List<Enemy> dying = new List<Enemy>();
@@ -66,11 +87,16 @@ namespace KulSunagi
         // Ok hızı 17 → 14, atış arası 2.6 → 3.0: bot testlerinde darbelerin yarısından fazlası uzaktan geliyordu
         const float ArcherRange = 13f, ArcherPreferred = 10f, ArrowSpeed = 14f, ArcherInterval = 3f;
         readonly List<Enemy> pendingBlasts = new List<Enemy>();
+        /// <summary>Kor Dolu elitlerin ölüm patlamaları: (yer, kalan süre, hasar).</summary>
+        readonly List<(Enemy e, float left)> bearSlams = new List<(Enemy, float)>();
+        static readonly Color BearGlow = new Color(0.55f, 0.95f, 1f);
+        readonly List<(Vector3 pos, float left, float damage, float radius)> affixBlasts = new List<(Vector3, float, float, float)>();
         readonly List<Enemy> blastHits = new List<Enemy>();
         static readonly Color Ember = new Color(1f, 0.45f, 0.1f);
         readonly SpatialHash grid = new SpatialHash(2f);
         readonly List<Enemy> neighbors = new List<Enemy>(32);
         readonly SpawnAccumulator spawner = new SpawnAccumulator();
+        readonly System.Random affixRng = new System.Random();
         float nextElite = EliteInterval;
         Transform root;
         int swarmIndex;
@@ -89,6 +115,7 @@ namespace KulSunagi
         void Awake()
         {
             Instance = this;
+            KanAyi.Reset();
             root = new GameObject("Dusmanlar").transform;
         }
 
@@ -98,12 +125,14 @@ namespace KulSunagi
         {
             float dt = Time.deltaTime;
             var run = RunManager.Instance;
-            if (dt <= 0f || run == null || run.IsOver) return;
+            if (dt <= 0f || run == null || run.IsOver || run.IntroActive) return;
 
             var bd = BossDirector.Instance;
+
             var phase = SpawnSchedule.Phase(run.Elapsed, bd != null ? bd.NextBossTime : float.PositiveInfinity, bd != null && bd.HasArrived, bd != null && bd.IsDefeated);
-            int n = phase == SpawnPhase.Normal ? spawner.Tick(dt, run.Elapsed, active.Count)
-                : phase == SpawnPhase.Boss && run.Mode == RunMode.Sonsuz ? spawner.Tick(dt * SpawnSchedule.EndlessBossAdds, run.Elapsed, active.Count) : 0;
+            KanAyi.Tick(run.Elapsed, dt, phase == SpawnPhase.Normal);
+            int n = SpawnSchedule.NormalSpawnsIn(phase)
+                ? spawner.Tick(dt * KanAyi.SpawnMul * ZorlukKurallari.SpawnMul(run.Difficulty, run.Elapsed), run.Elapsed, active.Count, ZorlukKurallari.MaxAlive(run.Elapsed, run.Difficulty)) : 0;
             for (int i = 0; i < n; i++)
             {
                 var kind = PickKind(run.Elapsed);
@@ -120,11 +149,13 @@ namespace KulSunagi
                 nextElite = run.Elapsed + 2f; // elit dönemi başladı: ilk elit hemen
             if ((phase == SpawnPhase.Normal || phase == SpawnPhase.ElitesOnly) && run.Elapsed >= nextElite)
             {
-                nextElite += phase == SpawnPhase.ElitesOnly ? SpawnSchedule.EliteWindowInterval : SpawnSchedule.EliteInterval(run.Elapsed);
-                Spawn(EnemyKind.Elite, null);
+                nextElite += (phase == SpawnPhase.ElitesOnly ? SpawnSchedule.EliteWindowInterval : SpawnSchedule.EliteInterval(run.Elapsed)) * ZorlukKurallari.EliteIntervalMul(run.Difficulty);
+                var elite = Spawn(EnemyRules.PickElite(RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman, Random.value), null);
+                ApplyAffix(elite, EliteAffixRules.PickMany(run.Elapsed, Random.value, ZorlukKurallari.ExtraAffixes(run.Difficulty), affixRng));
             }
 
             UpdateSwarm(run, phase);
+            UpdateAffixes(run, dt);
 
             grid.Clear();
             for (int i = 0; i < active.Count; i++) grid.Insert(active[i]);
@@ -133,6 +164,7 @@ namespace KulSunagi
             var player = run.Player.transform.position;
             bool playerLow = run.Player.HeightAboveGround < 1.2f;
             float knockDecay = Mathf.Max(0f, 1f - 8f * dt);
+            float visibleRadius = VisibleRadius(player);
 
             for (int i = 0; i < active.Count; i++)
             {
@@ -146,6 +178,7 @@ namespace KulSunagi
                 if (d < 0.0001f) d = 0.0001f;
 
                 float vx = 0f, vz = 0f;
+                bool airborne = false, landed = false;
                 if (e.stun > 0f) e.stun -= dt;
                 else if (e.kind == EnemyKind.Mage)
                 {
@@ -175,7 +208,11 @@ namespace KulSunagi
                         DangerZones.Mark(p, ScorpionAttackRadius * EnemyRules.ScorpionReach(e.champion), ScorpionAttackWindup);
                         if (Effects.Instance) Effects.Instance.Ring(p + Vector3.up * 0.1f, ScorpionAttackRadius * EnemyRules.ScorpionReach(e.champion), new Color(1f, 0.45f, 0.15f), ScorpionAttackWindup, 0.4f);
                     }
-                    else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
+                    else
+                    {
+                        vx = dx / d * e.speed; vz = dz / d * e.speed;
+                        if (e.champion) KorYagmuruTick(e, run, player, d, dt);
+                    }
                 }
                 else if (e.kind == EnemyKind.Archer)
                 {
@@ -235,6 +272,7 @@ namespace KulSunagi
                     {
                         e.attackTimer = EnemyRules.KnightCooldown;
                         e.charge = -EnemyRules.KnightWindup;
+                        e.PlayAttack();
                         if (Effects.Instance)
                         {
                             var dir = new Vector3(dx / d, 0f, dz / d);
@@ -243,6 +281,66 @@ namespace KulSunagi
                         }
                         var cdir = new Vector3(dx / d, 0f, dz / d);
                         for (int m = 1; m <= 4; m++) DangerZones.Mark(p + cdir * (m * 2.2f), 1.6f, EnemyRules.KnightWindup + EnemyRules.KnightDashTime);
+                    }
+                    else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
+                }
+                else if (e.kind == EnemyKind.Hound)
+                {
+                    // Kül Tazısı: menzile girince gerilir (iniş yeri işaretlenir), sonra oyuncunun yerine sıçrar, inince kor patlar
+                    e.attackTimer -= dt;
+                    if (e.charge < 0f)
+                    {
+                        e.charge += dt;
+                        if (e.charge >= 0f)
+                        {
+                            e.leapFrom = p;
+                            e.charge = EnemyRules.HoundLeap.Flight;
+                            GameAudio.Play("dash", 0.45f, 0.1f, 0.1f, 0.55f);
+                        }
+                    }
+                    else if (e.charge > 0f)
+                    {
+                        e.charge = Mathf.Max(0f, e.charge - dt);
+                        float k = 1f - e.charge / EnemyRules.HoundLeap.Flight;
+                        var want = Vector3.Lerp(e.leapFrom, e.chargeDir, k);
+                        vx = (want.x - p.x) / dt;
+                        vz = (want.z - p.z) / dt;
+                        airborne = e.charge > 0f;
+                        landed = e.charge <= 0f;
+                        if (Effects.Instance && Mathf.Repeat(e.charge, 0.08f) < dt) Effects.Instance.Burst(p + Vector3.up * (0.6f + EnemyRules.HoundLeap.Arc(k)), Ember, 3);
+                    }
+                    else if (EnemyRules.HoundLeap.CanStart(d, e.attackTimer))
+                    {
+                        e.attackTimer = EnemyRules.HoundLeap.Cooldown;
+                        e.charge = -EnemyRules.HoundLeap.Windup;
+                        e.chargeDir = EnemyRules.HoundLeap.Landing(p, player);
+                        e.PlayAttack();
+                        float warn = EnemyRules.HoundLeap.Windup + EnemyRules.HoundLeap.Flight;
+                        DangerZones.Mark(e.chargeDir, EnemyRules.HoundLeap.Radius, warn);
+                        if (Effects.Instance) Effects.Instance.Ring(Zemin.EfektNoktasi(e.chargeDir) + Vector3.up * 0.1f, EnemyRules.HoundLeap.Radius, Ember, warn, 0.4f);
+                    }
+                    else
+                    {
+                        float go = EnemyRules.HoundLeap.Approach(d, e.radius) * e.speed;
+                        vx = dx / d * go; vz = dz / d * go;
+                    }
+                }
+                else if (e.kind == EnemyKind.Elite && e.champion)
+                {
+                    // Ruh Ayısı Devi: kovalar, yakına gelince yere vurup şok dalgası yayar
+                    e.attackTimer -= dt;
+                    if (EnemyRules.BearSlam.CanStart(d, e.attackTimer))
+                    {
+                        e.attackTimer = EnemyRules.BearSlam.Cooldown;
+                        e.stun = EnemyRules.BearSlam.Windup + 0.4f;
+                        e.PlayAttack();
+                        bearSlams.Add((e, EnemyRules.BearSlam.Windup));
+                        DangerZones.Mark(p, EnemyRules.BearSlam.Radius, EnemyRules.BearSlam.Windup);
+                        if (Effects.Instance)
+                        {
+                            Effects.Instance.Ring(p + Vector3.up * 0.1f, EnemyRules.BearSlam.Radius, BearGlow, EnemyRules.BearSlam.Windup, 0.4f);
+                            Effects.Instance.Ring(p + Vector3.up * 0.09f, EnemyRules.BearSlam.Radius, new Color(0.15f, 0.3f, 0.35f), EnemyRules.BearSlam.Windup, EnemyRules.BearSlam.Radius * 0.97f);
+                        }
                     }
                     else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
                 }
@@ -255,12 +353,31 @@ namespace KulSunagi
                 }
                 else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
 
+                if (EnemyRules.CatchUpApplies(e.kind, e.champion))
+                {
+                    float cu = EnemyRules.CatchUp(d, visibleRadius);
+                    vx *= cu; vz *= cu;
+                }
+
                 if (e.slow > 0f)
+
                 {
                     e.slow -= dt;
                     float sm = EnemyRules.SlowMul(e.kind, e.champion);
                     vx *= sm;
                     vz *= sm;
+                }
+
+                // Aşılmaz engeller: önündeki kayanın/mezarın teğetinden dolanır (yarasalar uçar, geçer)
+                if (Engeller.Sayi > 0 && e.kind != EnemyKind.Bug && !airborne && !landed)
+                {
+                    float sp = Mathf.Sqrt(vx * vx + vz * vz);
+                    if (sp > 0.01f)
+                    {
+                        var nd = Engeller.Kacin(new Vector2(p.x, p.z), new Vector2(vx / sp, vz / sp), e.radius);
+                        vx = nd.x * sp;
+                        vz = nd.y * sp;
+                    }
                 }
 
                 neighbors.Clear();
@@ -284,13 +401,21 @@ namespace KulSunagi
 
                 p.x += (vx + e.knockback.x) * dt;
                 p.z += (vz + e.knockback.z) * dt;
-                p.y = 0f;
                 p = RunConfig.ClampToArena(p, e.radius);
+                if (Engeller.Sayi > 0 && e.kind != EnemyKind.Bug)
+                {
+                    var q = Engeller.DisariIt(new Vector2(p.x, p.z), e.radius);
+                    p.x = q.x; p.z = q.y;
+                }
+                p.y = Zemin.Yukseklik(p.x, p.z);
+                if (airborne) p.y += EnemyRules.HoundLeap.Arc(1f - e.charge / EnemyRules.HoundLeap.Flight);
+                if (landed) HoundLand(run, e, p, player, playerLow);
                 e.knockback *= knockDecay;
                 if (d > 0.05f && e.stun <= 0f) t.SetPositionAndRotation(p, Quaternion.LookRotation(new Vector3(dx, 0f, dz), Vector3.up));
                 else t.position = p;
 
-                if (e.kind != EnemyKind.Exploder && d < e.radius + 0.6f && (playerLow || e.kind == EnemyKind.Bug) && run.Elapsed >= e.nextContact && run.DamagePlayer(e.damage * (e.charge > 0f ? EnemyRules.KnightChargeDamage : 1f)))
+                if (e.kind != EnemyKind.Exploder && d < e.radius + 0.6f && (playerLow || e.kind == EnemyKind.Bug) && EnemyRules.ContactHits(e.kind, airborne) && run.Elapsed >= e.nextContact && run.DamagePlayer(e.damage * EnemyRules.ContactMul(e.kind, e.charge)))
+
                     e.nextContact = run.Elapsed + EnemyRules.ContactCooldown(e.kind, e.champion);
             }
 
@@ -324,6 +449,28 @@ namespace KulSunagi
                 Kill(b, run);
             }
             pendingBlasts.Clear();
+
+            // Ruh Ayısı vuruşları: hazırlık dolunca vurur ve şok dalgası bırakır
+            for (int i = bearSlams.Count - 1; i >= 0; i--)
+            {
+                var (s, left) = bearSlams[i];
+                left -= dt;
+                if (s.index < 0) { bearSlams.RemoveAt(i); continue; }
+                if (left > 0f) { bearSlams[i] = (s, left); continue; }
+                bearSlams.RemoveAt(i);
+                var sp = s.transform.position;
+                float slam = s.damage * EnemyRules.BearSlam.DamageMul;
+                if ((new Vector2(player.x - sp.x, player.z - sp.z)).magnitude < EnemyRules.BearSlam.Radius && playerLow) run.DamagePlayer(slam);
+                Shockwaves.Spawn(sp, EnemyRules.BearSlam.Radius, slam * ShockwaveRules.DamageMul);
+                if (Effects.Instance)
+                {
+                    Effects.Instance.SparkCircle(sp + Vector3.up * 0.3f, EnemyRules.BearSlam.Radius, BearGlow, 30);
+                    Effects.Instance.Burst(sp + Vector3.up * 0.3f, new Color(0.35f, 0.3f, 0.26f), 22);
+                    Effects.Instance.LightFlash(sp + Vector3.up * 1.5f, BearGlow, 7f, 10f, 0.3f);
+                }
+                GameAudio.Play("boss_slam", 0.6f, 0.08f, 0.08f, 0.9f);
+                FollowCamera.Shake(0.22f);
+            }
 
             // Akrep alan saldırıları: hazırlık süresi dolunca vurur
             for (int i = pendingSlams.Count - 1; i >= 0; i--)
@@ -378,8 +525,8 @@ namespace KulSunagi
 
             var type = Types[(int)kind];
             float hpMul = SpawnSchedule.HealthMultiplier(run.Elapsed);
-            e.transform.SetPositionAndRotation(pos, Quaternion.identity);
-            e.hp = e.maxHp = type.hp * (EnemyRules.IsBoss(kind) ? 1f : hpMul);
+            e.transform.SetPositionAndRotation(EnemyRules.IsBoss(kind) ? pos : Zemin.Yere(pos), Quaternion.identity);
+            e.hp = e.maxHp = type.hp * (EnemyRules.IsBoss(kind) ? 1f : hpMul) * ZorlukKurallari.HpMul(run.Difficulty, run.Elapsed);
             e.speed = type.speed;
             e.damage = type.damage * (EnemyRules.IsBoss(kind) ? 1f : SpawnSchedule.DamageMultiplier(run.Elapsed));
             if (!EnemyRules.IsBoss(kind) && RegionDirector.Instance != null)
@@ -393,9 +540,13 @@ namespace KulSunagi
             e.xp = type.xp;
             e.knockback = Vector3.zero;
             e.champion = false;
+            e.affix = EliteAffix.None;
+            e.trialId = 0;
+            e.ClearTint();
             e.nextContact = 0f;
             e.fuse = 0f;
             e.slow = 0f;
+            e.affixTimer = EnemyRules.KorYagmuru.FirstDelay;
             e.charge = 0f;
             e.index = active.Count;
             active.Add(e);
@@ -445,7 +596,8 @@ namespace KulSunagi
         {
             int i = swarmIndex;
             var kind = SwarmSchedule.Kind(i);
-            int count = Mathf.Min(SwarmSchedule.Count(i), SpawnSchedule.MaxAliveAt(run.Elapsed) + SwarmSchedule.Headroom - active.Count);
+            int count = Mathf.Min(SwarmSchedule.Count(i), ZorlukKurallari.MaxAlive(run.Elapsed, run.Difficulty) + SwarmSchedule.Headroom - active.Count);
+
             var center = run.Player.transform.position;
             bool ring = SwarmSchedule.Shape(i) == SwarmShape.Ring;
             for (int k = 0; k < count; k++)
@@ -492,8 +644,11 @@ namespace KulSunagi
             }
             if (stats.LowHealthDamage > 0f && run.PlayerHealth.Fraction < 0.5f) dmg *= 1f + stats.LowHealthDamage;
             if (stats.BigGameDamage > 0f && EnemyRules.IsBigGame(e.kind, e.champion)) dmg *= 1f + stats.BigGameDamage;
+            if (stats.PostDashDamage > 0f && run.Player.DashedWithin(PlayerStats.PostDashWindow)) dmg *= 1f + stats.PostDashDamage;
+            if (stats.BloodMoonDamage > 0f && KanAyi.Active) dmg *= 1f + stats.BloodMoonDamage;
             bool crit = stats.CritChance > 0f && Random.value < stats.CritChance;
             if (crit) dmg *= 2f;
+            dmg *= EliteAffixRules.DamageTakenMul(e.affix);
             if (source.HasValue) run.RecordDamage(source.Value, Mathf.Min(dmg, Mathf.Max(e.hp, 0f)));
             run.Leech(Mathf.Min(dmg, Mathf.Max(e.hp, 0f)));
             e.hp -= dmg;
@@ -536,14 +691,27 @@ namespace KulSunagi
 
             var pos = e.transform.position;
             run.AddKill();
+            if (KulOfkesi.Instance) KulOfkesi.Instance.OnKill(e);
+            if (EliteAffixRules.Has(e.affix, EliteAffix.KorDolu))
+            {
+                affixBlasts.Add((pos, EliteAffixRules.KorDoluDelay, e.damage * EliteAffixRules.KorDoluDamageMul, EliteAffixRules.KorDoluRadius));
+                DangerZones.Mark(pos, EliteAffixRules.KorDoluRadius, EliteAffixRules.KorDoluDelay);
+                if (Effects.Instance)
+                {
+                    Effects.Instance.Ring(pos + Vector3.up * 0.12f, EliteAffixRules.KorDoluRadius, Ember, EliteAffixRules.KorDoluDelay, 0.3f);
+                    Effects.Instance.Ring(pos + Vector3.up * 0.11f, EliteAffixRules.KorDoluRadius, new Color(0.5f, 0.12f, 0.03f), EliteAffixRules.KorDoluDelay, EliteAffixRules.KorDoluRadius * 0.97f);
+                }
+                GameAudio.Play("shock", 0.4f, 0.1f, 0.1f, 0.6f);
+            }
             if (run.Stats.KillBlastChance > 0f && Random.value < run.Stats.KillBlastChance && killBlasts.Count < 24) killBlasts.Add(pos);
             if (GemManager.Instance)
             {
-                if (e.xp < 5) GemManager.Instance.Drop(pos, e.xp);
+                int xp = KanAyiRules.Xp(e.xp, KanAyi.Active);
+                if (xp < 5) GemManager.Instance.Drop(pos, xp);
                 else
                 {
-                    int count = Mathf.Min(10, Mathf.Max(3, e.xp / 4));
-                    int each = Mathf.Max(1, e.xp / count);
+                    int count = Mathf.Min(10, Mathf.Max(3, xp / 4));
+                    int each = Mathf.Max(1, xp / count);
                     for (int k = 0; k < count; k++)
                     {
                         var off = Random.insideUnitCircle * (1f + e.radius);
@@ -562,11 +730,13 @@ namespace KulSunagi
             {
                 var chunk = e.kind == EnemyKind.Spider || e.kind == EnemyKind.SpiderSmall ? new Color(0.38f, 0.3f, 0.22f)
                           : e.kind == EnemyKind.Bug ? new Color(0.55f, 0.75f, 0.3f)
-                          : e.kind == EnemyKind.Scorpion ? new Color(0.65f, 0.45f, 0.25f) : new Color(0.93f, 0.9f, 0.8f);
-                Effects.Instance.Burst(pos + Vector3.up * 0.9f, chunk, e.kind == EnemyKind.Elite || EnemyRules.IsBoss(e.kind) ? 40 : 10);
+                          : e.kind == EnemyKind.Scorpion ? new Color(0.65f, 0.45f, 0.25f)
+                          : e.kind == EnemyKind.Hound ? new Color(0.16f, 0.12f, 0.12f) : new Color(0.93f, 0.9f, 0.8f);
+                Effects.Instance.Burst(pos + Vector3.up * 0.9f, chunk, EnemyRules.IsElite(e.kind) || EnemyRules.IsBoss(e.kind) ? 40 : 10);
+                if (e.kind == EnemyKind.Hound) Effects.Instance.SparkCircle(pos + Vector3.up * 0.3f, 3f, Ember, 18);
                 if (e.kind != EnemyKind.Minion) Effects.Instance.Ring(pos + Vector3.up * 0.1f, 4f + e.radius * 2f, new Color(0.8f, 0.5f, 1f), 0.5f);
             }
-            if (e.kind == EnemyKind.Elite && ChestManager.Instance)
+            if (EnemyRules.IsElite(e.kind) && ChestManager.Instance)
             {
                 // Ara boss iki sandık; sıradan elitlerin yalnız her ikincisi (bot testi: bölüm başına 31 eşya birikiyordu)
                 if (e.champion)
@@ -579,6 +749,117 @@ namespace KulSunagi
             if (EnemyRules.IsBoss(e.kind) && BossDirector.Instance) BossDirector.Instance.OnBossKilled(e);
             if (e.champion && RunManager.Instance) RunManager.Instance.AddMiniBossKill();
             if (e.champion && RegionDirector.Instance) RegionDirector.Instance.OnChampionKilled(pos);
+        }
+
+        /// <summary>Kül Tazısı inişi: işaretli halkanın içindeki oyuncuya kor patlaması, toz ve kıvılcım.</summary>
+        void HoundLand(RunManager run, Enemy e, Vector3 p, Vector3 player, bool playerLow)
+        {
+            float r = EnemyRules.HoundLeap.Radius;
+            var flat = new Vector2(player.x - p.x, player.z - p.z);
+            if (playerLow && flat.magnitude < r) run.DamagePlayer(e.damage * EnemyRules.HoundLeap.DamageMul);
+            if (Effects.Instance)
+            {
+                Effects.Instance.SparkCircle(p + Vector3.up * 0.2f, r, Ember, 20);
+                Effects.Instance.Burst(p + Vector3.up * 0.4f, new Color(0.3f, 0.25f, 0.22f), 14);
+            }
+            GameAudio.Play("shock", 0.4f, 0.1f, 0.1f, 0.6f);
+        }
+
+        /// <summary>Elite özelliğini uygular: renk, hız, tecrübe.</summary>
+
+        public void ApplyAffix(Enemy e, EliteAffix a)
+        {
+            e.affix = a;
+            if (a == EliteAffix.None) return;
+            e.speed *= EliteAffixRules.SpeedMul(a);
+            e.xp = Mathf.RoundToInt(e.xp * EliteAffixRules.XpMul);
+            e.affixTimer = EliteAffixRules.SummonInterval * 0.5f;
+            e.affixPulse = 0f;
+            e.SetTint(EliteAffixRules.Tint(a));
+        }
+
+        /// <summary>Özellikli elitlerin nabız halkası, Çağırıcı'nın çağırması ve Kor Dolu patlamaları.</summary>
+        void UpdateAffixes(RunManager run, float dt)
+        {
+            var fx = Effects.Instance;
+            int count = active.Count;
+            for (int i = 0; i < count && i < active.Count; i++)
+            {
+                var e = active[i];
+                if (e.affix == EliteAffix.None) continue;
+                var p = e.transform.position;
+                e.affixPulse -= dt;
+                if (e.affixPulse <= 0f)
+                {
+                    e.affixPulse = EliteAffixRules.PulseInterval;
+                    if (fx) fx.Ring(p + Vector3.up * 0.1f, e.radius + 1.4f, EliteAffixRules.Tint(e.affix), 0.6f, e.radius * 0.6f);
+                }
+                if (EliteAffixRules.Has(e.affix, EliteAffix.Cagirici) && !e.external)
+
+                {
+                    e.affixTimer -= dt;
+                    if (e.affixTimer <= 0f)
+                    {
+                        e.affixTimer = EliteAffixRules.SummonInterval;
+                        e.PlayAttack();
+                        for (int k = 0; k < EliteAffixRules.SummonCount; k++)
+                        {
+                            float a = (k + Random.value * 0.5f) / EliteAffixRules.SummonCount * Mathf.PI * 2f;
+                            var sp = RunConfig.ClampToArena(p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (e.radius + 1.2f), 1f);
+                            Spawn(EnemyKind.Minion, sp);
+                            if (fx) fx.Burst(sp + Vector3.up * 0.3f, new Color(0.6f, 1f, 0.6f), 6);
+                        }
+                        GameAudio.Play("enemy_shot", 0.45f, 0.1f, 0.3f, 0.7f);
+                    }
+                }
+            }
+
+            if (affixBlasts.Count == 0) return;
+            var player = run.Player.transform.position;
+            bool low = run.Player.HeightAboveGround < 1.2f;
+            for (int i = affixBlasts.Count - 1; i >= 0; i--)
+            {
+                var b = affixBlasts[i];
+                b.left -= dt;
+                if (b.left > 0f) { affixBlasts[i] = b; continue; }
+                affixBlasts.RemoveAt(i);
+                if (low && new Vector2(player.x - b.pos.x, player.z - b.pos.z).magnitude < b.radius) run.DamagePlayer(b.damage);
+                if (fx)
+                {
+                    fx.Burst(b.pos + Vector3.up * 0.6f, Ember, 30);
+                    fx.Ring(b.pos + Vector3.up * 0.1f, b.radius + 0.5f, Ember, 0.35f, 0.5f);
+                    fx.LightFlash(b.pos + Vector3.up * 1.5f, Ember, 8f, 10f, 0.3f);
+                }
+                GameAudio.Play("boss_slam", 0.4f, 0.1f, 0.06f, 1.4f);
+                FollowCamera.Shake(0.15f);
+            }
+        }
+
+        /// <summary>Kor Akrebi uzaktayken oyuncunun çevresine kor yağdırır (atılarak ya da koşarak kaçılır).</summary>
+        void KorYagmuruTick(Enemy e, RunManager run, Vector3 player, float d, float dt)
+        {
+            e.affixTimer -= dt;
+            if (e.affixTimer > 0f || d > EnemyRules.KorYagmuru.Range || run.IsChoosing) return;
+            e.affixTimer = EnemyRules.KorYagmuru.Interval;
+            e.PlayAttack();
+            e.stun = 0.7f;
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            var fx = Effects.Instance;
+            var ground = new Vector3(player.x, 0f, player.z);
+            for (int k = 0; k < EnemyRules.KorYagmuru.Count; k++)
+            {
+                var pos = RunConfig.ClampToArena(ground + EnemyRules.KorYagmuru.Offset(k, angle), 1f);
+                float delay = EnemyRules.KorYagmuru.DelayOf(k);
+                affixBlasts.Add((pos, delay, e.damage * EnemyRules.KorYagmuru.DamageMul, EnemyRules.KorYagmuru.Radius));
+                DangerZones.Mark(pos, EnemyRules.KorYagmuru.Radius, delay);
+                if (fx)
+                {
+                    fx.Ring(pos + Vector3.up * 0.12f, EnemyRules.KorYagmuru.Radius, Ember, delay, 0.3f);
+                    fx.Ring(pos + Vector3.up * 0.11f, EnemyRules.KorYagmuru.Radius, new Color(0.5f, 0.12f, 0.03f), delay, EnemyRules.KorYagmuru.Radius * 0.97f);
+                }
+            }
+            if (fx) fx.Burst(e.transform.position + Vector3.up * 1.5f, new Color(1f, 0.5f, 0.15f), 20);
+            GameAudio.Play("boss_slam", 0.3f, 0.1f, 0.05f, 0.7f);
         }
 
         /// <summary>Bölge geçişi: boss dışındaki bütün düşmanları ödülsüz, sessizce havuza geri koyar.</summary>
@@ -599,6 +880,7 @@ namespace KulSunagi
             }
             foreach (var e in dying) { e.gameObject.SetActive(false); pools[(int)e.kind].Push(e); }
             dying.Clear();
+            affixBlasts.Clear();
         }
 
         /// <summary>Sahadaki bütün düşmanları öldürür (boss düşünce).</summary>

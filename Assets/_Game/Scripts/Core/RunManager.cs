@@ -26,6 +26,13 @@ namespace KulSunagi
         public static CharacterId LastCharacter = CharacterId.Buyucu;
         /// <summary>Seçim ekranında işaretli mod; yeniden başlatınca korunur.</summary>
         public static RunMode LastMode = RunMode.Bolum;
+
+        /// <summary>Son seçilen zorluk (kayıtlı, bozuksa Normal).</summary>
+        public static Zorluk LastDifficulty
+        {
+            get => ZorlukKurallari.FromSaved(PlayerPrefs.GetInt("Ayar.Zorluk", (int)Zorluk.Normal));
+            set { PlayerPrefs.SetInt("Ayar.Zorluk", (int)value); PlayerPrefs.Save(); }
+        }
         const string RecordKey = "SonsuzRekor";
 
         /// <summary>Sonsuz modda en uzun hayatta kalma süresi (sn).</summary>
@@ -57,6 +64,49 @@ namespace KulSunagi
         public IReadOnlyDictionary<SkillId, int> Skills => skills;
         public CharacterId Character { get; private set; }
         public RunMode Mode { get; private set; } = RunMode.Bolum;
+        public Zorluk Difficulty { get; private set; } = Zorluk.Normal;
+        /// <summary>Giriş animasyonu sürüyor: süre akmaz, düşman doğmaz, hasar yok, duraklatma kapalı.</summary>
+        public bool IntroActive { get; set; }
+
+        /// <summary>Bu koşu kalan Yeniden Seç / Ele hakları (Kül geliştirmesinden).</summary>
+        public int RerollsLeft { get; private set; }
+        public int BanishesLeft { get; private set; }
+        /// <summary>Koşu başındaki haklar: 0 ise o düğme hiç görünmez.</summary>
+        public int RerollsOwned { get; private set; }
+        public int BanishesOwned { get; private set; }
+        /// <summary>Bu koşu elenen kart anahtarları.</summary>
+        readonly HashSet<string> banned = new HashSet<string>();
+        /// <summary>Ele sonrası tek yuvaya yeni kart geldi (yuva, kart).</summary>
+        public event Action<int, UpgradeOption> ChoiceSlotReplaced;
+        /// <summary>Yeniden Seç: üç kart yenilendi.</summary>
+        public event Action<IReadOnlyList<UpgradeOption>> ChoiceRerolled;
+
+        public bool CanReroll => currentChoices != null && ChoiceRules.Usable(CurrentSource, RerollsLeft);
+        public bool CanBanish => currentChoices != null && ChoiceRules.Usable(CurrentSource, BanishesLeft);
+
+        /// <summary>Yeniden Seç: hak düşer, üç kart yeniden çekilir.</summary>
+        public void Reroll()
+        {
+            if (!CanReroll) return;
+            RerollsLeft--;
+            currentChoices = UpgradePicker.Pick(skills, Stats, rng, luck: Stats.Luck, banned: banned);
+            ChoiceRerolled?.Invoke(currentChoices);
+        }
+
+        /// <summary>Ele: kart koşu boyunca havuzdan çıkar, yalnız o yuvaya ekrandakilerle çakışmayan yeni kart gelir.</summary>
+        public void Banish(int index)
+        {
+            if (!CanBanish || index < 0 || index >= currentChoices.Count) return;
+            var gone = currentChoices[index];
+            if (gone.Kind == UpgradeKind.Heal) return; // iksir havuzda değil, elenecek bir şey yok
+            BanishesLeft--;
+            banned.Add(gone.Key);
+            var exclude = new HashSet<string>(banned);
+            foreach (var o in currentChoices) exclude.Add(o.Key);
+            var fresh = UpgradePicker.PickOne(skills, Stats, rng, exclude, Stats.Luck);
+            currentChoices[index] = fresh;
+            ChoiceSlotReplaced?.Invoke(index, fresh);
+        }
         /// <summary>Sonsuz modda bu koşu rekoru kırdı mı (bitişte belli olur).</summary>
         public bool NewRecord { get; private set; }
         public float Elapsed { get; private set; }
@@ -75,6 +125,10 @@ namespace KulSunagi
         public bool Won { get; private set; }
         /// <summary>Bu koşuda öldürülen ara boss sayısı.</summary>
         public int MiniBossKills { get; private set; }
+        public int TrialsWon { get; private set; }
+        public int SpiritsCaught { get; private set; }
+        void OnTrialEnded(bool won) { if (won) TrialsWon++; }
+        void OnSpiritCaught(RuhLutfu _) => SpiritsCaught++;
         /// <summary>Koşu bitince kazanılan Kül (bitişte belli olur).</summary>
         public int KulEarned { get; private set; }
         /// <summary>Bu koşuda açılan başarımlar (bitişte belli olur).</summary>
@@ -101,6 +155,9 @@ namespace KulSunagi
         public event Action<ItemId> ItemGained;
         public event Action<SkillId> SkillEvolved;
         public event Action Revived;
+        /// <summary>Oyuncu düştü, dirilme hakkı var: oyun durur, ekranda "Diril / Pes et" sorulur.</summary>
+        public event Action RevivePrompt;
+        public bool AwaitingRevive { get; private set; }
 
         public int LevelOf(SkillId id) => skills.TryGetValue(id, out var l) ? l : 0;
         /// <summary>Silahın gösterilen adı: evrimleştiyse evrim adı.</summary>
@@ -117,24 +174,27 @@ namespace KulSunagi
         void Awake()
         {
             Instance = this;
+            Altar.TrialEnded += OnTrialEnded;
+            KayipRuh.Caught += OnSpiritCaught;
             Time.timeScale = 0f; // kahraman seçilene kadar dünya durur
             gameObject.AddComponent<RegionDirector>();
             // Sonradan eklenen silahlar: sahne yeniden kurulmadan da çalışsın
             if (!GetComponent<FlameTrailSkill>()) gameObject.AddComponent<FlameTrailSkill>();
             if (!GetComponent<FrostLanceSkill>()) gameObject.AddComponent<FrostLanceSkill>();
             if (!GetComponent<MeteorSkill>()) gameObject.AddComponent<MeteorSkill>();
+            if (!GetComponent<TornadoSkill>()) gameObject.AddComponent<TornadoSkill>();
+            if (!GetComponent<ChainSkill>()) gameObject.AddComponent<ChainSkill>();
+            if (!GetComponent<GorselYoneticisi>()) gameObject.AddComponent<GorselYoneticisi>();
+            if (!GetComponent<KulOfkesi>()) gameObject.AddComponent<KulOfkesi>();
             PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
-            pauseAction = new InputAction("Pause", binding: "<Keyboard>/p");
-            pauseAction.AddBinding("<Keyboard>/escape");
-            pauseAction.AddBinding("<Gamepad>/start");
+            pauseAction = Kontroller.Al(Eylem.Duraklat); // P (değişebilir) + Esc + gamepad Start
         }
-
-        void OnEnable() => pauseAction.Enable();
-        void OnDisable() => pauseAction.Disable();
 
         void OnDestroy()
         {
-            pauseAction.Dispose();
+
+            Altar.TrialEnded -= OnTrialEnded;
+            KayipRuh.Caught -= OnSpiritCaught;
             if (Instance == this) Instance = null;
             Time.timeScale = 1f;
         }
@@ -148,16 +208,24 @@ namespace KulSunagi
         /// <summary>Seçilen kahramanla koşuyu başlatır.</summary>
         public void StartRun(CharacterId id) => StartRun(id, LastMode);
 
-        public void StartRun(CharacterId id, RunMode mode)
+        public void StartRun(CharacterId id, RunMode mode) => StartRun(id, mode, LastDifficulty);
+
+        public void StartRun(CharacterId id, RunMode mode, Zorluk zorluk)
         {
             if (Started) return;
             Mode = mode;
+            Difficulty = zorluk;
+            LastDifficulty = zorluk;
             LastMode = mode;
             Character = id;
             LastCharacter = id;
             CharacterInfo.Apply(id, Stats);
             KulBank.Shared.ApplyTo(Stats);
             RevivesLeft = KulBank.Shared.Revives;
+            RerollsLeft = RerollsOwned = KulBank.Shared.Rank(KulUpgrade.YenidenSec);
+            BanishesLeft = BanishesOwned = KulBank.Shared.Rank(KulUpgrade.Ele);
+
+            banned.Clear();
             PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
             skills.Clear();
             skills[CharacterInfo.StartSkill(id)] = 1;
@@ -171,15 +239,24 @@ namespace KulSunagi
         {
             if (!Started) return;
             if (RegionDirector.Instance != null && RegionDirector.Instance.Transitioning) return;
-            if (pauseAction.WasPressedThisFrame() && !levelUpBusy && !IsOver && !(PauseBlocker != null && PauseBlocker())) SetPaused(!IsPaused);
-            if (IsOver || IsPaused) return;
+            if (pauseAction.WasPressedThisFrame() && !levelUpBusy && !IsOver && !AwaitingRevive && !IntroActive && !(PauseBlocker != null && PauseBlocker())) SetPaused(!IsPaused);
+            if (IsOver || IsPaused || !GirisKurallari.ClockRuns(IntroActive)) return;
 
             float dt = Time.deltaTime;
             Elapsed += dt;
             if (PlayerHealth.IsDead)
             {
-                if (RevivesLeft > 0) Revive();
-                else { End(false); return; }
+                if (AwaitingRevive) return;
+                switch (DeathRules.Outcome(RevivesLeft, OtoOyuncu.Instance != null))
+                {
+                    case DeathOutcome.AutoRevive: Revive(); break;
+                    case DeathOutcome.Prompt:
+                        AwaitingRevive = true;
+                        Time.timeScale = 0f;
+                        RevivePrompt?.Invoke();
+                        return;
+                    default: End(false); return;
+                }
             }
             if (Stats.Regen > 0f) PlayerHealth.Heal(Stats.Regen * dt);
             if (leechPool > 0f)
@@ -218,8 +295,27 @@ namespace KulSunagi
 
         public void AddMiniBossKill() => MiniBossKills++;
 
+        /// <summary>Ekrandaki "Diril" düğmesi.</summary>
+        public void AcceptRevive()
+        {
+            if (!AwaitingRevive) return;
+            AwaitingRevive = false;
+            Time.timeScale = 1f;
+            Revive();
+        }
+
+        /// <summary>Ekrandaki "Pes et" düğmesi.</summary>
+        public void GiveUp()
+        {
+            if (!AwaitingRevive) return;
+            AwaitingRevive = false;
+            Time.timeScale = 1f;
+            End(false);
+        }
+
         void Revive()
         {
+
             RevivesLeft--;
             PlayerHealth.Revive(0.5f, Elapsed + ReviveInvulnerable - PlayerInvulnerability);
             if (EnemyProjectiles.Instance) EnemyProjectiles.Instance.Clear();
@@ -239,6 +335,7 @@ namespace KulSunagi
         {
             Kills++;
             if (Stats.KillHealChance > 0f && UnityEngine.Random.value < Stats.KillHealChance) PlayerHealth.Heal(2f);
+            if (Stats.BloodMoonDamage > 0f && KanAyi.Active) PlayerHealth.Heal(PlayerStats.BloodMoonKillHeal);
         }
 
         /// <summary>Sunak ya da sandık ödülünü sıraya koyar; sıradaki kart ekranında açılır.</summary>
@@ -255,10 +352,20 @@ namespace KulSunagi
 
         public List<UpgradeOption> RollBoons() => BoonInfo.Pick(rng, Stats.Luck);
 
+        float invulnerableUntil = -1f;
+        /// <summary>Bu kadar saniye hiçbir hasar işlemez (Kül Öfkesi).</summary>
+        public void GrantInvulnerability(float seconds) => invulnerableUntil = Mathf.Max(invulnerableUntil, Elapsed + seconds);
+
+        float speedBoostUntil;
+        /// <summary>Geçici hız artışı (Kayıp Ruh'un Ruh Adımı).</summary>
+        public void GrantSpeedBoost(float seconds) => speedBoostUntil = Mathf.Max(speedBoostUntil, Elapsed + seconds);
+        public float SpeedBoostLeft => Mathf.Max(0f, speedBoostUntil - Elapsed);
+        public float MoveSpeedNow => Stats.MoveSpeed * (Elapsed < speedBoostUntil ? KayipRuhRules.SpeedBoost : 1f) * (OrumcekAglari.PlayerSlowed ? WebRules.SlowMul : 1f);
+
         /// <summary>Oyuncuya hasar; vuruş işlendiyse (ya da kalkan yuttuysa) true.</summary>
         public bool DamagePlayer(float amount)
         {
-            if (!Started || IsOver || player.IsDashing || levelUpBusy) return false;
+            if (!Started || IsOver || IntroActive || player.IsDashing || levelUpBusy || Elapsed < invulnerableUntil) return false;
             if (RegionDirector.Instance != null && RegionDirector.Instance.Transitioning) return false;
             if (ShieldReady)
             {
@@ -270,7 +377,30 @@ namespace KulSunagi
             if (!PlayerHealth.TakeDamage(dealt, Elapsed)) return false;
             PlayerHit?.Invoke();
             if (EnemyRules.IsHeavyHit(dealt, PlayerHealth.Max)) HeavyHit?.Invoke(dealt);
+            FrostHeart();
             return true;
+        }
+
+        float nextFrostHeart;
+        readonly List<Enemy> frostBuffer = new List<Enemy>(64);
+
+        /// <summary>Buz Kalbi: hasar alınca yakındaki düşmanları yavaşlatır.</summary>
+        void FrostHeart()
+        {
+            if (Stats.FrostHeartSlow <= 0f || Elapsed < nextFrostHeart || EnemyManager.Instance == null) return;
+            nextFrostHeart = Elapsed + PlayerStats.FrostHeartCooldown;
+            var c = player.transform.position;
+            float slow = Stats.FrostHeartSlow * Stats.DurationMul;
+            EnemyManager.Instance.Within(c, PlayerStats.FrostHeartRadius, frostBuffer);
+            foreach (var e in frostBuffer) if (e.index >= 0) e.slow = Mathf.Max(e.slow, slow);
+            var fx = Effects.Instance;
+            var ice = new Color(0.55f, 0.85f, 1f);
+            if (fx)
+            {
+                fx.Ring(c + Vector3.up * 0.12f, PlayerStats.FrostHeartRadius, ice, 0.5f, 0.5f);
+                fx.SparkCircle(c + Vector3.up * 0.4f, PlayerStats.FrostHeartRadius * 0.7f, ice, 30);
+            }
+            GameAudio.Play("shield", 0.5f, 0.05f, 0.1f, 1.5f);
         }
 
         IEnumerator ChoiceRoutine(ChoiceSource source, List<UpgradeOption> options)
@@ -284,7 +414,8 @@ namespace KulSunagi
                 yield return null;
             }
             Time.timeScale = 0f;
-            currentChoices = options ?? UpgradePicker.Pick(skills, Stats, rng, luck: Stats.Luck);
+            currentChoices = options ?? UpgradePicker.Pick(skills, Stats, rng, luck: Stats.Luck, banned: banned);
+
             ChoiceOpened?.Invoke(currentChoices);
         }
 
@@ -314,6 +445,7 @@ namespace KulSunagi
                 case UpgradeKind.Item:
                     Items.Add(c.Item);
                     Stats.ApplyItem(c.Item);
+                    if (c.Item == ItemId.KanTasi) KanAyi.Hasten(Elapsed, 30f);
                     if (c.Item == ItemId.KristalKalp) { PlayerHealth.SetMax(Stats.MaxHealth, fill: false); PlayerHealth.Heal(25f); }
                     ItemGained?.Invoke(c.Item);
                     break;
@@ -363,13 +495,15 @@ namespace KulSunagi
             IsOver = true;
             Won = won;
             int bosses = BossDirector.Instance != null ? BossDirector.Instance.Defeated : 0;
-            KulEarned = KulInfo.Earn(Kills, Elapsed, MiniBossKills, bosses, won);
+            KulEarned = ZorlukKurallari.Kul(KulInfo.Earn(Kills, Elapsed, MiniBossKills, bosses, won), Difficulty);
+
             var summary = new RunSummary
             {
                 mode = Mode, character = Character, won = won, seconds = Elapsed, kills = Kills,
                 miniBosses = MiniBossKills, bosses = bosses, evolutions = Stats.EvolvedCount,
                 portals = RegionDirector.Instance != null ? RegionDirector.Instance.PortalsTaken : 0,
                 weapons = skills.Count, maxedWeapons = skills.Values.Count(l => l >= SkillInfo.MaxLevel),
+                trialsWon = TrialsWon, spiritsCaught = SpiritsCaught, bloodMoons = KanAyi.Completed,
             };
             var fresh = AchievementBook.Shared.Evaluate(summary);
             NewAchievements = fresh;
@@ -383,6 +517,7 @@ namespace KulSunagi
         public void Restart()
         {
             Time.timeScale = 1f;
+            CharacterSelectUI.SkipMainMenu = true; // yeniden denerken ana menü atlanır
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 

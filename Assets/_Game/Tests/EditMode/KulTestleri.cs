@@ -43,10 +43,10 @@ namespace KulSunagi.Tests
         {
             var b = Bank(100000);
             for (int i = 0; i < 10; i++) b.TryBuy(KulUpgrade.YenidenDogus);
-            Assert.AreEqual(1, b.Rank(KulUpgrade.YenidenDogus));
+            Assert.AreEqual(2, b.Rank(KulUpgrade.YenidenDogus));
             Assert.IsTrue(b.IsMaxed(KulUpgrade.YenidenDogus));
             Assert.IsFalse(b.CanBuy(KulUpgrade.YenidenDogus));
-            Assert.AreEqual(1, b.Revives);
+            Assert.AreEqual(2, b.Revives);
         }
 
         [Test]
@@ -60,14 +60,7 @@ namespace KulSunagi.Tests
         [Test]
         public void HerSeyiAlmakBirkacKosuSurer()
         {
-            int total = 0;
-            foreach (var u in KulInfo.All)
-                for (int r = 0; r < KulInfo.MaxRank(u); r++) total += KulInfo.Cost(u, r);
-            int goodRun = KulInfo.Earn(900, 900f, 2, 1, true);
-            // İyi bir zafer koşusu toplamın %10'undan az, %3'ünden fazla olmalı: hepsi 10-30 koşu sürer
-            Assert.Less(goodRun, total / 10);
-            Assert.Greater(goodRun, total / 33);
-            // Erken ölen kısa koşu bile bir şey kazandırır, ilk ucuz geliştirmeye 1-3 koşuda ulaşılır
+            // (Toplam süre EkonomiTestleri'nde: 30-40 koşu.) Erken ölen kısa koşu bile bir şey kazandırır, ilk ucuz geliştirmeye 1-3 koşuda ulaşılır
             int shortRun = KulInfo.Earn(150, 180f, 0, 0, false);
             Assert.Greater(shortRun, 0);
             Assert.LessOrEqual(KulInfo.Cost(KulUpgrade.Miknatis, 0), shortRun * 3);
@@ -77,7 +70,9 @@ namespace KulSunagi.Tests
         public void KazancFormulu()
         {
             Assert.AreEqual(0, KulInfo.Earn(0, 0f, 0, 0, false));
-            Assert.AreEqual(10 + 12 + 25 + 60 + 100, KulInfo.Earn(80, 125f, 1, 1, true));
+            Assert.AreEqual(0 + 10 + 10 + 40 + 60, KulInfo.Earn(80, 125f, 1, 1, true));
+            Assert.AreEqual(82 + 75 + 20 + 40, KulInfo.Earn(33004, 956f, 2, 1, false), "bot koşusu (dolu harita) 15:56 ölüm");
+
         }
 
         [Test]

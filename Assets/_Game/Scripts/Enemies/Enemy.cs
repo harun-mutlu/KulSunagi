@@ -2,7 +2,7 @@
 
 namespace KulSunagi
 {
-    public enum EnemyKind { Minion, Elite, Boss, Rogue, Mage, Spider, SpiderSmall, Bug, Scorpion, Exploder, ShieldBearer, Archer, Dragon, Knight }
+    public enum EnemyKind { Minion, Elite, Boss, Rogue, Mage, Spider, SpiderSmall, Bug, Scorpion, Exploder, ShieldBearer, Archer, Dragon, Knight, Hound }
 
     /// <summary>Tek bir düşman: istatistikleri, vuruş parlaması ve animasyon tetikleri. Hareketi EnemyManager yönetir.</summary>
     public sealed class Enemy : MonoBehaviour
@@ -27,6 +27,12 @@ namespace KulSunagi
         [HideInInspector] public bool external;
         /// <summary>Ara boss (dev elit): büyük, çok canlı, ölünce fazladan sandık.</summary>
         [HideInInspector] public bool champion;
+        /// <summary>Elit özelliği ve onun sayacı (çağırma, nabız).</summary>
+        [HideInInspector] public EliteAffix affix;
+        /// <summary>Meydan Okuma Sunağı'nın çağırdığı elit ise o denemenin numarası (0: değil).</summary>
+        [HideInInspector] public int trialId;
+        [HideInInspector] public float affixTimer, affixPulse;
+        bool tinted;
         /// <summary>Bir sonraki temas vuruşunun en erken zamanı (koşu süresi).</summary>
         [HideInInspector] public float nextContact;
         /// <summary>Kor Hortlağı fitili (0: yanmıyor, pozitif: kalan süre, negatif: patladı).</summary>
@@ -39,6 +45,9 @@ namespace KulSunagi
         /// <summary>Kurt Şövalye hücumu: eksi = gerilme (kalan süre), artı = atılma (kalan süre), 0 = yürüyor.</summary>
         [HideInInspector] public float charge;
         [HideInInspector] public Vector3 chargeDir;
+        /// <summary>Kül Tazısı sıçrayışının kalkış noktası (iniş noktası <see cref="chargeDir"/>'de tutulur).</summary>
+        [HideInInspector] public Vector3 leapFrom;
+
         Vector3 Size => baseScale * sizeMul;
 
         Animator anim;
@@ -118,9 +127,13 @@ namespace KulSunagi
         public void SetTint(Color c)
         {
             if (renderers == null) return;
+            tinted = c != Color.white;
             mpb.SetColor(BaseColorId, c);
             foreach (var r in renderers) r.SetPropertyBlock(mpb);
         }
+
+        /// <summary>Havuzdan yeniden çıkınca önceki rengi (ara boss / elit özelliği) temizler.</summary>
+        public void ClearTint() { if (tinted) SetTint(Color.white); }
 
         void SetEmission(Color c)
         {

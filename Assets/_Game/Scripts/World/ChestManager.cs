@@ -43,7 +43,7 @@ namespace KulSunagi
         {
             var run = RunManager.Instance;
             if (run == null || run.Config.chestPrefab == null) return;
-            pos = RunConfig.ClampToArena(new Vector3(pos.x, 0f, pos.z), 2.5f);
+            pos = Zemin.Yere(RunConfig.ClampToArena(new Vector3(pos.x, 0f, pos.z), 2.5f));
             var go = Instantiate(run.Config.chestPrefab, pos, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
             var c = new Chest { t = go.transform, home = pos, lid = go.transform.Find("Kapak") };
             c.light = go.GetComponentInChildren<Light>();

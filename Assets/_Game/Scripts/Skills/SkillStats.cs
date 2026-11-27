@@ -2,7 +2,38 @@
 
 namespace KulSunagi
 {
-    public enum SkillId { Kivilcim, Bicak, Halka, Yildirim, Balta, Hancer, Alev, Buz, Meteor }
+    public enum SkillId { Kivilcim, Bicak, Halka, Yildirim, Balta, Hancer, Alev, Buz, Meteor, Kasirga, Zincir }
+
+    /// <summary>Kül Kasırgası: düşmanlara doğru sürüklenen, çevresini içine çekip öğüten hortumlar.</summary>
+    public static class TornadoStats
+    {
+        public const float Range = 12f;
+        public const float Duration = 4f;
+        public const float Speed = 4.5f;
+        /// <summary>Hedefe dönme hızı (radyan/sn): keskin dönmez, sürüklenir.</summary>
+        public const float TurnRate = 1.6f;
+        public const float Tick = 0.4f;
+        public const float Pull = 5f;
+        /// <summary>Hasar yarıçapının bu katı içindekiler çekilir.</summary>
+        public const float PullRange = 1.8f;
+        public static int Count(int level) => 1 + level / 3;
+        public static float Damage(int level) => 6f + 2.5f * level;
+        public static float Radius(int level, float areaMul) => (1.6f + 0.1f * level) * areaMul;
+        public static float Cooldown(int level, float cooldownMul) => System.Math.Max(2.5f, 5f - 0.35f * level) * cooldownMul;
+    }
+
+    /// <summary>Kor Zinciri: en yakın düşmana çarpıp sıradakilere seken ateş zinciri; her sekmede biraz zayıflar.</summary>
+    public static class ChainStats
+    {
+        public const float Range = 11f;
+        /// <summary>Bir düşmandan diğerine sekebileceği en uzak mesafe.</summary>
+        public const float HopRange = 5f;
+        public static int Hops(int level) => 2 + level / 2;
+        public static float Damage(int level) => 14f + 5f * level;
+        /// <summary>h'inci sekmenin (0 = ilk vuruş) hasar çarpanı.</summary>
+        public static float Falloff(int hop) => System.Math.Max(0.4f, 1f - 0.12f * hop);
+        public static float Cooldown(int level, float cooldownMul) => System.Math.Max(0.9f, 1.8f - 0.12f * level) * cooldownMul;
+    }
 
     /// <summary>Göktaşı: düşman kümelerine gökten düşen, yere değdiği yerde alan hasarı veren kor taşları.</summary>
     public static class MeteorStats
@@ -10,6 +41,17 @@ namespace KulSunagi
         public const float Range = 15f;
         /// <summary>Gökten yere düşme süresi; bu sürede yerde hedef halkası görünür.</summary>
         public const float FallTime = 0.55f;
+        public const float FallHeight = 16f, FallBack = 5f;
+
+        /// <summary>Taşın düşmeye başladığı yer: hedefin üstünde, kameranın arkasından (kamera nereye dönerse dönsün gökten iner gibi görünür).</summary>
+        public static UnityEngine.Vector3 FallOrigin(UnityEngine.Vector3 target, UnityEngine.Vector3 cameraForward, float side)
+        {
+            var f = new UnityEngine.Vector3(cameraForward.x, 0f, cameraForward.z);
+            f = f.sqrMagnitude < 1e-6f ? UnityEngine.Vector3.forward : f.normalized;
+            var right = UnityEngine.Vector3.Cross(UnityEngine.Vector3.up, f);
+            return target + right * side + UnityEngine.Vector3.up * FallHeight - f * FallBack;
+        }
+
         public static int Count(int level) => 1 + (level - 1) / 2;
         public static float Damage(int level) => 30f + 12f * level;
         public static float Radius(int level, float areaMul) => (2.2f + 0.15f * level) * areaMul;
@@ -122,6 +164,8 @@ namespace KulSunagi
             SkillId.Alev => "Alev İzi",
             SkillId.Buz => "Buz Mızrağı",
             SkillId.Meteor => "Göktaşı",
+            SkillId.Kasirga => "Kül Kasırgası",
+            SkillId.Zincir => "Kor Zinciri",
             _ => "Yıldırım",
         };
 
@@ -135,6 +179,8 @@ namespace KulSunagi
             SkillId.Alev => FlameStats.Damage(l),
             SkillId.Buz => FrostStats.Damage(l),
             SkillId.Meteor => MeteorStats.Damage(l),
+            SkillId.Kasirga => TornadoStats.Damage(l),
+            SkillId.Zincir => ChainStats.Damage(l),
             _ => LightningStats.Damage(l),
         };
 
@@ -148,6 +194,8 @@ namespace KulSunagi
             SkillId.Yildirim => $"{LightningStats.Strikes(l)} şimşek",
             SkillId.Buz => $"{FrostStats.Count(l)} mızrak",
             SkillId.Meteor => $"{MeteorStats.Count(l)} taş",
+            SkillId.Kasirga => $"{TornadoStats.Count(l)} hortum",
+            SkillId.Zincir => $"{ChainStats.Hops(l)} sekme",
             _ => null,
         };
 
@@ -170,6 +218,8 @@ namespace KulSunagi
             SkillId.Alev => "Yürüdüğün yere yanan kor bırakır; üstündekiler yanar.",
             SkillId.Buz => "Sıradaki herkesi delen buz ışını; vurduklarını yavaşlatır.",
             SkillId.Meteor => "Düşman kümelerine gökten kor taşları düşer; alan hasarı verir.",
+            SkillId.Kasirga => "Düşmanlara sürüklenen kül hortumları; yakındakileri içine çekip öğütür.",
+            SkillId.Zincir => "Düşmandan düşmana seken kor zinciri; her sekmede bir sonrakini yakar.",
             _ => "Yakındaki düşmanlara gökten yıldırım düşürür.",
         };
     }

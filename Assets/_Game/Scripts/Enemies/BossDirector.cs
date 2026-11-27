@@ -39,9 +39,13 @@ namespace KulSunagi
         Vector3 breathDir;
         readonly Vector3[] rain = new Vector3[DragonRules.RainCount];
         readonly List<Enemy> burnBuffer = new List<Enemy>();
-        float broodTimer;
+        float broodTimer, webTimer;
         readonly List<LineRenderer> waveLines = new List<LineRenderer>();
         const int WaveSegments = 64;
+        float ringCd = DashHazardRules.RingCooldown * 0.6f;
+        readonly List<LineRenderer> ringLines = new List<LineRenderer>();
+        readonly List<LineRenderer> wallLines = new List<LineRenderer>();
+        static readonly Color Bone = new Color(0.95f, 0.88f, 0.7f);
 
         static RunMode Mode => RunManager.Instance != null ? RunManager.Instance.Mode : RunMode.Bolum;
         /// <summary>Sıradaki bossun zamanı (kalmadıysa sonsuz). Bölümde ejderha, Kemik Lordu düşünce gelir.</summary>
@@ -70,7 +74,13 @@ namespace KulSunagi
         /// <summary>Ara boss sahaya çıktı.</summary>
         public event Action<Enemy> MiniBossArrived;
 
-        void Awake() => Instance = this;
+        void Awake()
+        {
+            Instance = this;
+            Shockwaves.Clear();
+            DashHazards.Clear();
+            OrumcekAglari.Clear();
+        }
         void OnDestroy() { if (Instance == this) Instance = null; }
 
         /// <summary>Geç gelen boss, o ana kadar güçlenen oyuncuya göre vurur (4. dakika ölçeği taban).</summary>
@@ -92,7 +102,9 @@ namespace KulSunagi
             }
 
             UpdateBrood(run, enemies, fx, dt);
+            UpdateWebs(run, enemies, dt);
             UpdateShockwaves(run, player, dt);
+            UpdateDashHazards(run, fx, player, dt);
 
             switch (state)
             {
@@ -101,7 +113,7 @@ namespace KulSunagi
                     {
                         state = State.Warning;
                         var dir = UnityEngine.Random.insideUnitCircle.normalized;
-                        spawnPos = RunConfig.ClampToArena(new Vector3(player.x + dir.x * 14f, 0f, player.z + dir.y * 14f), 8f);
+                        spawnPos = Zemin.Yere(RunConfig.ClampToArena(new Vector3(player.x + dir.x * 14f, 0f, player.z + dir.y * 14f), 8f));
                         WarningStarted?.Invoke();
                     }
                     break;
@@ -127,6 +139,7 @@ namespace KulSunagi
                         Boss.hp = Boss.maxHp = Boss.maxHp * late * ModeRules.BossHealthScale(bossIndex) * ModeRules.StageBossHealthMul(run.Mode, CurrentKind);
                         Boss.damage *= LateDamage(run.Elapsed);
                         slamCd = SlamCooldown;
+                        ringCd = DashHazardRules.RingCooldown * 0.6f;
                         windup = -1f;
                         attackTimer = -1f;
                         rest = 2f;
@@ -211,6 +224,103 @@ namespace KulSunagi
             }
         }
 
+        /// <summary>Kemik çemberlerini ve ateş duvarlarını ilerletir, oyuncuya çarpanı uygular, çizer.</summary>
+        void UpdateDashHazards(RunManager run, Effects fx, Vector3 player, float dt)
+        {
+            bool dashing = run.Player.DashedWithin(DashHazardRules.DodgeWindow);
+            var pf = Flat(player);
+
+            var rings = DashHazards.Rings;
+            for (int i = rings.Count - 1; i >= 0; i--)
+            {
+                var r = rings[i];
+                float prev = r.Radius;
+                r.age += dt;
+                float now = r.Radius;
+                if (!r.hit && DashHazardRules.RingHits(Vector3.Distance(pf, r.center), prev, now, dashing))
+                {
+                    r.hit = true;
+                    run.DamagePlayer(r.damage);
+                }
+                if (DashHazardRules.RingDone(r.age))
+                {
+                    rings.RemoveAt(i);
+                    if (fx) fx.Burst(r.center + Vector3.up * 0.3f, Bone, 10);
+                }
+            }
+
+            var walls = DashHazards.Walls;
+            for (int i = walls.Count - 1; i >= 0; i--)
+            {
+                var w = walls[i];
+                float prev = w.Offset;
+                w.age += dt;
+                float now = w.Offset;
+                var local = w.Local(pf);
+                if (!w.hit && DashHazardRules.WallHits(local.x, local.y, prev, now, dashing))
+                {
+                    w.hit = true;
+                    run.DamagePlayer(w.damage);
+                }
+                if (DashHazardRules.WallDone(w.age)) walls.RemoveAt(i);
+                else if (fx && now > prev && UnityEngine.Random.value < 0.7f)
+                {
+                    var p = w.origin + w.dir * now + w.Side * UnityEngine.Random.Range(-DashHazardRules.WallHalfWidth, DashHazardRules.WallHalfWidth);
+                    fx.Sparks(RunConfig.ClampToArena(p, 0f) + Vector3.up * 0.4f, UnityEngine.Random.value < 0.5f ? Fire : FireHot, 3);
+                }
+            }
+
+            // Çemberler: uyarıda kesik kesik yanıp söner, daralırken kemik rengi
+            while (ringLines.Count < rings.Count) ringLines.Add(FlatLine("KemikCemberi", WaveSegments, true));
+            for (int i = 0; i < ringLines.Count; i++)
+            {
+                var line = ringLines[i];
+                if (i >= rings.Count) { line.enabled = false; continue; }
+                var r = rings[i];
+                float rad = Mathf.Max(0.05f, r.Radius);
+                for (int s = 0; s < WaveSegments; s++)
+                {
+                    float a = s / (float)WaveSegments * Mathf.PI * 2f;
+                    line.SetPosition(s, Zemin.Yere(RunConfig.ClampToArena(r.center + new Vector3(Mathf.Cos(a) * rad, 0f, Mathf.Sin(a) * rad), 0f), 0.14f));
+                }
+                bool warn = r.age < DashHazardRules.RingWindup;
+                float blink = warn ? 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(r.age * 14f)) : 1f;
+                var c = (warn ? new Color(0.7f, 0.6f, 0.45f) : Bone) * blink;
+                c.a = 1f;
+                line.startColor = line.endColor = c;
+                line.widthMultiplier = DashHazardRules.RingBand;
+                line.enabled = true;
+            }
+
+            // Duvarlar: geniş alev hattı; uyarıda olduğu yerde titrer
+            while (wallLines.Count < walls.Count) wallLines.Add(FlatLine("AtesDuvari", 2, false));
+            for (int i = 0; i < wallLines.Count; i++)
+            {
+                var line = wallLines[i];
+                if (i >= walls.Count) { line.enabled = false; continue; }
+                var w = walls[i];
+                var mid = w.origin + w.dir * w.Offset + Vector3.up * 0.15f;
+                line.SetPosition(0, Zemin.Yere(mid - w.Side * DashHazardRules.WallHalfWidth, 0.15f));
+                line.SetPosition(1, Zemin.Yere(mid + w.Side * DashHazardRules.WallHalfWidth, 0.15f));
+                bool warn = w.age < DashHazardRules.WallWindup;
+                float blink = warn ? 0.3f + 0.7f * Mathf.Abs(Mathf.Sin(w.age * 12f)) : 1f;
+                var c = (warn ? FireDark * 1.6f : Color.Lerp(Fire, FireHot, 0.35f)) * blink;
+                c.a = 1f;
+                line.startColor = line.endColor = c;
+                line.widthMultiplier = warn ? DashHazardRules.WallBand * 0.6f : DashHazardRules.WallBand * 1.4f;
+                line.enabled = true;
+            }
+        }
+
+        LineRenderer FlatLine(string name, int points, bool loop)
+        {
+            var line = WaveLine();
+            line.gameObject.name = name;
+            line.loop = loop;
+            line.positionCount = points;
+            return line;
+        }
+
         LineRenderer WaveLine()
         {
             var go = new GameObject("SokDalgasi");
@@ -253,6 +363,18 @@ namespace KulSunagi
                 return;
             }
             slamCd -= dt;
+            ringCd -= dt;
+            if (ringCd <= 0f && slamCd > 1.2f && Vector3.Distance(Flat(player), Flat(bp)) < DashHazardRules.RingCastRange)
+            {
+                // Kemik Çemberi: oyuncunun çevresinde belirip daralır; ancak atılarak geçilir
+                ringCd = DashHazardRules.RingCooldown;
+                Boss.stun = 0.8f;
+                Boss.PlayAttack();
+                DashHazards.SpawnRing(player, DashHazardRules.RingDamage * LateDamage(run.Elapsed));
+                GameAudio.Play("boss_warning", 0.5f, 0.05f, 0.4f, 0.8f);
+                if (fx) fx.SparkCircle(Flat(player) + Vector3.up * 0.3f, DashHazardRules.RingStart, Bone, 36);
+                return;
+            }
             if (slamCd <= 0f && Vector3.Distance(Flat(player), Flat(bp)) < 9f)
             {
                 slamCd = SlamCooldown;
@@ -310,6 +432,16 @@ namespace KulSunagi
                         }
                         GameAudio.Play("boss_warning", 0.45f, 0.05f, 0.5f, 1.4f);
                         break;
+                    case DragonAttack.Wall:
+                    {
+                        var dir = Flat(player - bp).normalized;
+                        if (dir.sqrMagnitude < 0.01f) dir = Flat(Boss.transform.forward).normalized;
+                        Boss.transform.rotation = Quaternion.LookRotation(dir);
+                        Boss.stun = DashHazardRules.WallWindup + 0.4f;
+                        DashHazards.SpawnWall(bp, dir, DashHazardRules.WallDamage * late);
+                        GameAudio.Play("boss_rise", 0.8f, 0.05f, 0.5f, 1.1f);
+                        break;
+                    }
                     case DragonAttack.Tail:
                         Boss.stun = DragonRules.TailWindup + 0.5f;
                         DangerZones.Mark(bp, DragonRules.TailRadius, DragonRules.TailWindup);
@@ -370,6 +502,15 @@ namespace KulSunagi
                     EndAttack();
                     break;
 
+                case DragonAttack.Wall:
+                    if (attackTimer - dt < DashHazardRules.WallWindup && attackTimer >= DashHazardRules.WallWindup)
+                    {
+                        GameAudio.Play("dash", 1f, 0.05f, 0.2f, 0.4f);
+                        FollowCamera.Shake(0.3f);
+                    }
+                    if (attackTimer >= DashHazardRules.WallWindup + 1.2f) EndAttack();
+                    break;
+
                 case DragonAttack.Tail:
                     if (attackTimer < DragonRules.TailWindup) break;
                     if (Vector3.Distance(Flat(player), Flat(bp)) < DragonRules.TailRadius) run.DamagePlayer(DragonRules.TailDamage * late);
@@ -385,6 +526,25 @@ namespace KulSunagi
                     EndAttack();
                     break;
             }
+        }
+
+        /// <summary>Örümcek Anası: aralıklarla oyuncunun önüne ve iki yanına ağ fırlatır; ağlar yere değince oyuncuyu yavaşlatır.</summary>
+        void UpdateWebs(RunManager run, EnemyManager enemies, float dt)
+        {
+            OrumcekAglari.Tick(run, dt);
+            if (webTimer <= 0f) return;
+            webTimer -= dt;
+            if (webTimer > 0f) return;
+            Enemy mother = null;
+            foreach (var o in enemies.Active)
+                if (o.champion && o.kind == EnemyKind.Spider && o.index >= 0) { mother = o; break; }
+            if (mother == null) { webTimer = 0f; return; }
+            webTimer = WebRules.Interval;
+            var player = run.Player.transform.position;
+            var mp = mother.transform.position;
+            if (new Vector2(player.x - mp.x, player.z - mp.z).magnitude > WebRules.Range) return;
+            mother.PlayAttack();
+            OrumcekAglari.Throw(mp, player, run.Player.transform.forward);
         }
 
         /// <summary>Örümcek Anası: sahadayken aralıklarla çevresine yavru döker.</summary>
@@ -467,7 +627,8 @@ namespace KulSunagi
             e.xp = elite.xp * 6;
             e.sizeMul = scale;
             e.transform.localScale = e.baseScale * scale;
-            if (kind == EnemyKind.Spider) broodTimer = ModeRules.BroodInterval;
+            if (kind == EnemyKind.Elite) e.attackTimer = EnemyRules.BearSlam.FirstDelay;
+            if (kind == EnemyKind.Spider) { broodTimer = ModeRules.BroodInterval; webTimer = WebRules.FirstDelay; }
             if (region != RegionId.KulluOrman) e.SetTint(RegionInfo.MiniBossTint(region));
             FollowCamera.Shake(0.5f);
             if (fx)

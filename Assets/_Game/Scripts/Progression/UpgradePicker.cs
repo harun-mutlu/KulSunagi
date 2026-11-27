@@ -83,6 +83,17 @@ namespace KulSunagi
 
         public float Multiplier => RarityInfo.Multiplier(Rarity);
 
+        /// <summary>Eleme anahtarı: tür + kimlik (nadirlik ve seviyeden bağımsız).</summary>
+        public string Key => Kind switch
+        {
+            UpgradeKind.Skill => "S:" + Skill,
+            UpgradeKind.Evolution => "E:" + Skill,
+            UpgradeKind.Passive => "P:" + Passive,
+            UpgradeKind.Item => "I:" + Item,
+            UpgradeKind.Boon => "B:" + Boon,
+            _ => "H",
+        };
+
         /// <summary>Bu kart alınınca skill kaç seviyeye çıkar (en üst seviyeyi aşmaz).</summary>
         public int TargetLevel => Math.Min(SkillInfo.MaxLevel, CurrentLevel + RarityInfo.SkillLevels(Rarity));
 
@@ -103,6 +114,7 @@ namespace KulSunagi
             PassiveId.DevAvcisi => "Dev Katili",
             PassiveId.Yaylanma => "Yaylanma",
             PassiveId.UzunAtlayis => "Uzun Atlayış",
+            PassiveId.OfkeAtesi => "Öfke Ateşi",
             _ => "Mıknatıs",
         };
 
@@ -164,6 +176,7 @@ namespace KulSunagi
                 PassiveId.DevAvcisi => $"+%{pct} elit ve boss hasarı",
                 PassiveId.Yaylanma => $"+%{pct} zıplama yüksekliği",
                 PassiveId.UzunAtlayis => $"+%{pct} havada hız (daha uzağa zıplarsın)",
+                PassiveId.OfkeAtesi => $"Kül Öfkesi %{pct} daha hızlı dolar",
                 _ => $"+%{pct} kristal toplama mesafesi",
             };
         }
@@ -180,7 +193,12 @@ namespace KulSunagi
     /// <summary>En üst seviyeye ulaşmamış seçeneklerden rastgele kart çeker; her karta nadirlik atar.</summary>
     public static class UpgradePicker
     {
-        public static List<UpgradeOption> Pick(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, int count = 3, float luck = 0f)
+        /// <summary>Ekrandakilerle ve elenenlerle çakışmayan tek kart (Ele sonrası boşalan yuvaya).</summary>
+        public static UpgradeOption PickOne(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, ISet<string> exclude, float luck = 0f)
+            => Pick(skills, stats, rng, 1, luck, exclude)[0];
+
+        /// <param name="banned">Bu koşu elenen kart anahtarları (<see cref="UpgradeOption.Key"/>): hiç gelmez.</param>
+        public static List<UpgradeOption> Pick(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, int count = 3, float luck = 0f, ISet<string> banned = null)
         {
             var pool = new List<UpgradeOption>();
             bool slotsFull = skills.Count >= SkillInfo.MaxWeapons;
@@ -188,12 +206,12 @@ namespace KulSunagi
             {
                 int lv = skills.TryGetValue(id, out var l) ? l : 0;
                 if (lv == 0 && slotsFull) continue; // yuvalar dolu: yeni silah gelmez
-                if (lv < SkillInfo.MaxLevel) pool.Add(UpgradeOption.ForSkill(id, lv));
+                if (lv < SkillInfo.MaxLevel && (banned == null || !banned.Contains("S:" + id))) pool.Add(UpgradeOption.ForSkill(id, lv));
             }
             foreach (PassiveId id in Enum.GetValues(typeof(PassiveId)))
             {
                 int lv = stats.LevelOf(id);
-                if (lv < PlayerStats.PassiveMaxLevel) pool.Add(UpgradeOption.ForPassive(id, lv));
+                if (lv < PlayerStats.PassiveMaxLevel && (banned == null || !banned.Contains("P:" + id))) pool.Add(UpgradeOption.ForPassive(id, lv));
             }
 
             for (int i = pool.Count - 1; i > 0; i--)
@@ -205,7 +223,9 @@ namespace KulSunagi
             // Evrime hazır silahlar: en üst seviye + eşi pasif + henüz evrimleşmemiş
             var evo = new List<SkillId>();
             foreach (var kv in skills)
-                if (EvolutionInfo.CanEvolve(kv.Value, stats.LevelOf(EvolutionInfo.Partner(kv.Key)), stats.IsEvolved(kv.Key))) evo.Add(kv.Key);
+                if (EvolutionInfo.CanEvolve(kv.Value, stats.LevelOf(EvolutionInfo.Partner(kv.Key)), stats.IsEvolved(kv.Key))
+                    && (banned == null || !banned.Contains("E:" + kv.Key))) evo.Add(kv.Key);
+
 
             if (pool.Count == 0) return evo.Count > 0 ? new List<UpgradeOption> { UpgradeOption.ForEvolution(evo[rng.Next(evo.Count)]) } : new List<UpgradeOption> { UpgradeOption.Heal() };
             if (pool.Count > count) pool.RemoveRange(count, pool.Count - count);

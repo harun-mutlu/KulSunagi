@@ -21,18 +21,24 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>FBX'i Generic iskeletle içe aktarır, gömülü malzemeleri dışarı çıkarıp vuruş parlaması için emisyonu açar.</summary>
-        static void CanavarAyarla(string fbx, string[] loops)
+        static void CanavarAyarla(string fbx, string[] loops, bool generic = true)
         {
             var imp = (ModelImporter)AssetImporter.GetAtPath(fbx);
-            imp.animationType = ModelImporterAnimationType.Generic;
-            imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            if (generic)
+            {
+                imp.animationType = ModelImporterAnimationType.Generic;
+                imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            }
             imp.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
             imp.materialLocation = ModelImporterMaterialLocation.InPrefab;
             imp.SaveAndReimport();
 
-            var clips = imp.defaultClipAnimations;
-            foreach (var c in clips) c.loopTime = loops.Any(l => KlipAdiUyar(c.name, l));
-            imp.clipAnimations = clips;
+            if (generic)
+            {
+                var clips = imp.defaultClipAnimations;
+                foreach (var c in clips) c.loopTime = loops.Any(l => KlipAdiUyar(c.name, l));
+                imp.clipAnimations = clips;
+            }
 
             // Gömülü malzemeleri düzenlenebilir dosyalara çıkar
             var dir = $"{Data}/Materials/Canavar";

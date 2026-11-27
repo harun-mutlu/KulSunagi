@@ -117,6 +117,7 @@ namespace KulSunagi
             }
             var rd = RegionDirector.Instance;
             if (rd != null && rd.PortalOpen) Place(Dot(markers, m++, content), rd.PortalPosition, RegionInfo.Palette(rd.NextRegion).accent * pulse + new Color(0, 0, 0, 1f), 20f);
+            if (rd != null && rd.Spirit.Active) Place(Dot(markers, m++, content), rd.Spirit.Position, new Color(0.6f, 0.95f, 1f) * pulse + new Color(0, 0, 0, 1f), 14f);
             int e = 0;
             var enemies = EnemyManager.Instance;
             if (enemies != null)
@@ -124,7 +125,7 @@ namespace KulSunagi
                 foreach (var en in enemies.Active)
                 {
                     if (EnemyRules.IsBoss(en.kind)) { Place(Dot(markers, m++, content), en.transform.position, BossCol, 22f * pulse); continue; }
-                    if (en.kind == EnemyKind.Elite) { Place(Dot(markers, m++, content), en.transform.position, EliteCol, 13f); continue; }
+                    if (EnemyRules.IsElite(en.kind)) { Place(Dot(markers, m++, content), en.transform.position, EliteCol, 13f); continue; }
                     if (e >= MaxEnemyDots) continue;
                     var ep = en.transform.position;
                     if ((ep - pp).sqrMagnitude > 40f * 40f) continue;

@@ -8,6 +8,7 @@ namespace KulSunagi
         IlkAdim, YuzOlu, Kiyim, Dayanikli, Kararli, AraBossAvcisi, Gezgin, LavYuruyucu,
         Evrim, UcEvrim, Zafer, SonsuzYirmi, LordAvcisi, DortKahraman,
         TamCephane, UstaSilahsor,
+        SinavGalibi, RuhAvcisi, KanAyiniAtlat, UcDev,
     }
 
     /// <summary>Bir koşunun sonunda başarımların baktığı özet.</summary>
@@ -20,6 +21,8 @@ namespace KulSunagi
         public int kills, miniBosses, bosses, evolutions, portals;
         /// <summary>Koşu sonundaki silah sayısı ve en üst seviyedeki silah sayısı.</summary>
         public int weapons, maxedWeapons;
+        /// <summary>Kazanılan Meydan Okuma, yakalanan Kayıp Ruh, sonuna kadar atlatılan Kan Ayı sayısı.</summary>
+        public int trialsWon, spiritsCaught, bloodMoons;
     }
 
     public static class AchievementInfo
@@ -44,6 +47,10 @@ namespace KulSunagi
             AchievementId.LordAvcisi => "Lord Avcısı",
             AchievementId.TamCephane => "Tam Cephane",
             AchievementId.UstaSilahsor => "Usta Silahşor",
+            AchievementId.SinavGalibi => "Meydan Okuyan",
+            AchievementId.RuhAvcisi => "Ruh Avcısı",
+            AchievementId.KanAyiniAtlat => "Kızıl Gece",
+            AchievementId.UcDev => "Devler Mezarlığı",
             _ => "Dört Kahraman",
         };
 
@@ -64,6 +71,10 @@ namespace KulSunagi
             AchievementId.LordAvcisi => "Sonsuz modda 2 boss yen",
             AchievementId.TamCephane => "Tek koşuda 6 silah yuvasını doldur",
             AchievementId.UstaSilahsor => "Tek koşuda 4 silahı en üst seviyeye çıkar",
+            AchievementId.SinavGalibi => "Bir Meydan Okuma Sunağı sınavını kazan",
+            AchievementId.RuhAvcisi => "Tek koşuda 3 Kayıp Ruh yakala",
+            AchievementId.KanAyiniAtlat => "Bir Kan Ayı'nı sonuna kadar atlat",
+            AchievementId.UcDev => "Tek koşuda 3 ara boss yen",
             _ => "Her kahramanla Bölüm modunu kazan",
         };
 
@@ -72,7 +83,9 @@ namespace KulSunagi
             AchievementId.IlkAdim => 20,
             AchievementId.YuzOlu or AchievementId.Dayanikli => 30,
             AchievementId.AraBossAvcisi or AchievementId.Gezgin => 40,
-            AchievementId.Evrim => 50,
+            AchievementId.Evrim or AchievementId.KanAyiniAtlat => 50,
+            AchievementId.SinavGalibi or AchievementId.RuhAvcisi => 60,
+            AchievementId.UcDev => 100,
             AchievementId.Kararli or AchievementId.TamCephane => 60,
             AchievementId.UstaSilahsor => 100,
             AchievementId.LavYuruyucu => 70,
@@ -101,6 +114,10 @@ namespace KulSunagi
             AchievementId.LordAvcisi => s.mode == RunMode.Sonsuz && s.bosses >= 2,
             AchievementId.TamCephane => s.weapons >= SkillInfo.MaxWeapons,
             AchievementId.UstaSilahsor => s.maxedWeapons >= 4,
+            AchievementId.SinavGalibi => s.trialsWon >= 1,
+            AchievementId.RuhAvcisi => s.spiritsCaught >= 3,
+            AchievementId.KanAyiniAtlat => s.bloodMoons >= 1,
+            AchievementId.UcDev => s.miniBosses >= 3,
             _ => false,
         };
     }

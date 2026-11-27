@@ -63,7 +63,7 @@ namespace KulSunagi
                         do p = new Vector2((float)(rng.NextDouble() * 2 - 1) * radius, (float)(rng.NextDouble() * 2 - 1) * radius);
                         while (p.sqrMagnitude < clearRadius * clearRadius);
                         float s = Mathf.Lerp(k.minScale, k.maxScale, (float)rng.NextDouble());
-                        m[i] = Matrix4x4.TRS(new Vector3(p.x, 0f, p.y), Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), Vector3.one * s);
+                        m[i] = Matrix4x4.TRS(new Vector3(p.x, Zemin.Yukseklik(p.x, p.y) - 0.03f, p.y), Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), Vector3.one * s);
                     }
                     batches.Add((k, m, n));
                     renderParams.Add(rps);

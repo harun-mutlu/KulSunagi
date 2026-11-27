@@ -69,7 +69,6 @@ namespace KulSunagi
             var sub = UiFactory.Text("Ozet", head, $"{CharacterInfo.Role(run.Character)}   ·   Seviye {run.Xp.Level}   ·   {Format(run.Elapsed)}   ·   {run.Kills} düşman   ·   {run.Items.Total} eşya",
                 21, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(152, 6), new Vector2(0, -60), FontStyle.Normal);
             sub.color = Muted;
-            UiFactory.Text("Kapat", head, "Tab / Esc  kapat", 18, TextAnchor.UpperRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-10, -10), FontStyle.Normal).color = Muted;
 
             BuildWeapons(UiFactory.Box("Silahlar", frame, -585f, -55f, 540f, 780f), run, cfg);
             BuildPassives(UiFactory.Box("Pasifler", frame, -15f, -55f, 540f, 780f), run, cfg);
@@ -136,6 +135,8 @@ namespace KulSunagi
                 SkillId.Balta => $"Hasar {AxeStats.Damage(l) * dm:0}  ·  {AxeStats.Count(l) + extra} balta  ·  {AxeStats.Cooldown(l, cm):0.00} sn",
                 SkillId.Alev => $"Hasar {FlameStats.Damage(l) * dm:0}/0.5 sn  ·  yarıçap {FlameStats.Radius(l, am) * s.EvoArea(id):0.0} m  ·  {FlameStats.Duration(l):0.0} sn",
                 SkillId.Meteor => $"Hasar {MeteorStats.Damage(l) * dm:0}  ·  {MeteorStats.Count(l) + s.EvoCount(id)} taş  ·  yarıçap {MeteorStats.Radius(l, am):0.0} m  ·  {MeteorStats.Cooldown(l, cm):0.00} sn",
+                SkillId.Kasirga => $"Hasar {TornadoStats.Damage(l) * dm:0}/{TornadoStats.Tick:0.0} sn  ·  {TornadoStats.Count(l) + s.EvoCount(id)} hortum  ·  yarıçap {TornadoStats.Radius(l, am):0.0} m  ·  {TornadoStats.Cooldown(l, cm):0.00} sn",
+                SkillId.Zincir => $"Hasar {ChainStats.Damage(l) * dm:0}  ·  {ChainStats.Hops(l) + s.EvoCount(id)} sekme  ·  {ChainStats.Cooldown(l, cm):0.00} sn",
                 SkillId.Buz => $"Hasar {FrostStats.Damage(l) * dm:0}  ·  {FrostStats.Count(l) + extra + s.EvoCount(id)} mızrak  ·  {FrostStats.Cooldown(l, cm):0.00} sn",
                 _ => $"Hasar {DaggerStats.Damage(l) * dm:0}  ·  {DaggerStats.Count(l) + extra} hançer  ·  {DaggerStats.Cooldown(l, cm):0.00} sn",
             };
@@ -241,11 +242,23 @@ namespace KulSunagi
                 UiFactory.Text("Sol", col, left[i], 19, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(2, y - 28), new Vector2(0, y), FontStyle.Normal);
                 UiFactory.Text("Sag", col, right[i], 19, TextAnchor.UpperLeft, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(10, y - 28), new Vector2(0, y), FontStyle.Normal);
             }
-            if (s.ShieldInterval > 0f || s.LowHealthDamage > 0f)
+            // Özel etkiler: eşya ve pasiflerden gelenler, satır başına en çok üç tane
+            var extras = new System.Collections.Generic.List<string>();
+            if (s.ShieldInterval > 0f) extras.Add($"Kalkan her {s.ShieldInterval:0} sn");
+            if (s.LowHealthDamage > 0f) extras.Add($"Öfke +%{s.LowHealthDamage * 100f:0}");
+            if (s.LifeSteal > 0f) extras.Add($"Can çalma %{s.LifeSteal * 100f:0}");
+            if (s.BigGameDamage > 0f) extras.Add($"Dev avı +%{s.BigGameDamage * 100f:0}");
+            if (s.PostDashDamage > 0f) extras.Add($"Atılma sonrası +%{s.PostDashDamage * 100f:0}");
+            if (s.FrostHeartSlow > 0f) extras.Add($"Buz Kalbi {s.FrostHeartSlow:0.#} sn");
+            if (s.BloodMoonDamage > 0f) extras.Add($"Kan Ayı'nda +%{s.BloodMoonDamage * 100f:0}");
+            if (s.KillBlastChance > 0f) extras.Add($"Kor patlaması %{s.KillBlastChance * 100f:0}");
+            if (s.RageGainMul > 1f || s.RageRadiusMul > 1f) extras.Add($"Öfke dolumu x{s.RageGainMul:0.00}" + (s.RageRadiusMul > 1f ? $" · alan x{s.RageRadiusMul:0.00}" : ""));
+            if (s.AirJumps > 0) extras.Add($"Ek zıplama +{s.AirJumps}");
+            for (int line = 0; line * 3 < extras.Count; line++)
             {
-                string extra = (s.ShieldInterval > 0f ? $"Kalkan her {s.ShieldInterval:0} sn" : "") + (s.LowHealthDamage > 0f ? $"{(s.ShieldInterval > 0f ? "   ·   " : "")}Öfke +%{s.LowHealthDamage * 100f:0}" : "");
-                float y = sy - 54f - left.Length * 30f;
-                UiFactory.Text("Ozel", col, extra, 19, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(2, y - 28), new Vector2(0, y), FontStyle.Normal).color = Gold;
+                string text = string.Join("   ·   ", extras.GetRange(line * 3, Mathf.Min(3, extras.Count - line * 3)));
+                float y = sy - 54f - (left.Length + line) * 30f;
+                UiFactory.Text("Ozel", col, text, 17, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(2, y - 28), new Vector2(0, y), FontStyle.Normal).color = Gold;
             }
         }
 

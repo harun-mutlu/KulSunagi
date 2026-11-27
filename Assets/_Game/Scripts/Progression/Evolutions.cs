@@ -19,6 +19,8 @@
             SkillId.Alev => PassiveId.Atilganlik,
             SkillId.Buz => PassiveId.Zirh,
             SkillId.Meteor => PassiveId.Yaylanma,
+            SkillId.Kasirga => PassiveId.Miknatis,
+            SkillId.Zincir => PassiveId.Talih,
             _ => PassiveId.SeriEl,
         };
 
@@ -32,6 +34,8 @@
             SkillId.Alev => "Cehennem Yolu",
             SkillId.Buz => "Ebedi Kış",
             SkillId.Meteor => "Yıldız Yağmuru",
+            SkillId.Kasirga => "Kül Hortumu",
+            SkillId.Zincir => "Ejder Zinciri",
             _ => "Gök Gürültüsü",
         };
 
@@ -45,6 +49,8 @@
             SkillId.Alev => "+%50 hasar · kor lekeleri %40 daha geniş",
             SkillId.Buz => "+%50 hasar · +2 mızrak",
             SkillId.Meteor => "+%50 hasar · +3 göktaşı",
+            SkillId.Kasirga => "+%50 hasar · +2 hortum",
+            SkillId.Zincir => "+%50 hasar · +3 sekme",
             _ => "+%50 hasar · +3 şimşek",
         };
 
@@ -58,6 +64,8 @@
             SkillId.Yildirim => 3,
             SkillId.Buz => 2,
             SkillId.Meteor => 3,
+            SkillId.Kasirga => 2,
+            SkillId.Zincir => 3,
             _ => 0,
         };
 

@@ -12,6 +12,17 @@ namespace KulSunagi.Editor
     {
         /// <summary>Play modunda mod seçim ekranında Bölüm/Sonsuz kartını seçer.</summary>
         public static string ModBolum() => ModSec(RunMode.Bolum);
+
+        /// <summary>Zorluk ekranında Normal'i seçer (kayıttaki tercih Normal kalır).</summary>
+        public static string ZorlukNormal()
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            if (ui == null) return "Play modunda değil.";
+            var sel = typeof(GameUI).GetField("select", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
+            sel.GetType().GetMethod("PickDiff", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(sel, new object[] { Zorluk.Normal });
+            return "zorluk: Normal";
+        }
+
         public static string ModSonsuz() => ModSec(RunMode.Sonsuz);
 
         /// <summary>Ses klasörünü yeniden içe aktarır (SesIceAktarici ayarları uygulansın).</summary>
@@ -66,6 +77,193 @@ namespace KulSunagi.Editor
             return "süre: " + t;
         }
         public static string OnDakika() => Sar(605f);
+
+        /// <summary>Play modunda kare ölçeri başlatır (5 sn pencere).</summary>
+        public static string FpsOlcBaslat()
+        {
+            if (RunManager.Instance == null) return "Play modunda değil.";
+            if (!RunManager.Instance.GetComponent<KareOlcer>()) RunManager.Instance.gameObject.AddComponent<KareOlcer>();
+            return "kare ölçer açık";
+        }
+
+        /// <summary>Kaydetmeden kaliteyi değiştirir (ölçüm karşılaştırması).</summary>
+        public static string KaliteDusuk() => KaliteSec(KaliteSeviyesi.Dusuk);
+        public static string KaliteOrta() => KaliteSec(KaliteSeviyesi.Orta);
+        public static string KaliteUltra() => KaliteSec(KaliteSeviyesi.Ultra);
+        /// <summary>Terrain örneklemesi ile Zemin fonksiyonu arasındaki en büyük fark (m), 200 rastgele nokta.</summary>
+        public static string AraziFarki()
+        {
+            var t = Terrain.activeTerrain;
+            if (t == null) return "arazi yok";
+            var rng = new System.Random(7);
+            float worst = 0f; Vector3 at = default;
+            for (int i = 0; i < 200; i++)
+            {
+                float x = (float)(rng.NextDouble() * 2 - 1) * Zemin.HaritaYarisi * 0.95f, z = (float)(rng.NextDouble() * 2 - 1) * Zemin.HaritaYarisi * 0.95f;
+                var p = new Vector3(x, 0f, z);
+                float d = Mathf.Abs(t.SampleHeight(p) + t.transform.position.y - Zemin.Yukseklik(x, z));
+                if (d > worst) { worst = d; at = p; }
+            }
+            return $"en büyük fark {worst:0.000} m @ ({at.x:0},{at.z:0})";
+        }
+
+        /// <summary>Play: oyuncuyu oynanış alanındaki en yüksek noktaya ışınlar.</summary>
+        public static string TepeyeGit()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            Vector3 best = Vector3.zero; float bh = -1f;
+            for (float x = -120f; x <= 120f; x += 3f)
+            for (float z = -120f; z <= 120f; z += 3f)
+            {
+                if (x * x + z * z > 120f * 120f) continue;
+                float h = Zemin.Yukseklik(x, z);
+                if (h > bh) { bh = h; best = new Vector3(x, 0f, z); }
+            }
+            run.Player.Teleport(Zemin.Yere(best, 0.3f));
+            return $"tepe ({best.x:0},{best.z:0}) yükseklik {bh:0.0} m";
+        }
+
+        /// <summary>Play: yerdeki nesnelerin zeminden en büyük sapması (m). Düşman, kristal, sandık, dekor, oyuncu.</summary>
+        public static string ZeminDenetimi()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var sb = new System.Text.StringBuilder();
+            void Olc(string ad, System.Collections.Generic.IEnumerable<Transform> ts, float lift, float tol)
+            {
+                int n = 0, bad = 0; float worst = 0f; Vector3 at = default;
+                foreach (var t in ts)
+                {
+                    if (t == null || !t.gameObject.activeInHierarchy) continue;
+                    var p = t.position; n++;
+                    float d = p.y - lift - Zemin.Yukseklik(p.x, p.z);
+                    if (Mathf.Abs(d) > Mathf.Abs(worst)) { worst = d; at = p; }
+                    if (Mathf.Abs(d) > tol) bad++;
+                }
+                sb.Append($"{ad}: {n} adet, en büyük sapma {worst:+0.00;-0.00} m @ ({at.x:0},{at.z:0}), tolerans dışı {bad}\n");
+            }
+            var em = EnemyManager.Instance;
+            Olc("düşman", Object.FindObjectsByType<Enemy>(FindObjectsSortMode.None).Where(e => !EnemyRules.IsBoss(e.kind)).Select(e => e.transform), 0f, 0.05f);
+            var gm = GemManager.Instance;
+            if (gm != null)
+            {
+                var f = typeof(GemManager).GetField("live", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var list = (System.Collections.IList)f.GetValue(gm);
+                var ts = new System.Collections.Generic.List<Transform>();
+                foreach (var g in list) ts.Add((Transform)g.GetType().GetField("t").GetValue(g));
+                Olc("kristal", ts, 0.35f, 0.15f);
+            }
+            if (ChestManager.Instance != null)
+            {
+                var homes = new System.Collections.Generic.List<Vector3>();
+                ChestManager.Instance.WaitingPositions(homes);
+                int bad = homes.Count(h => Mathf.Abs(h.y - Zemin.Yukseklik(h.x, h.z)) > 0.05f);
+                sb.Append($"sandık: {homes.Count} adet, tolerans dışı {bad}\n");
+            }
+            var dunya = GameObject.Find("Dunya");
+            if (dunya != null)
+            {
+                var props = new System.Collections.Generic.List<Transform>();
+                foreach (Transform c in dunya.transform)
+                    if (c.GetComponent<Terrain>() == null && c.GetComponent<InstancedScatter>() == null && c.GetComponentInChildren<Renderer>() != null) props.Add(c);
+                Olc("dekor", props, 0f, 0.6f);
+            }
+            Olc("oyuncu", new[] { run.Player.transform }, 0f, 0.3f);
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>Play: engel sayısı ve engelin içinde kalan düşman sayısı.</summary>
+        public static string EngelDenetimi()
+        {
+            if (RunManager.Instance == null) return "Play modunda değil.";
+            int inside = 0, n = 0;
+            foreach (var e in Object.FindObjectsByType<Enemy>(FindObjectsSortMode.None))
+            {
+                if (!e.gameObject.activeInHierarchy || e.kind == EnemyKind.Bug) continue;
+                n++;
+                var p = new Vector2(e.transform.position.x, e.transform.position.z);
+                if ((Engeller.DisariIt(p, e.radius * 0.5f) - p).sqrMagnitude > 0.01f) inside++;
+            }
+            return $"engel {Engeller.Sayi}, düşman {n}, engel içinde {inside}";
+        }
+
+        /// <summary>Play: oyuncuyu en yakın kaya kütlesinin arkasına (merkezden uzak yanına) ışınlar.</summary>
+        public static string KayaArkasinaGit()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var kaya = GameObject.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name == "KayaKutlesi")
+                .OrderBy(t => t.position.sqrMagnitude).FirstOrDefault();
+            if (kaya == null) return "kaya kütlesi yok";
+            var b = kaya.GetComponentInChildren<Renderer>().bounds;
+            var c = new Vector3(b.center.x, 0f, b.center.z);
+            var p = c + c.normalized * (Mathf.Max(b.extents.x, b.extents.z) + 2f);
+            run.Player.Teleport(Zemin.Yere(p, 0.1f));
+            return $"kaya @ ({c.x:0},{c.z:0}) çap {Mathf.Max(b.size.x, b.size.z):0.0} m";
+        }
+
+        /// <summary>Haritanın yükseltilmiş kuşbakışı karesi (sis geçici kapalı) → scratchpad/gorsel/kusbakisi.png.</summary>
+        public static string KusBakisi() => KusBakisiKaydet(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kul_kusbakisi.png"));
+
+        public static string KusBakisiKaydet(string path)
+        {
+            var go = new GameObject("KusBakisiKamera");
+            var cam = go.AddComponent<Camera>();
+            var main = Camera.main;
+            if (main != null) cam.CopyFrom(main);
+            cam.transform.SetPositionAndRotation(new Vector3(0f, 190f, -230f), Quaternion.Euler(38f, 0f, 0f));
+            cam.fieldOfView = 55f;
+            cam.farClipPlane = 900f;
+            var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            cam.targetTexture = rt;
+            bool fog = RenderSettings.fog;
+            RenderSettings.fog = false;
+            try
+            {
+                cam.Render();
+                var prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                var tex = new Texture2D(1600, 900, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prev;
+                System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+            }
+            finally
+            {
+                RenderSettings.fog = fog;
+                cam.targetTexture = null;
+                Object.DestroyImmediate(rt);
+                Object.DestroyImmediate(go);
+            }
+            return path;
+        }
+
+        public static string Yerden() => RunManager.Instance == null ? "Play modunda değil." :
+            $"oyuncu yerden {RunManager.Instance.Player.HeightAboveGround:0.00} m, y {RunManager.Instance.Player.transform.position.y:0.00}";
+
+        /// <summary>URP varlıklarının bellekteki değerleri (play sonrası geri alındı mı?).</summary>
+        public static string UrpDurumu()
+        {
+            var sb = new StringBuilder();
+            foreach (var p in new[] { "Assets/Settings/PC_RPAsset.asset", "Assets/Settings/Mobile_RPAsset.asset" })
+                if (AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>(p) is { } a)
+                    sb.Append($"{System.IO.Path.GetFileNameWithoutExtension(p)}: msaa {a.msaaSampleCount}, gölge {a.mainLightShadowmapResolution}, mesafe {a.shadowDistance}, kademe {a.shadowCascadeCount}; ");
+            return sb.ToString();
+        }
+        static string KaliteSec(KaliteSeviyesi k) { GameSettings.Graphics = (int)k; GameSettings.Apply(); return "kalite " + k; }
+
+        /// <summary>Son 5 sn: ortalama fps, en kötü kare, takılma (&gt;33 ms) sayısı, canlı düşman ve kalite.</summary>
+        public static string FpsOlc()
+        {
+            var o = RunManager.Instance ? RunManager.Instance.GetComponent<KareOlcer>() : null;
+            if (o == null) return "Önce FpsOlcBaslat.";
+            var (fps, worst, spikes, n) = o.Rapor();
+            int enemies = EnemyManager.Instance ? EnemyManager.Instance.Active.Count : 0;
+            return $"fps {fps:0.0}, en kötü {worst:0.0} ms, takılma {spikes}/{n}, düşman {enemies}, kalite {GameSettings.Quality}";
+        }
         public static string SuruOncesi() => Sar(SwarmSchedule.Time(EnemyManager.Instance.SwarmIndex) - 3.5f);
         public static string CemberSuruOncesi() => Sar(SwarmSchedule.Time(2) - 3.5f);
         public static string AraBossOncesi() => Sar(ModeRules.MiniBossTime(RunManager.Instance.Mode, 0) - 3f);
@@ -212,8 +410,76 @@ namespace KulSunagi.Editor
 
         public static string KartSec1() { RunManager.Instance.Choose(0); return "1. kart seçildi."; }
 
+        static void SetProp(object o, string name, object v) => o.GetType().GetProperty(name).SetValue(o, v);
+
+        static object Giris()
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            return ui == null ? null : typeof(GameUI).GetField("giris", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
+        }
+
+        /// <summary>Girişi baştan başlatıp verilen saniyede dondurur (görüntü almak için). GirisDevam sürdürür.</summary>
+        static string GirisAn(float t)
+        {
+            var g = Giris();
+            if (g == null) return "Play modunda değil.";
+            var tp = g.GetType();
+            tp.GetMethod("Begin").Invoke(g, null);
+            tp.GetField("t", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(g, t);
+            tp.GetMethod("Update").Invoke(g, new object[] { 0f });
+            tp.GetField("active", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(g, false);
+            return $"giriş {t} sn'de donduruldu. " + GirisDurumu();
+        }
+        public static string GirisIniste() => GirisAn(0.6f);
+        public static string GirisTurda() => GirisAn(3.2f);
+        public static string GirisSayi() => GirisAn(5.6f);
+        public static string GirisBasla() => GirisAn(7.0f);
+        public static string GirisDevam()
+        {
+            var g = Giris();
+            if (g == null) return "Play modunda değil.";
+            g.GetType().GetField("active", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(g, true);
+            return "sürüyor.";
+        }
+
+        /// <summary>Giriş animasyonunun anlık durumu.</summary>
+
+        public static string GirisDurumu()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            return $"started={run.Started} intro={run.IntroActive} lift={run.Player.IntroLift:0.00} yaw={FollowCamera.IntroYawOffset:0.0} elapsed={run.Elapsed:0.00} dusman={EnemyManager.Instance?.Active.Count}";
+        }
+
+        /// <summary>Kayda dokunmadan bu koşuya 2 Ele + 2 Yeniden Seç hakkı verir ve kart ekranını açar.</summary>
+        public static string KartHakVer()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            SetProp(run, "RerollsLeft", 2); SetProp(run, "RerollsOwned", 2);
+            SetProp(run, "BanishesLeft", 2); SetProp(run, "BanishesOwned", 2);
+            run.AddXp(run.Xp.XpToNext - run.Xp.Xp);
+            return "Haklar verildi, seviye atlatıldı.";
+        }
+
+        public static string KartEle1() { RunManager.Instance.Banish(0); return $"Elendi. kalan ele={RunManager.Instance.BanishesLeft}"; }
+        public static string DirilKabul() { RunManager.Instance.AcceptRevive(); var r = RunManager.Instance; return $"ölü={r.PlayerHealth.IsDead} can={r.PlayerHealth.Current:0} bekliyor={r.AwaitingRevive} hak={r.RevivesLeft}"; }
+
+        public static string KartYenidenSec() { RunManager.Instance.Reroll(); return $"Yenilendi. kalan={RunManager.Instance.RerollsLeft}"; }
+
+        /// <summary>Kayda dokunmadan 1 dirilme hakkı verip oyuncuyu öldürür: dirilme sorusu çıkmalı.</summary>
+        public static string DirilmeDene()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            SetProp(run, "RevivesLeft", 1);
+            run.PlayerHealth.TakeDamage(99999f, run.Elapsed + 100f);
+            return "Oyuncu öldürüldü (1 hak).";
+        }
+
         /// <summary>Play modunda: hemen seviye atlatıp kart ekranını açar.</summary>
         public static string KartlariAc()
+
         {
             var run = RunManager.Instance;
             if (run == null) return "Play modunda değil.";
@@ -249,6 +515,7 @@ namespace KulSunagi.Editor
             return RegionInfo.MiniBossName(r) + " geldi";
         }
         public static string OrumcekAnasi() => AraBoss(RegionId.DonmusMezarlik);
+        public static string RuhAyisi() => AraBoss(RegionId.KulluOrman);
         public static string KorAkrebi() => AraBoss(RegionId.LavSunagi);
         public static string AraBossDurumu()
         {
@@ -257,15 +524,7 @@ namespace KulSunagi.Editor
                 if (e.champion) sb.Append($"{e.kind} can={e.hp:0}/{e.maxHp:0} hasar={e.damage:0} r={e.radius:0.0} | ");
             int small = 0;
             foreach (var e in EnemyManager.Instance.Active) if (e.kind == EnemyKind.SpiderSmall) small++;
-            return sb + $"yavru={small} oyuncuCan={RunManager.Instance.PlayerHealth.Current:0}";
-        }
-
-        public static string JenerikAc()
-        {
-            var ui = Object.FindFirstObjectByType<GameUI>();
-            var c = (CreditsPanel)typeof(GameUI).GetField("credits", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
-            c.Open();
-            return "jenerik açık";
+            return sb + $"yavru={small} ağ={OrumcekAglari.Count} yavaş={OrumcekAglari.PlayerSlowed} oyuncuCan={RunManager.Instance.PlayerHealth.Current:0}";
         }
 
         /// <summary>Play modunda deneme: oyuncu canı çok yüksek (ölmesin), 4. seviye silah.</summary>
@@ -604,6 +863,74 @@ namespace KulSunagi.Editor
         }
 
         public static string KurtKur() => SahneKurucu.KurtKur();
+        public static string TaziKur() => SahneKurucu.TaziKur();
+
+        static string Kamera(float yaw, float pitch, float dist)
+        {
+            if (FollowCamera.Instance == null) return "Kamera yok.";
+            FollowCamera.Instance.SetView(yaw, pitch, dist);
+            return FollowCamera.Instance.Describe();
+        }
+        public static string KameraAlcak() => Kamera(135f, 15f, 12f);
+        public static string KameraUzak() => Kamera(250f, 75f, 34f);
+        public static string KameraVarsayilan() => Kamera(0f, 48f, 18f);
+
+        static string donusRapor = "henüz yok";
+        /// <summary>Kamerayı ~2 sn fareyle sürükler gibi döndürür; her kare oyuncunun ekrandaki yerini ölçer (sallanma testi).</summary>
+        public static string KameraDonusOlc()
+        {
+            var cam = Camera.main; var fc = FollowCamera.Instance; var run = RunManager.Instance;
+            if (cam == null || fc == null || run == null) return "Play modunda değil.";
+            int n = 0; float maxOff = 0f, sumOff = 0f, maxJump = 0f; float lastYaw = cam.transform.eulerAngles.y, lastStep = -1f, stepVar = 0f;
+            var rnd = new System.Random(3);
+            void Tick()
+            {
+                if (!Application.isPlaying || n >= 140) { EditorApplication.update -= Tick; donusRapor = Ozet(); return; }
+                // gerçek fare gibi düzensiz: kare başına 4–9 piksel sağa, biraz yukarı-aşağı
+                fc.Nudge((float)(4 + rnd.NextDouble() * 5) * 0.2f, (float)(rnd.NextDouble() - 0.5) * 0.4f);
+                var vp = cam.WorldToViewportPoint(run.Player.transform.position + Vector3.up);
+                float off = new Vector2(vp.x - 0.5f, vp.y - 0.5f).magnitude;
+                maxOff = Mathf.Max(maxOff, off); sumOff += off;
+                float y = cam.transform.eulerAngles.y, step = Mathf.Abs(Mathf.DeltaAngle(lastYaw, y));
+                if (lastStep >= 0f) { stepVar += Mathf.Abs(step - lastStep); maxJump = Mathf.Max(maxJump, Mathf.Abs(step - lastStep)); }
+                lastStep = step; lastYaw = y; n++;
+            }
+            string Ozet() => $"{n} kare | oyuncu merkezden sapma ort {sumOff / Mathf.Max(1, n):0.000} en çok {maxOff:0.000} (ekran oranı) | açı adımı değişimi ort {stepVar / Mathf.Max(1, n - 1):0.00}° en çok {maxJump:0.00}°";
+            EditorApplication.update += Tick;
+            return "başladı";
+        }
+        public static string KameraDonusRapor() => donusRapor;
+
+        public static string KameraDurumu() => FollowCamera.Instance ? FollowCamera.Instance.Describe() : "Kamera yok.";
+        /// <summary>Dağ halkasına sırtını dönüp alçak açıdan bakar: tepe araya girince kamera öne gelmeli.</summary>
+        public static string KameraDagKenari()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            run.Player.Teleport(Zemin.Yere(new Vector3(0f, 0f, Zemin.OynanisYaricapi - 8f), 0.3f));
+            return Kamera(180f, 15f, 34f);
+        }
+
+        /// <summary>Oyuncunun önüne 2 Kül Tazısı koyar (sıçrama menzilinin hemen dışına).</summary>
+
+        public static string TaziGetir()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position;
+            for (int i = -1; i <= 1; i += 2) EnemyManager.Instance.Spawn(EnemyKind.Hound, p + new Vector3(i * 4f, 0f, 13f));
+            return "2 kül tazısı";
+        }
+
+        public static string TaziDurumu()
+        {
+            var sb = new StringBuilder();
+            var pp = RunManager.Instance.Player.transform.position;
+            foreach (var e in EnemyManager.Instance.Active)
+                if (e.kind == EnemyKind.Hound) sb.Append($"can {e.hp:0}/{e.maxHp:0} sıçrayış {e.charge:0.00} yükseklik {e.transform.position.y - Zemin.Yukseklik(e.transform.position.x, e.transform.position.z):0.0} uzaklık {Vector3.Distance(e.transform.position, pp):0.0} | ");
+            return sb.Length == 0 ? "tazı yok" : $"oyuncu can {RunManager.Instance.PlayerHealth.Current:0} | " + sb;
+        }
+
 
         /// <summary>Oyuncunun önüne 3 Kurt Şövalye koyar.</summary>
         public static string KurtGetir()
@@ -654,7 +981,122 @@ namespace KulSunagi.Editor
             return run == null ? "koşu yok" : $"sürüyor {ModeRules.FormatTime(run.Elapsed)} · sv {run.Xp.Level} · can {run.PlayerHealth?.Current:0} · ölüm {run.Kills} · hız {Time.timeScale}";
         }
 
+        /// <summary>Görsel kontrol: oyuncunun çevresine kemik çemberi ve önüne doğru gelen ateş duvarı koyar.</summary>
+        public static string TehlikeGoster()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position;
+            DashHazards.SpawnRing(p, 1f);
+            DashHazards.SpawnWall(p + new Vector3(0f, 0f, 9f), Vector3.back, 1f);
+            return "çember ve duvar kondu";
+        }
+
+        /// <summary>Görsel kontrol: oyuncunun çevresine her özellikten birer elit koyar.</summary>
+        public static string ElitOzellikleri()
+        {
+            var run = RunManager.Instance;
+            var en = EnemyManager.Instance;
+            if (run == null || en == null) return "Play modunda değil.";
+            var p = run.Player.transform.position;
+            for (int i = 0; i < 4; i++)
+            {
+                float a = i * Mathf.PI * 0.5f + 0.4f;
+                var e = en.Spawn(EnemyKind.Elite, p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 6f);
+                en.ApplyAffix(e, (EliteAffix)(i + 1));
+            }
+            return "4 özellikli elit kondu";
+        }
+
+        /// <summary>Görsel kontrol: Kül Kasırgası 6. seviye ve Kül Öfkesi dolu.</summary>
+        public static string KasirgaVeOfke()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+            skills[SkillId.Kasirga] = 6;
+            if (KulOfkesi.Instance) KulOfkesi.Instance.DebugFill();
+            return "kasırga 6, öfke dolu";
+        }
+
+        public static string Zincir()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+            skills[SkillId.Zincir] = 6;
+            return "zincir 6";
+        }
+
+        public static string ZincirHasari() => RunManager.Instance == null ? "Play modunda değil." : $"zincir hasarı {RunManager.Instance.DamageOf(SkillId.Zincir):0}, kıvılcım {RunManager.Instance.DamageOf(SkillId.Kivilcim):0}";
+
+        public static string KanAyiCagir() { if (RunManager.Instance == null) return "Play modunda değil."; KanAyi.Soon(RunManager.Instance.Elapsed); return KanAyi.Debug; }
+        public static string KanAyiDurumu() => KanAyi.Debug + $", yoğunluk {KanAyi.Intensity:0.00}";
+
+        public static string BolgeOrman() => RegionDirector.Instance == null ? "Play modunda değil." : RegionDirector.Instance.DebugSetRegion(RegionId.KulluOrman);
+        public static string BolgeMezarlik() => RegionDirector.Instance == null ? "Play modunda değil." : RegionDirector.Instance.DebugSetRegion(RegionId.DonmusMezarlik);
+        public static string BolgeLav() => RegionDirector.Instance == null ? "Play modunda değil." : RegionDirector.Instance.DebugSetRegion(RegionId.LavSunagi);
+
+        public static string OfkeDurumu()
+        {
+            var o = KulOfkesi.Instance; var run = RunManager.Instance;
+            if (o == null || run == null) return "yok";
+            return $"dolu %{o.Fraction * 100f:0} kullanım {o.Uses} seçimde={run.IsChoosing} kartVar={run.CanChoose} zaman={Time.timeScale}";
+        }
+
+        public static string AyazBaslat() => RegionDirector.Instance ? RegionDirector.Instance.DebugWind(true) : "yok";
+        public static string AyazDurumu() => RegionDirector.Instance ? RegionDirector.Instance.DebugWind(false) : "yok";
+
+        /// <summary>Oyuncuya en yakın sunakta meydan okumayı hemen başlatır.</summary>
+        public static string SinavBaslat()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "yok";
+            Altar best = null; float bd = float.MaxValue;
+            foreach (var x in Altar.All)
+            {
+                float d = (x.transform.position - run.Player.transform.position).sqrMagnitude;
+                if (d < bd) { bd = d; best = x; }
+            }
+            if (best == null) return "sunak yok";
+            best.DebugStartTrial();
+            return $"başladı: {best.TrialRemaining} elit";
+        }
+        public static string SinavDurumu()
+        {
+            var t = Altar.ActiveTrial;
+            int sinav = 0; foreach (var x in Altar.All) if (x.type == Altar.AltarType.Sinav) sinav++;
+            return t == null ? $"meydan okuma yok (sınav sunağı: {sinav})" : $"{t.TrialRemaining} elit, {t.TrialTimeLeft:0.0} sn";
+        }
+
+        public static string RuhCagir() => RegionDirector.Instance ? RegionDirector.Instance.DebugSpirit(true) : "yok";
+        public static string RuhDurumu() => RegionDirector.Instance ? RegionDirector.Instance.DebugSpirit(false) : "yok";
+        /// <summary>Oyuncuyu ruhun yanına ışınlar (yakalama denemesi).</summary>
+        public static string RuhaGit()
+        {
+            var rd = RegionDirector.Instance;
+            if (rd == null || !rd.Spirit.Active) return "ruh yok";
+            Isinla(rd.Spirit.Position);
+            return "ruha gidildi";
+        }
+
+        public static string OfkePatlat() { if (KulOfkesi.Instance) KulOfkesi.Instance.BotTrigger = true; return "patlatıldı"; }
+
         public static string SesiKapat() { EditorUtility.audioMasterMute = true; return "Editör sesi kapalı."; }
+
+        /// <summary>Açık sahneleri ve varlıkları kaydeder, sonra editörü kapatır (oynatma sırasında çalışmaz).</summary>
+        public static string KaydetVeKapat()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return "Oynatma açık; kapatılmadı.";
+            int kirli = 0;
+            for (int i = 0; i < UnityEditor.SceneManagement.EditorSceneManager.sceneCount; i++)
+                if (UnityEditor.SceneManagement.EditorSceneManager.GetSceneAt(i).isDirty) kirli++;
+            bool ok = UnityEditor.SceneManagement.EditorSceneManager.SaveOpenScenes();
+            AssetDatabase.SaveAssets();
+            if (!ok) return "Sahne kaydedilemedi; kapatılmadı.";
+            EditorApplication.delayCall += () => EditorApplication.Exit(0);
+            return $"Kaydedildi (kirli sahne: {kirli}); editör kapanıyor.";
+        }
         public static string SesiAc() { EditorUtility.audioMasterMute = false; return "Editör sesi açık."; }
 
         /// <summary>Edit modunda oyun sahnesini açar (testlerden sonra boş sahne kalırsa).</summary>
@@ -710,6 +1152,76 @@ namespace KulSunagi.Editor
             skills[SkillId.Alev] = 5;
             return "Alev 5";
         }
+
+        /// <summary>Alev izi önizlemesi: koşu yoksa başlatır, girişi atlar, ölümsüz + Alev 5, sahayı temizler ve oyuncuyu 14 sn sekiz çizerek yürütür.</summary>
+        public static string AlevOnizleme()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            if (!run.Started) run.StartRun(CharacterId.Buyucu, RunMode.Bolum, Zorluk.Normal);
+            GameObject.Find("KahramanSecimi")?.SetActive(false);
+            var g = Giris();
+            g?.GetType().GetMethod("Finish", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(g, null);
+            Olumsuz();
+            AlevVer();
+            SahayiTemizle();
+            onizMerkez = run.Player.transform.position;
+            onizBas = Time.time;
+            EditorApplication.update -= OnizTick;
+            EditorApplication.update += OnizTick;
+            return "alev önizlemesi başladı";
+        }
+
+        static Vector3 onizMerkez;
+        static float onizBas, onizTemiz;
+
+        static void OnizTick()
+        {
+            var run = RunManager.Instance;
+            float t = Time.time - onizBas;
+            if (!Application.isPlaying || run == null || t > 14f) { EditorApplication.update -= OnizTick; return; }
+            float a = t * 0.55f;
+            var p = onizMerkez + new Vector3(Mathf.Sin(a) * 9f, 0f, Mathf.Sin(2f * a) * 4.5f);
+            p.y = Zemin.Yukseklik(p.x, p.z);
+            var cc = run.Player.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            run.Player.transform.position = p;
+            if (cc) cc.enabled = true;
+            if (Time.time > onizTemiz) { onizTemiz = Time.time + 0.5f; SahayiTemizle(); }
+        }
+
+        static object Secim()
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            return ui == null ? null : typeof(GameUI).GetField("select", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
+        }
+        /// <summary>Ana menüde Oyna'yı seçer (mod sayfasına geçer).</summary>
+        public static string SecimOyna() { var s = Secim(); s.GetType().GetMethod("ShowModesFromMenu", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(s, null); return "oyna"; }
+
+        static object Ayarlar()
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            return typeof(GameUI).GetField("settings", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
+        }
+        /// <summary>Ayarlar panelinde Kontroller sayfasına geçer.</summary>
+        public static string AyarlarKontroller()
+        {
+            var p = (SettingsPanel)Ayarlar();
+            if (!p.IsOpen) p.Open();
+            var t = typeof(SettingsPanel);
+            var page = t.GetField("tuslar", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(p);
+            t.GetMethod("ShowPage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(p, new[] { page });
+            return "kontroller sayfası";
+        }
+        /// <summary>Ayarlar panelini kapatır.</summary>
+        public static string AyarlarKapat() { ((SettingsPanel)Ayarlar()).Close(); return "ayarlar kapalı"; }
+
+        /// <summary>Seçim ekranında Bölüm modunu seçer (zorluk sayfasına geçer).</summary>
+        public static string SecimMod() { var s = Secim(); s.GetType().GetMethod("PickMode", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(s, new object[] { RunMode.Bolum }); return "mod seçildi"; }
+        /// <summary>Zorluk sayfasında Normal'i seçer (kahraman sayfasına geçer).</summary>
+        public static string SecimZorluk() { var s = Secim(); s.GetType().GetMethod("PickDiff", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(s, new object[] { Zorluk.Normal }); return "zorluk seçildi"; }
+        /// <summary>Kahraman sayfasında Büyücü'yü seçer (koşu başlar, giriş oynar).</summary>
+        public static string SecimKahraman() { var s = Secim(); s.GetType().GetMethod("Pick", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(s, new object[] { CharacterId.Buyucu }); return "kahraman seçildi"; }
 
         public static string TumSkillerVeBoss()
         {

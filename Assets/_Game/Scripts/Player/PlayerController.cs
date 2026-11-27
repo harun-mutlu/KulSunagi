@@ -40,6 +40,8 @@ namespace KulSunagi
             if (models == null || models.Length == 0) return;
             int i = Mathf.Clamp((int)id, 0, models.Length - 1);
             for (int k = 0; k < models.Length; k++) if (models[k]) models[k].SetActive(k == i);
+            activeModel = models[i] ? models[i].transform : null;
+            if (activeModel) modelBaseY = activeModel.localPosition.y;
             anim = models[i] ? models[i].GetComponentInChildren<Animator>() : null;
             if (anim == null) return;
             // Seçim ekranında dünya durur ama kahraman nefes almaya devam etsin
@@ -49,7 +51,15 @@ namespace KulSunagi
             anim.Update(0f);
         }
 
+        Transform activeModel;
+        float modelBaseY;
+        /// <summary>Giriş animasyonunda modelin yerden yüksekliği (gövde yerinde kalır).</summary>
+        public float IntroLift { get; set; }
+
         public bool IsDashing => dashTimer > 0f;
+        float lastDashAt = -100f;
+        /// <summary>Son atılma bu kadar saniye içinde mi başladı? (Atılmayla geçilen boss saldırıları.)</summary>
+        public bool DashedWithin(float seconds) => Time.time - lastDashAt <= seconds;
 
         /// <summary>Oto Oyuncu (bot) girişi: doluysa klavye yerine bu dünya yönü kullanılır.</summary>
         public Vector3? BotWorldDir;
@@ -57,17 +67,25 @@ namespace KulSunagi
         public bool BotDash;
         /// <summary>Oto Oyuncu: bu kare zıpla.</summary>
         public bool BotJump;
+        /// <summary>Dışarıdan itme (m/sn), örn. Ayaz Rüzgârı. Her kare yeniden yazılır.</summary>
+        public Vector3 ExternalPush;
 
         /// <summary>Oyuncuyu bir noktaya ışınlar (bölge geçişi).</summary>
         public void Teleport(Vector3 p)
         {
             if (cc == null) cc = GetComponent<CharacterController>();
             cc.enabled = false;
-            transform.position = p;
+            // Hedef zeminin altında kalmasın (arazi): en az yer + 5 cm
+            float g = Zemin.Yukseklik(p.x, p.z) + 0.05f;
+            transform.position = new Vector3(p.x, Mathf.Max(p.y, g), p.z);
             cc.enabled = true;
         }
         public float DashCooldownRemaining => Mathf.Max(0f, dashCd);
-        public float HeightAboveGround => transform.position.y;
+        /// <summary>Atılmanın dolma oranı: 0 = yeni kullanıldı, 1 = hazır.</summary>
+        public float DashReadyFraction => dashCdFull <= 0f ? 1f : 1f - Mathf.Clamp01(dashCd / dashCdFull);
+        float dashCdFull;
+        /// <summary>Arazi yüzeyine göre yükseklik (tepede duran oyuncu yerde sayılır).</summary>
+        public float HeightAboveGround { get { var p = transform.position; return p.y - Zemin.Yukseklik(p.x, p.z); } }
 
         void Awake()
         {
@@ -76,37 +94,34 @@ namespace KulSunagi
             else anim = GetComponentInChildren<Animator>();
             if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
 
-            move = new InputAction("Move");
-            move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
-                .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
-            move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/upArrow").With("Down", "<Keyboard>/downArrow")
-                .With("Left", "<Keyboard>/leftArrow").With("Right", "<Keyboard>/rightArrow");
-            move.AddBinding("<Gamepad>/leftStick");
-
-            jump = new InputAction("Jump", binding: "<Keyboard>/space");
-            jump.AddBinding("<Gamepad>/buttonSouth");
-
-            dash = new InputAction("Dash", binding: "<Keyboard>/leftShift");
-            dash.AddBinding("<Keyboard>/rightShift");
-            dash.AddBinding("<Gamepad>/buttonEast");
+            // Tuşlar Ayarlar → Kontroller'den değişebilir; eylemler paylaşılır, burada kapatılmaz/atılmaz
+            move = Kontroller.Hareket;
+            jump = Kontroller.Al(Eylem.Zipla);
+            dash = Kontroller.Al(Eylem.Atil);
         }
 
-        void OnEnable() { move.Enable(); jump.Enable(); dash.Enable(); }
-        void OnDisable() { move.Disable(); jump.Disable(); dash.Disable(); }
-        void OnDestroy() { move.Dispose(); jump.Dispose(); dash.Dispose(); }
 
         void Update()
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             var run = RunManager.Instance;
-            if (run != null && run.PlayerHealth.IsDead)
+            bool dead = run != null && run.PlayerHealth.IsDead;
+            if (anim) anim.SetBool(DeadHash, PlayerAnimRules.DeadFlag(dead));
+            if (dead) return;
+            if (activeModel)
             {
-                if (anim) anim.SetBool(DeadHash, true);
+                var lp = activeModel.localPosition;
+                if (Mathf.Abs(lp.y - (modelBaseY + IntroLift)) > 1e-4f) { lp.y = modelBaseY + IntroLift; activeModel.localPosition = lp; }
+            }
+            if (run != null && run.IntroActive)
+            {
+                // Girişte hareket yok: süzülürken havada, inince ayakta bekler
+                if (anim) { anim.SetFloat(SpeedHash, 0f); anim.SetBool(GroundedHash, IntroLift < 0.05f); }
                 return;
             }
+
+
 
             Vector2 input = move.ReadValue<Vector2>();
             Vector3 fwd = Vector3.forward, right = Vector3.right;
@@ -118,14 +133,17 @@ namespace KulSunagi
             Vector3 dir = Vector3.ClampMagnitude(right * input.x + fwd * input.y, 1f);
             if (BotWorldDir.HasValue) { var b = BotWorldDir.Value; b.y = 0f; dir = Vector3.ClampMagnitude(b, 1f); }
 
-            float speed = run != null ? run.Stats.MoveSpeed : 7f;
+            float speed = run != null ? run.MoveSpeedNow : 7f;
             dashCd -= dt;
             bool wantDash = dash.WasPressedThisFrame() || BotDash;
             BotDash = false;
             if (wantDash && dashCd <= 0f)
             {
                 dashTimer = DashDuration;
+                lastDashAt = Time.time;
                 dashCd = DashCooldown * (run != null ? run.Stats.DashCooldownMul : 1f);
+                dashCdFull = dashCd;
+
                 if (anim) anim.SetTrigger(DashHash);
                 GameAudio.Play("dash", 0.7f, 0.1f);
             }
@@ -165,7 +183,7 @@ namespace KulSunagi
             // Uzun Atlayış: havadayken daha hızlı ilerle
             if (airTime > 0.08f && stats != null) speed *= stats.AirSpeedMul;
 
-            cc.Move((dir * speed + Vector3.up * vy) * dt);
+            cc.Move((dir * speed + ExternalPush + Vector3.up * vy) * dt);
 
             var p = transform.position;
             var clamped = RunConfig.ClampToArena(p, 1.5f);
@@ -184,5 +202,15 @@ namespace KulSunagi
                 anim.SetBool(GroundedHash, airTime < 0.15f);
             }
         }
+    }
+}
+
+namespace KulSunagi
+{
+    /// <summary>Oyuncu animasyon kuralları (saf).</summary>
+    public static class PlayerAnimRules
+    {
+        /// <summary>"Ölü" animasyonu yalnız ölüyken açık; dirilince kapanır (yoksa karakter yatarak koşar).</summary>
+        public static bool DeadFlag(bool isDead) => isDead;
     }
 }

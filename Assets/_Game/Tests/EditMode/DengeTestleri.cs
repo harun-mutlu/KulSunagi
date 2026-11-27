@@ -29,8 +29,8 @@ namespace KulSunagi.Tests
         [Test]
         public void SonsuzBossDovusuBosKalmaz()
         {
-            Assert.Greater(SpawnSchedule.EndlessBossAdds, 0f);
-            Assert.Less(SpawnSchedule.EndlessBossAdds, 0.5f, "boss asıl hedef kalsın");
+            Assert.IsTrue(SpawnSchedule.NormalSpawnsIn(SpawnPhase.Boss), "boss sahadayken sürü tam hızda sürer");
+
             Assert.Less(ModeRules.BossHealthScale(2), 2f);
         }
 

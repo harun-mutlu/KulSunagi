@@ -39,12 +39,18 @@ namespace KulSunagi
             bool big = value >= 4;
             g.r.sharedMaterial = big ? run.Config.gemBigMaterial : run.Config.gemMaterial;
             g.t.localScale = Vector3.one * (big ? 1.6f : 1.1f);
-            g.t.position = new Vector3(pos.x, 0.45f, pos.z);
+            g.t.position = Zemin.Yere(pos, 0.45f);
             g.value = value;
             g.flying = false;
             g.phase = pos.x;
             g.t.gameObject.SetActive(true);
             live.Add(g);
+        }
+
+        /// <summary>Haritadaki bütün kristalleri oyuncuya uçurur.</summary>
+        public void AttractAll()
+        {
+            foreach (var g in live) g.flying = true;
         }
 
         void Update()
@@ -70,7 +76,7 @@ namespace KulSunagi
                     p.x += dx / d * fly * dt;
                     p.z += dz / d * fly * dt;
                 }
-                p.y = 0.35f + Mathf.Sin(time * 4f + g.phase) * 0.1f;
+                p.y = Zemin.Yukseklik(p.x, p.z) + 0.35f + Mathf.Sin(time * 4f + g.phase) * 0.1f;
                 g.t.SetPositionAndRotation(p, Quaternion.Euler(0f, time * 170f + g.phase * 10f, 0f));
 
                 if (d < CollectDistance)

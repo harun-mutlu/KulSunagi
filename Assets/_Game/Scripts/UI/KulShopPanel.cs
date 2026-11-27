@@ -53,8 +53,6 @@ namespace KulSunagi
 
             foreach (var u in KulInfo.All) AddRow(u);
 
-            UiFactory.Text("Ipucu", box, "↑ ↓ seç  ·  Enter al  ·  Esc kapat", 18, TextAnchor.MiddleCenter,
-                new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 92), new Vector2(0, 118), FontStyle.Normal).color = Muted;
             var close = UiFactory.Button("Kapat", box, "Kapat", 26, Ember, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-130, 26), new Vector2(130, 80));
             close.onClick.AddListener(Close);
 
@@ -77,9 +75,11 @@ namespace KulSunagi
         void AddRow(KulUpgrade u)
         {
             int index = rows.Count;
-            float top = -176f - index * 58f;
+            // 11 satır kutuya sığsın: 48 px aralık
+            float top = -172f - index * 48f;
             var r = new Row { id = u };
-            r.bg = UiFactory.Image("Satir_" + u, box, new Color(1f, 1f, 1f, 0f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, top - 52), new Vector2(-36, top));
+            r.bg = UiFactory.Image("Satir_" + u, box, new Color(1f, 1f, 1f, 0f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, top - 44), new Vector2(-36, top));
+
             r.bg.raycastTarget = true;
             var t = r.bg.transform;
             r.name = UiFactory.Text("Ad", t, KulInfo.Title(u), 24, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), new Vector2(20, 0), new Vector2(250, 0));

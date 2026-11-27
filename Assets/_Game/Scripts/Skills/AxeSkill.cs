@@ -81,7 +81,7 @@ namespace KulSunagi
                     if (d < 1.0f) { Recycle(i, a); continue; }
                     p += to / d * step * 1.25f;
                 }
-                p.y = player.y;
+                p.y = Zemin.Yukseklik(p.x, p.z) + 1.2f;
                 a.spin += 900f * dt;
                 a.t.SetPositionAndRotation(p, Quaternion.Euler(0f, a.spin, 0f) * Quaternion.Euler(90f, 0f, 0f));
 

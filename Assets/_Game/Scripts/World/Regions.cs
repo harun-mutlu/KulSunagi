@@ -8,7 +8,9 @@ namespace KulSunagi
     public struct RegionPalette
     {
         public Color sun, fill, ambientSky, ambientEquator, ambientGround, fog;
-        public float sunIntensity, fillIntensity, fogStart, fogEnd;
+        public float sunIntensity, fillIntensity;
+        /// <summary>Üstel-kare sis yoğunluğu ve zemine yakın sis katmanının yüksekliği (m).</summary>
+        public float fogDensity, fogHeight;
         /// <summary>Zemin ve dünya nesnelerinin rengiyle çarpılır.</summary>
         public Color groundTint, propTint, grassTint;
         /// <summary>Son işlemde tüm görüntüye uygulanan renk filtresi ve sıcaklık.</summary>
@@ -16,6 +18,10 @@ namespace KulSunagi
         public float temperature, saturation;
         /// <summary>Portal ve başlık rengi.</summary>
         public Color accent;
+        // Sinematik görüntü: bloom, gölge/parlak ton süzgeci, kontrast, alan derinliği odağı (kameraya uzaklık)
+        public float bloomThreshold, bloomIntensity;
+        public Color shadowsTint, highlightsTint;
+        public float contrast, dofFocus;
     }
 
     /// <summary>
@@ -102,21 +108,27 @@ namespace KulSunagi
                         sun = new Color(0.78f, 0.88f, 1f), sunIntensity = 1.55f,
                         fill = new Color(0.35f, 0.55f, 0.95f), fillIntensity = 0.5f,
                         ambientSky = new Color(0.55f, 0.66f, 0.88f), ambientEquator = new Color(0.38f, 0.45f, 0.58f), ambientGround = new Color(0.2f, 0.23f, 0.3f),
-                        fog = new Color(0.5f, 0.6f, 0.74f), fogStart = 24f, fogEnd = 88f,
-                        groundTint = new Color(0.95f, 1.12f, 1.45f), propTint = new Color(0.78f, 0.9f, 1.15f), grassTint = new Color(0.9f, 1.15f, 1.5f),
-                        colorFilter = new Color(0.88f, 0.95f, 1.08f), temperature = -22f, saturation = -12f,
+                        fog = new Color(0.5f, 0.6f, 0.74f), fogDensity = 0.016f, fogHeight = 1.4f,
+                        groundTint = new Color(1f, 1.1f, 1.3f), propTint = new Color(0.82f, 0.9f, 1.08f), grassTint = new Color(0.95f, 1.1f, 1.3f),
+                        colorFilter = new Color(0.92f, 0.96f, 1.03f), temperature = -12f, saturation = -28f,
                         accent = new Color(0.45f, 0.85f, 1f),
+                        bloomThreshold = 1.15f, bloomIntensity = 0.45f,
+                        shadowsTint = new Color(0.97f, 0.99f, 1.03f), highlightsTint = new Color(0.99f, 1f, 1.01f),
+                        contrast = 4f, dofFocus = 18f,
                     };
                 case RegionId.LavSunagi:
                     return new RegionPalette
                     {
-                        sun = new Color(1f, 0.58f, 0.36f), sunIntensity = 1.75f,
+                        sun = new Color(1f, 0.58f, 0.36f), sunIntensity = 2.05f,
                         fill = new Color(0.55f, 0.2f, 0.35f), fillIntensity = 0.45f,
                         ambientSky = new Color(0.44f, 0.32f, 0.34f), ambientEquator = new Color(0.32f, 0.21f, 0.2f), ambientGround = new Color(0.16f, 0.08f, 0.06f),
-                        fog = new Color(0.2f, 0.09f, 0.08f), fogStart = 26f, fogEnd = 95f,
-                        groundTint = new Color(0.5f, 0.4f, 0.4f), propTint = new Color(0.45f, 0.4f, 0.42f), grassTint = new Color(0.85f, 0.45f, 0.28f),
+                        fog = new Color(0.2f, 0.09f, 0.08f), fogDensity = 0.014f, fogHeight = 0.8f,
+                        groundTint = new Color(0.62f, 0.5f, 0.48f), propTint = new Color(0.56f, 0.5f, 0.5f), grassTint = new Color(0.85f, 0.45f, 0.28f),
                         colorFilter = new Color(1.03f, 0.96f, 0.92f), temperature = 12f, saturation = -4f,
                         accent = new Color(1f, 0.45f, 0.15f),
+                        bloomThreshold = 1.4f, bloomIntensity = 0.7f,
+                        shadowsTint = new Color(1.03f, 0.98f, 0.97f), highlightsTint = new Color(1.02f, 1f, 0.97f),
+                        contrast = 6f, dofFocus = 18f,
                     };
                 default:
                     // Sahne kurucudaki özgün değerler
@@ -125,10 +137,13 @@ namespace KulSunagi
                         sun = new Color(1f, 0.66f, 0.42f), sunIntensity = 1.9f,
                         fill = new Color(0.45f, 0.4f, 0.75f), fillIntensity = 0.35f,
                         ambientSky = new Color(0.56f, 0.52f, 0.74f), ambientEquator = new Color(0.42f, 0.36f, 0.42f), ambientGround = new Color(0.21f, 0.18f, 0.17f),
-                        fog = new Color(0.30f, 0.26f, 0.36f), fogStart = 32f, fogEnd = 105f,
+                        fog = new Color(0.30f, 0.26f, 0.36f), fogDensity = 0.012f, fogHeight = 1f,
                         groundTint = Color.white, propTint = Color.white, grassTint = Color.white,
                         colorFilter = Color.white, temperature = 4f, saturation = 10f,
                         accent = new Color(0.65f, 1f, 0.55f),
+                        bloomThreshold = 1.1f, bloomIntensity = 0.55f,
+                        shadowsTint = new Color(1.01f, 0.99f, 0.98f), highlightsTint = new Color(1.02f, 1f, 0.96f),
+                        contrast = 6f, dofFocus = 18f,
                     };
             }
         }

@@ -60,52 +60,51 @@ namespace KulSunagi.Editor
             occupied.Add((Vector2.zero, 14f)); // başlangıç meydanı boş
             float R = RunConfig.ArenaRadius;
 
-            // 1) Sınır: arenanın hemen dışında kesintisiz kayalık halkası (çarpışmalı)
-            int cliffs = Mathf.CeilToInt(2f * Mathf.PI * (R + 3f) / 6.5f);
+            // 1) Sınır: dağ halkası (Zemin) aşılmaz; eteğinde seyrek kayalık kümeleri sınırı gösterir
+            int cliffs = Mathf.CeilToInt(2f * Mathf.PI * (R + 4f) / 16f);
             for (int i = 0; i < cliffs; i++)
             {
-                float a = i * Mathf.PI * 2f / cliffs + R01() * 0.02f;
-                float d = R + 3.5f + R01() * 1.5f;
+                float a = i * Mathf.PI * 2f / cliffs + RR(-0.03f, 0.03f);
+                float d = R + RR(3f, 9f);
                 var p = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
-                float yaw = -a * Mathf.Rad2Deg + 90f + RR(-8f, 8f);
-                var go = Koy(world, "Kayalik", p, RR(1.05f, 1.45f), 0f, force: true, yaw: yaw);
-                go.AddComponent<BoxCollider>();
-                // İkinci sıra: yükseklik ve doku için
-                if (i % 2 == 0)
-                {
-                    var p2 = new Vector2(Mathf.Cos(a + 0.03f), Mathf.Sin(a + 0.03f)) * (d + 4.5f);
-                    Koy(world, "Kayalik", p2, RR(1.3f, 1.8f), 0f, force: true, yaw: yaw + 180f + RR(-20f, 20f));
-                }
+                Koy(world, "Kayalik", p, RR(1.2f, 2.0f), 0f, force: true, yaw: -a * Mathf.Rad2Deg + 90f + RR(-25f, 25f));
             }
 
-            // 2) Dışarıdaki orman (sadece görüntü; oyuncu buraya giremez)
-            for (int i = 0; i < 260; i++)
+            // 2) Dağ yamaçlarındaki orman (sadece görüntü; oyuncu buraya giremez)
+            for (int i = 0; i < 620; i++)
             {
-                float a = R01() * Mathf.PI * 2f, d = RR(R + 11f, R + 30f);
+                float a = R01() * Mathf.PI * 2f, d = RR(R + 6f, R + 42f);
                 var p = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
-                string kind = R01() < 0.55 ? "Agac_Cam" : R01() < 0.6 ? "Agac_Olu2" : "Agac_Olu";
-                Koy(world, kind, p, RR(1.3f, 2.2f), 0f, force: true);
+                string kind = R01() < 0.6 ? "Agac_Cam" : R01() < 0.6 ? "Agac_Olu2" : "Agac_Olu";
+                Koy(world, kind, p, RR(1.3f, 2.4f), 0f, force: true);
             }
 
             float inner = R - 8f;
 
-            // 2b) Sunaklar: 6 güç + 2 hazine, haritaya eşit dağılmış açılarda
-            for (int i = 0; i < 8; i++)
+            // 2b) Sunaklar: 9 güç + 3 hazine, iki kuşakta eşit dilimlere yayılmış (Zemin.SunakYerleri)
+            var sunaklar = Zemin.SunakYerleri(seed);
+            for (int i = 0; i < sunaklar.Length; i++)
+                Sunak(world, sunaklar[i], i % 4 == 3 ? Altar.AltarType.Hazine : Altar.AltarType.Guc);
+
+            // 2c) Büyük kaya kütleleri (çap 6–14 m, merkezden ≥ 30 m): oyuncu ve düşman etrafından dolanır
+            for (int i = 0; i < 12; i++)
             {
-                var type = i % 4 == 3 ? Altar.AltarType.Hazine : Altar.AltarType.Guc;
-                float baseA = i * Mathf.PI * 2f / 8f + RR(-0.2f, 0.2f);
                 Vector2 p = Vector2.zero;
-                for (int t = 0; t < 40; t++)
+                for (int t = 0; t < 60; t++)
                 {
-                    float a = baseA + RR(-0.25f, 0.25f), d = RR(28f, Mathf.Min(62f, inner - 4f));
-                    p = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
-                    if (Bos(p, 6f)) break;
+                    p = Rastgele(inner - 8f, 9f);
+                    if (p.magnitude >= 30f) break;
                 }
-                Sunak(world, p, type);
+                if (p.magnitude < 30f) continue;
+                var go = Koy(world, "Kaya_Kume", p, 1f, 9f, collider: true, force: true);
+                var rb = go.GetComponentInChildren<Renderer>().bounds;
+                float span = Mathf.Max(rb.size.x, rb.size.z, 0.01f);
+                go.transform.localScale = Vector3.one * (RR(6f, 14f) / span);
+                go.name = "KayaKutlesi";
             }
 
             // 3) Seyrek korular (çam + ölü ağaç), arada geçit bırakarak
-            for (int g = 0; g < 11; g++)
+            for (int g = 0; g < 40; g++)
             {
                 var c = Rastgele(inner, 9f);
                 int n = rng.Next(2, 5);
@@ -115,15 +114,15 @@ namespace KulSunagi.Editor
             }
 
             // 4) Kaya kümeleri ve kül kristalleri (parlayan, karanlıkta yön gösteren)
-            for (int i = 0; i < 18; i++) Koy(world, "Kaya_Kume", Rastgele(inner, 2.5f), RR(0.9f, 1.8f), 2.2f, collider: true);
-            for (int i = 0; i < 38; i++)
+            for (int i = 0; i < 66; i++) Koy(world, "Kaya_Kume", Rastgele(inner, 2.5f), RR(0.9f, 1.8f), 2.2f, collider: true);
+            for (int i = 0; i < 140; i++)
             {
                 var p = Rastgele(inner, 1.2f);
                 Koy(world, "Kul_Kristali", p, RR(0.8f, 1.6f), 1.2f, collider: false);
             }
 
             // 5) Mezarlıklar: mezar sıraları, sütunlar, kemikler, ölü ağaç, meşaleler
-            for (int g = 0; g < 5; g++)
+            for (int g = 0; g < 18; g++)
             {
                 var c = Rastgele(inner - 6f, 10f);
                 float rot = RR(0f, 360f);
@@ -147,23 +146,28 @@ namespace KulSunagi.Editor
             }
 
             // 6) Dağınık yıkıntılar ve ayrıntılar
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 30; i++)
             {
                 var p = Rastgele(inner, 3f);
                 Koy(world, "Harabe_Duvar", p, RR(0.9f, 1.3f), 3f, collider: true);
-                if (R01() < 0.6) Mesale(world, p + Daire(3f));
+                if (R01() < 0.35) Mesale(world, p + Daire(3f));
             }
-            for (int i = 0; i < 8; i++) Agac(world, Rastgele(inner, 2f), RR(1f, 1.4f), "Agac_Olu");
-            for (int i = 0; i < 30; i++) Kucuk(world, "Cali", Rastgele(inner, 1.2f), RR(0.7f, 1.2f));
-            for (int i = 0; i < 24; i++) Kucuk(world, "Kemik_Yigini", Rastgele(inner, 0.6f), RR(0.9f, 1.4f));
-            for (int i = 0; i < 5; i++) Koy(world, "Sutun_Kirik", Rastgele(inner, 1.5f), RR(0.9f, 1.3f), 1.2f, collider: true);
+            for (int i = 0; i < 30; i++) Agac(world, Rastgele(inner, 2f), RR(1f, 1.4f), "Agac_Olu");
+            for (int i = 0; i < 110; i++) Kucuk(world, "Cali", Rastgele(inner, 1.2f), RR(0.7f, 1.2f));
+            for (int i = 0; i < 90; i++) Kucuk(world, "Kemik_Yigini", Rastgele(inner, 0.6f), RR(0.9f, 1.4f));
+            for (int i = 0; i < 18; i++) Koy(world, "Sutun_Kirik", Rastgele(inner, 1.5f), RR(0.9f, 1.3f), 1.2f, collider: true);
+
+            // Çarpıştırıcılı her nesne düşmanlar için engel
+            foreach (var go in Placed)
+                if (go != null && go.GetComponentInChildren<Collider>() != null && go.GetComponent<EngelKaydi>() == null)
+                    go.AddComponent<EngelKaydi>();
         }
 
         /// <summary>Zemindeki seyrek kuru otlar ve küçük mor çiçekler (yeşil çimen bıçakları kaldırıldı).</summary>
         public static InstancedScatter.Kind[] OtTurleri() => new[]
         {
-            new InstancedScatter.Kind { mesh = MeshOf("Cimen"), materials = new[] { AssetDatabase.LoadAssetAtPath<Material>($"{Data}/Materials/CimenKuru.mat") }, count = 4500, minScale = 0.45f, maxScale = 0.9f },
-            new InstancedScatter.Kind { mesh = MeshOf("Cicek_Mor"), materials = MaterialsOf("Cicek_Mor"), count = 500, minScale = 0.8f, maxScale = 1.3f },
+            new InstancedScatter.Kind { mesh = MeshOf("Cimen"), materials = new[] { AssetDatabase.LoadAssetAtPath<Material>($"{Data}/Materials/CimenKuru.mat") }, count = 16600, minScale = 0.45f, maxScale = 0.9f },
+            new InstancedScatter.Kind { mesh = MeshOf("Cicek_Mor"), materials = MaterialsOf("Cicek_Mor"), count = 1850, minScale = 0.8f, maxScale = 1.3f },
         };
 
         // ---------- yerleştirme ----------
@@ -252,7 +256,11 @@ namespace KulSunagi.Editor
             if (clearance > 0f) occupied.Add((p, clearance));
             var go = (GameObject)PrefabUtility.InstantiatePrefab(Model(kind));
             go.transform.SetParent(world, false);
-            go.transform.SetPositionAndRotation(new Vector3(p.x, 0f, p.y), Quaternion.Euler(tilt, yaw ?? RR(0f, 360f), 0f));
+            // Araziye oturur: yer yüksekliği, hafif gömme; yüzey normaline en çok 6° yaslanır
+            var n = Vector3.Slerp(Vector3.up, Zemin.Normal(p.x, p.y), 0.5f);
+            if (Vector3.Angle(Vector3.up, n) > 6f) n = Vector3.RotateTowards(Vector3.up, n, 6f * Mathf.Deg2Rad, 0f);
+            var lean = Quaternion.FromToRotation(Vector3.up, n);
+            go.transform.SetPositionAndRotation(new Vector3(p.x, Zemin.Yukseklik(p.x, p.y) - 0.04f * s, p.y), lean * Quaternion.Euler(tilt, yaw ?? RR(0f, 360f), 0f));
             go.transform.localScale = Vector3.one * s;
             if (collider) go.AddComponent<BoxCollider>();
             foreach (var t in go.GetComponentsInChildren<Transform>()) GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);

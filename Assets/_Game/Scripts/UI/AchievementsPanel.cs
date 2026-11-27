@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -29,7 +29,7 @@ namespace KulSunagi
             var bg = UiFactory.Image("BasarimPaneli", parent, new Color(0.02f, 0.03f, 0.05f, 0.85f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             bg.raycastTarget = true;
             root = bg.gameObject;
-            box = UiFactory.Box("Kutu", bg.transform, 0f, 0f, 1040f, 940f);
+            box = UiFactory.Box("Kutu", bg.transform, 0f, 0f, 1040f, 1000f);
             var boxImg = box.gameObject.AddComponent<Image>();
             boxImg.color = new Color(0.07f, 0.072f, 0.09f, 1f);
             boxImg.raycastTarget = true;
@@ -40,8 +40,6 @@ namespace KulSunagi
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -118), new Vector2(0, -90), FontStyle.Normal).color = Muted;
             var close = UiFactory.Button("Kapat", box, "Kapat", 26, Gold, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-130, 26), new Vector2(130, 80));
             close.onClick.AddListener(Close);
-            UiFactory.Text("Ipucu", box, "Esc kapat", 18, TextAnchor.MiddleCenter,
-                new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 88), new Vector2(0, 112), FontStyle.Normal).color = Muted;
             back = new InputAction(binding: "<Keyboard>/escape");
             back.AddBinding("<Gamepad>/buttonEast");
             back.Enable();
@@ -56,15 +54,17 @@ namespace KulSunagi
             list = UiFactory.Rect("Liste", box, Vector2.zero, Vector2.one, new Vector2(32, 130), new Vector2(-32, -134));
             var all = AchievementInfo.All;
             int perCol = (all.Length + 1) / 2;
+            // Liste yüksekliği (kutu 1000 - üst 134 - alt 130) satırlara bölünür; başarım arttıkça satırlar sıkışır
+            float step = Mathf.Min(84f, 736f / perCol);
             for (int i = 0; i < all.Length; i++)
             {
                 var a = all[i];
                 int col = i / perCol, row = i % perCol;
                 bool on = book.IsUnlocked(a);
-                float top = -row * 84f;
+                float top = -row * step;
                 var aMin = new Vector2(col * 0.5f, 1f);
                 var aMax = new Vector2(col * 0.5f + 0.5f, 1f);
-                var bg = UiFactory.Image("B_" + a, list, on ? new Color(Gold.r, Gold.g, Gold.b, 0.09f) : new Color(1f, 1f, 1f, 0.03f), aMin, aMax, new Vector2(6, top - 76), new Vector2(-6, top));
+                var bg = UiFactory.Image("B_" + a, list, on ? new Color(Gold.r, Gold.g, Gold.b, 0.09f) : new Color(1f, 1f, 1f, 0.03f), aMin, aMax, new Vector2(6, top - (step - 8f)), new Vector2(-6, top));
                 var t = bg.transform;
                 UiFactory.Image("Serit", t, on ? Gold : new Color(1f, 1f, 1f, 0.12f), Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(4, 0));
                 var title = UiFactory.Text("Ad", t, AchievementInfo.Title(a), 23, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(18, 0), new Vector2(-130, -4));

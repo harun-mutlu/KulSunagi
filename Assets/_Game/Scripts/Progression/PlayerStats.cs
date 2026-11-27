@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace KulSunagi
 {
-    public enum PassiveId { Guc, Ceviklik, Genislik, SeriEl, Dayaniklilik, Miknatis, Keskinlik, Zirh, Yenilenme, Bilgelik, Talih, Atilganlik, KanEmici, DevAvcisi, Yaylanma, UzunAtlayis }
+    public enum PassiveId { Guc, Ceviklik, Genislik, SeriEl, Dayaniklilik, Miknatis, Keskinlik, Zirh, Yenilenme, Bilgelik, Talih, Atilganlik, KanEmici, DevAvcisi, Yaylanma, UzunAtlayis, OfkeAtesi }
 
     /// <summary>Oyuncunun pasifler, eşyalar, sunak kutsamaları ve kahraman bonusuyla değişen istatistikleri.</summary>
     public sealed class PlayerStats
@@ -52,11 +52,24 @@ namespace KulSunagi
         public float JumpHeightMul { get; private set; } = 1f;
         /// <summary>Havadayken yatay hız çarpanı (Uzun Atlayış): aynı zıplamada daha uzağa gidilir.</summary>
         public float AirSpeedMul { get; private set; } = 1f;
+        /// <summary>Kül Öfkesi dolma hızı çarpanı (Öfke Ateşi).</summary>
+        public float RageGainMul { get; private set; } = 1f;
         /// <summary>Havadayken yapılabilen ek zıplama sayısı (Kanatlı Çizme).</summary>
         public int AirJumps { get; private set; }
         /// <summary>Öldürülen düşmanın patlama şansı (Kor Kalbi).</summary>
         public float KillBlastChance { get; private set; }
         public const float KillBlastRadius = 2.8f, KillBlastDamage = 30f;
+        /// <summary>Kül Öfkesi patlama yarıçapı çarpanı (Kül Muskası).</summary>
+        public float RageRadiusMul { get; private set; } = 1f;
+        /// <summary>Atılmadan hemen sonra eklenen hasar oranı (Gölge Pelerini).</summary>
+        public float PostDashDamage { get; private set; }
+        public const float PostDashWindow = 1.5f;
+        /// <summary>Hasar alınca yakındaki düşmanları yavaşlatma süresi (Buz Kalbi); 0 ise yok.</summary>
+        public float FrostHeartSlow { get; private set; }
+        /// <summary>Kan Taşı: Kan Ayı sürerken hasar artışı (0 = yok).</summary>
+        public float BloodMoonDamage { get; private set; }
+        public const float BloodMoonKillHeal = 1f;
+        public const float FrostHeartRadius = 6f, FrostHeartCooldown = 4f;
         public const int MaxAirJumps = 2;
         /// <summary>Zıplama hızı çarpanı: yükseklik v² ile orantılı olduğundan karekök.</summary>
         public float JumpSpeedMul => (float)Math.Sqrt(JumpHeightMul);
@@ -118,6 +131,7 @@ namespace KulSunagi
             PassiveId.DevAvcisi => 0.12f,
             PassiveId.Yaylanma => 0.15f,
             PassiveId.UzunAtlayis => 0.15f,
+            PassiveId.OfkeAtesi => 0.25f,
             _ => 0.30f,
         };
 
@@ -147,6 +161,7 @@ namespace KulSunagi
                 case PassiveId.DevAvcisi: BigGameDamage += a; break;
                 case PassiveId.Yaylanma: JumpHeightMul += a; break;
                 case PassiveId.UzunAtlayis: AirSpeedMul += a; break;
+                case PassiveId.OfkeAtesi: RageGainMul += a; break;
             }
             return true;
         }
@@ -179,6 +194,10 @@ namespace KulSunagi
                 case ItemId.TitanKemeri: AddDamage(0.08f); AddMaxHealth(10f); break;
                 case ItemId.KorKalbi: KillBlastChance = Math.Min(0.3f, KillBlastChance + 0.10f); break;
                 case ItemId.FirtinaMuhru: AddCooldown(0.10f); AddArea(0.10f); break;
+                case ItemId.KulMuskasi: RageGainMul += 0.15f; RageRadiusMul = Math.Min(1.75f, RageRadiusMul + 0.25f); break;
+                case ItemId.GolgePelerini: PostDashDamage += 0.25f; break;
+                case ItemId.KanTasi: BloodMoonDamage += BloodMoonDamage <= 0f ? 0.3f : 0.15f; break;
+                case ItemId.BuzKalbi: FrostHeartSlow = FrostHeartSlow <= 0f ? 2.5f : FrostHeartSlow + 0.75f; break;
                 case ItemId.KoruyucuKalkan:
                     ShieldInterval = ShieldInterval <= 0f ? ShieldBaseInterval : Math.Max(6f, ShieldInterval - 2f);
                     break;

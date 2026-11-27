@@ -85,13 +85,17 @@ namespace KulSunagi
             float dt = Time.deltaTime;
             var run = RunManager.Instance;
             if (dt <= 0f || run == null) return;
-            var player = run.Player.transform.position + Vector3.up * 1.1f;
+            var player = run.Player.transform.position;
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 var o = live[i];
-                o.t.position += o.velocity * dt;
+                // Mermi araziyi izler: yerden sabit yükseklikte uçar; isabet XZ düzleminde
+                var np = o.t.position + o.velocity * dt;
+                np.y = Zemin.Yukseklik(np.x, np.z) + 1.2f;
+                o.t.position = np;
                 o.life -= dt;
-                bool hit = (o.t.position - player).sqrMagnitude < 0.9f * 0.9f;
+                float hx = np.x - player.x, hz = np.z - player.z;
+                bool hit = hx * hx + hz * hz < 0.9f * 0.9f;
                 if (hit)
                 {
                     run.DamagePlayer(o.damage);

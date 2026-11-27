@@ -12,20 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28ed7ac6d1f209648add254f1d3c55f3, type: 3}
   m_Name: KosuAyarlari
   m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.RunConfig
-  enemyPrefab: {fileID: 728773936614525782, guid: b3f43d1dc7884d94fb99e772828afdf2, type: 3}
-  elitePrefab: {fileID: 5875321040901005048, guid: d9f6daad622079641a83e450847b811d, type: 3}
-  bossPrefab: {fileID: 75835435595505984, guid: e16fec881c641df49ab576c29fb06969, type: 3}
-  roguePrefab: {fileID: 5902406894271556227, guid: 45ff87078723ec14fba0105c4053e607, type: 3}
-  magePrefab: {fileID: 6015354460308527635, guid: 9da895c97a7c59b42ba94b5aef81e6b3, type: 3}
-  spiderPrefab: {fileID: 4427695681688332275, guid: b6b96110464079445b37bb8e1c289f18, type: 3}
-  spiderSmallPrefab: {fileID: 2224917712503508999, guid: 198517bbe4d4de74287f7ec6129eaeb1, type: 3}
-  bugPrefab: {fileID: 4188311189052320509, guid: 53ff5de3cca210547b1333914effb556, type: 3}
-  scorpionPrefab: {fileID: 131053615730212433, guid: 00763445bdaee8f4091a6f0f1f9a7f2a, type: 3}
-  exploderPrefab: {fileID: 276769054986555726, guid: 47ffc5d446d20ed41b6f772085529866, type: 3}
-  shieldPrefab: {fileID: 6727294217035559293, guid: edfd2529d99724948857721cdc581211, type: 3}
-  archerPrefab: {fileID: 6422367985172592874, guid: 730fb1425bc40b14b83a37c69368cbfc, type: 3}
+  enemyPrefab: {fileID: 9030038144841989267, guid: b3f43d1dc7884d94fb99e772828afdf2, type: 3}
+  elitePrefab: {fileID: 4145396184525083507, guid: d9f6daad622079641a83e450847b811d, type: 3}
+  bossPrefab: {fileID: 6755676141580568316, guid: e16fec881c641df49ab576c29fb06969, type: 3}
+  roguePrefab: {fileID: 7511221610082899729, guid: 45ff87078723ec14fba0105c4053e607, type: 3}
+  magePrefab: {fileID: 811790809998873174, guid: 9da895c97a7c59b42ba94b5aef81e6b3, type: 3}
+  spiderPrefab: {fileID: 4627064257780388115, guid: b6b96110464079445b37bb8e1c289f18, type: 3}
+  spiderSmallPrefab: {fileID: 3882779018177554170, guid: 198517bbe4d4de74287f7ec6129eaeb1, type: 3}
+  bugPrefab: {fileID: 3358099340866803055, guid: 53ff5de3cca210547b1333914effb556, type: 3}
+  scorpionPrefab: {fileID: 1650731982402434525, guid: 00763445bdaee8f4091a6f0f1f9a7f2a, type: 3}
+  exploderPrefab: {fileID: 3753994463996166180, guid: 47ffc5d446d20ed41b6f772085529866, type: 3}
+  shieldPrefab: {fileID: 4340448237559507615, guid: edfd2529d99724948857721cdc581211, type: 3}
+  archerPrefab: {fileID: 1036909053248370729, guid: 730fb1425bc40b14b83a37c69368cbfc, type: 3}
   dragonPrefab: {fileID: 6921415175211060096, guid: 8c516db7040253a4c8a0f2863dd47f01, type: 3}
-  knightPrefab: {fileID: 7230903321059740150, guid: 136c655e06d36c6408c91786883d0db9, type: 3}
+  knightPrefab: {fileID: 5048869895587434957, guid: 136c655e06d36c6408c91786883d0db9, type: 3}
+  houndPrefab: {fileID: 4305359920625108409, guid: b750cebc6af23fa4a93159c8d156199e, type: 3}
   titleFont: {fileID: 12800000, guid: cb7bd878c360e9f4a82a8216d03e3183, type: 3}
   bodyFont: {fileID: 12800000, guid: 7b5c163cf6ab76f48a3cc0cbed8cbaf6, type: 3}
   cardFill: {fileID: 21300000, guid: ca79cdabbfafd594cb7b1d2a93743abd, type: 3}
@@ -44,6 +45,8 @@ MonoBehaviour:
   - {fileID: 21300000, guid: a2f842fb36f1e06448d4952b3e6a7f67, type: 3}
   - {fileID: 21300000, guid: fdb75b5f02076f04d92269ac3e301f4a, type: 3}
   - {fileID: 21300000, guid: 9f6a2683313080640b7a97e272f70b29, type: 3}
+  - {fileID: 21300000, guid: 824c02a558c5285489a3500f6c6be50c, type: 3}
+  - {fileID: 21300000, guid: 8c8ff58e16f6bdf42b9f431413be05b2, type: 3}
   passiveIcons:
   - {fileID: 21300000, guid: 71161d8cc0ddcb6438e7b502c18dde22, type: 3}
   - {fileID: 21300000, guid: 1fb39fb9067d2614dbd403b017115278, type: 3}
@@ -61,6 +64,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 4b3911b98ce68db40bae5f6c16db8613, type: 3}
   - {fileID: 21300000, guid: f1e2758124bbff749ae8914e7ab99a93, type: 3}
   - {fileID: 21300000, guid: 49a6b4c7278be1b40829743fdb07d498, type: 3}
+  - {fileID: 21300000, guid: 061d37ac01fe5d64cbd403fcf698b8f9, type: 3}
   healIcon: {fileID: 21300000, guid: 3b49deaa62a05314b871f0ada8780c8c, type: 3}
   itemIcons:
   - {fileID: 21300000, guid: 47ff460efbe6100478f12ccedffab97c, type: 3}
@@ -87,6 +91,10 @@ MonoBehaviour:
   - {fileID: 21300000, guid: a617de1de20839a46aab3a667ed8333a, type: 3}
   - {fileID: 21300000, guid: 5ab358e72e9bcb84cbe27ed09968823c, type: 3}
   - {fileID: 21300000, guid: b512222085340c34585a6ec77ceafc4a, type: 3}
+  - {fileID: 21300000, guid: dec04be2b62c7f845a334e250850f329, type: 3}
+  - {fileID: 21300000, guid: cd721bc1bfacea94b80dd58ab32edada, type: 3}
+  - {fileID: 21300000, guid: eb2ea2ea67160774f9fa3e1211dcfdfb, type: 3}
+  - {fileID: 21300000, guid: b15feb2492784e94c8b0a03dd6ea1536, type: 3}
   boonIcons:
   - {fileID: 21300000, guid: 71161d8cc0ddcb6438e7b502c18dde22, type: 3}
   - {fileID: 21300000, guid: 5f83abe548a8583459cee4223ec690b0, type: 3}
@@ -104,7 +112,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 5a170d9422b11d943bc53ae57a45ab45, type: 3}
   - {fileID: 21300000, guid: 9c7f15fd2eb15f8409ef62f694184183, type: 3}
   - {fileID: 21300000, guid: 9b6e570d639c89a44b128b73abe13928, type: 3}
-  chestPrefab: {fileID: 8426574250312840803, guid: 97c34e207e6fd9543a073847a15db625, type: 3}
+  chestPrefab: {fileID: 6807136016270972181, guid: 97c34e207e6fd9543a073847a15db625, type: 3}
   axeMesh: {fileID: 5977950904081267777, guid: 64a985cc22079a94293102ff1d8cd8cf, type: 3}
   axeMaterials:
   - {fileID: 2100000, guid: 675ede9646614b44a8ee5acf27421ea6, type: 2}

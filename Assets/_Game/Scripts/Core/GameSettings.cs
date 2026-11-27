@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace KulSunagi
 {
@@ -8,12 +8,24 @@ namespace KulSunagi
         public static float MasterVolume = 0.8f, MusicVolume = 0.7f, SfxVolume = 0.8f;
         /// <summary>0 kapalı, 1 az, 2 normal.</summary>
         public static int Shake = 2;
-        /// <summary>Kalite seviyesi: 0 düşük, 1 yüksek.</summary>
-        public static int Graphics = 1;
+        /// <summary>Grafik kalitesi (<see cref="KaliteSeviyesi"/>): 0 düşük … 3 ultra.</summary>
+        public static int Graphics = (int)KaliteSeviyesi.Ultra;
         public static bool DamageNumbers = true, Minimap = true, Fullscreen = true, VSync = true, ShowFps;
 
         public static readonly string[] ShakeNames = { "Kapalı", "Az", "Normal" };
-        public static readonly string[] GraphicsNames = { "Düşük", "Yüksek" };
+        public static readonly string[] GraphicsNames = { "Düşük", "Orta", "Yüksek", "Ultra" };
+
+        /// <summary>Kayıtlı grafik değeri: yeni kayıt varsa o (sınırlanmış), yoksa eski iki seçenekli kayıttan (0 → Düşük, diğerleri → Ultra).</summary>
+        public static int MigrateGraphics(int? saved, int? legacy)
+        {
+            if (saved.HasValue) return Mathf.Clamp(saved.Value, 0, (int)KaliteSeviyesi.Ultra);
+            return legacy.HasValue && legacy.Value == 0 ? (int)KaliteSeviyesi.Dusuk : (int)KaliteSeviyesi.Ultra;
+        }
+
+        /// <summary>Unity kalite profili: Düşük hafif (Mobile) profili, diğerleri PC profili.</summary>
+        public static int QualityLevelFor(KaliteSeviyesi k) => k == KaliteSeviyesi.Dusuk ? 0 : 1;
+
+        public static KaliteSeviyesi Quality => (KaliteSeviyesi)Mathf.Clamp(Graphics, 0, (int)KaliteSeviyesi.Ultra);
 
         public static float ShakeScale => Shake <= 0 ? 0f : Shake == 1 ? 0.45f : 1f;
 
@@ -33,7 +45,8 @@ namespace KulSunagi
             MusicVolume = PlayerPrefs.GetFloat("Ayar.Muzik", MusicVolume);
             SfxVolume = PlayerPrefs.GetFloat("Ayar.Efekt", SfxVolume);
             Shake = PlayerPrefs.GetInt("Ayar.Sarsinti", Shake);
-            Graphics = PlayerPrefs.GetInt("Ayar.Grafik", Graphics);
+            Graphics = MigrateGraphics(PlayerPrefs.HasKey("Ayar.Grafik2") ? PlayerPrefs.GetInt("Ayar.Grafik2") : (int?)null,
+                                       PlayerPrefs.HasKey("Ayar.Grafik") ? PlayerPrefs.GetInt("Ayar.Grafik") : (int?)null);
             DamageNumbers = PlayerPrefs.GetInt("Ayar.HasarSayilari", 1) == 1;
             Minimap = PlayerPrefs.GetInt("Ayar.MiniHarita", 1) == 1;
             Fullscreen = PlayerPrefs.GetInt("Ayar.TamEkran", 1) == 1;
@@ -47,7 +60,7 @@ namespace KulSunagi
             PlayerPrefs.SetFloat("Ayar.Muzik", MusicVolume);
             PlayerPrefs.SetFloat("Ayar.Efekt", SfxVolume);
             PlayerPrefs.SetInt("Ayar.Sarsinti", Shake);
-            PlayerPrefs.SetInt("Ayar.Grafik", Graphics);
+            PlayerPrefs.SetInt("Ayar.Grafik2", Graphics);
             PlayerPrefs.SetInt("Ayar.HasarSayilari", DamageNumbers ? 1 : 0);
             PlayerPrefs.SetInt("Ayar.MiniHarita", Minimap ? 1 : 0);
             PlayerPrefs.SetInt("Ayar.TamEkran", Fullscreen ? 1 : 0);
@@ -59,8 +72,9 @@ namespace KulSunagi
         public static void Apply()
         {
             AudioListener.volume = MasterVolume;
-            int q = Mathf.Clamp(Graphics, 0, QualitySettings.names.Length - 1);
+            int q = Mathf.Clamp(QualityLevelFor(Quality), 0, QualitySettings.names.Length - 1);
             if (QualitySettings.GetQualityLevel() != q) QualitySettings.SetQualityLevel(q, true);
+            GorselYoneticisi.Uygula(Quality);
             QualitySettings.vSyncCount = VSync ? 1 : 0;
             Application.targetFrameRate = VSync ? -1 : 240;
 #if !UNITY_EDITOR

@@ -115,17 +115,20 @@ namespace KulSunagi
 
         public void Burst(Vector3 pos, Color color, int count)
         {
+            pos = Zemin.EfektNoktasi(pos);
             chunks.Emit(new ParticleSystem.EmitParams { position = pos, startColor = color, applyShapeToPosition = true }, count);
         }
 
         public void Sparks(Vector3 pos, Color color, int count)
         {
+            pos = Zemin.EfektNoktasi(pos);
             sparks.Emit(new ParticleSystem.EmitParams { position = pos, startColor = color, applyShapeToPosition = true }, count);
         }
 
         /// <summary>Çember çevresine kıvılcım dizer (dalga kenarı hissi).</summary>
         public void SparkCircle(Vector3 center, float radius, Color color, int count)
         {
+            center = Zemin.EfektNoktasi(center);
             for (int i = 0; i < count; i++)
             {
                 float a = i * Mathf.PI * 2f / count;
@@ -138,7 +141,12 @@ namespace KulSunagi
         public void Ring(Vector3 pos, float radius, Color color, float life, float startRadius = 0.4f, bool unscaled = false)
         {
             var ring = ringPool.Count > 0 ? ringPool.Pop() : CreateRing();
-            ring.t.position = pos;
+            // Yer halkası: araziye oturur, halka çapındaki ortalama eğime yaslanır
+            float g = Zemin.Yukseklik(pos.x, pos.z);
+            float ofs = Mathf.Clamp(pos.y >= g - 0.01f ? pos.y - g : pos.y, 0.05f, 1.5f);
+            var n = Zemin.Normal(pos.x, pos.z, Mathf.Clamp(radius * 0.6f, 0.5f, 8f));
+            float lift = ofs + radius * Mathf.Sqrt(Mathf.Max(0f, 1f - n.y * n.y)) * 0.25f;
+            ring.t.SetPositionAndRotation(new Vector3(pos.x, g + lift, pos.z), Quaternion.FromToRotation(Vector3.up, n));
             ring.time = 0f;
             ring.life = life;
             ring.from = startRadius;
@@ -153,7 +161,7 @@ namespace KulSunagi
         public void LightFlash(Vector3 pos, Color color, float intensity, float range, float life)
         {
             var f = flashPool.Count > 0 ? flashPool.Pop() : CreateFlash();
-            f.light.transform.position = pos;
+            f.light.transform.position = Zemin.EfektNoktasi(pos);
             f.light.color = color;
             f.light.range = range;
             f.light.intensity = intensity;

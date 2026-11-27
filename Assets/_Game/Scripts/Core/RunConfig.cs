@@ -7,9 +7,9 @@ namespace KulSunagi
     public sealed class RunConfig : ScriptableObject
     {
         /// <summary>Zemin ve dış süsleme için yarım genişlik.</summary>
-        public const float MapHalf = 110f;
+        public const float MapHalf = Zemin.HaritaYarisi;
         /// <summary>Oynanabilir dairesel alanın yarıçapı; kayalıklar bunun hemen dışında.</summary>
-        public const float ArenaRadius = 78f;
+        public const float ArenaRadius = Zemin.OynanisYaricapi;
 
         public GameObject enemyPrefab;
         public GameObject elitePrefab;
@@ -24,6 +24,8 @@ namespace KulSunagi
         public GameObject exploderPrefab, shieldPrefab, archerPrefab;
         public GameObject dragonPrefab;
         public GameObject knightPrefab;
+        /// <summary>Kül Tazısı (elit); yoksa Ruh Ayısı.</summary>
+        public GameObject houndPrefab;
 
         [Header("Arayüz")]
         public Font titleFont;
@@ -77,6 +79,8 @@ namespace KulSunagi
             EnemyKind.Archer => archerPrefab != null ? archerPrefab : roguePrefab,
             EnemyKind.Dragon => dragonPrefab != null ? dragonPrefab : bossPrefab,
             EnemyKind.Knight => knightPrefab != null ? knightPrefab : elitePrefab,
+            EnemyKind.Hound => houndPrefab != null ? houndPrefab : elitePrefab,
+
             _ => bugPrefab,
         };
 
