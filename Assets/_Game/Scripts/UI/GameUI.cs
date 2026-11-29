@@ -88,7 +88,6 @@ namespace KulSunagi
         readonly List<Card> cards = new List<Card>();
         InputAction pick1, pick2, pick3, restart;
         float flash, hpLagValue = 1f;
-        Coroutine bannerRoutine;
 
         void Awake()
         {
@@ -201,7 +200,6 @@ namespace KulSunagi
             {
                 if (stats.IsOpen) stats.Close();
                 var col = src == ChoiceSource.Altar ? AltarPurple : Gold;
-                Banner(src switch { ChoiceSource.Altar => "SUNAK KUTSAMASI!", ChoiceSource.Treasure => "HAZİNE!", _ => "SEVİYE ATLADIN!" }, col, 1.1f);
                 var fx = Effects.Instance;
                 var p = run.Player.transform.position;
                 if (fx)
@@ -237,7 +235,7 @@ namespace KulSunagi
             if (EnemyManager.Instance != null)
                 EnemyManager.Instance.SwarmWarning += (where, count) =>
                 {
-                    Banner($"SÜRÜ {where.ToUpperInvariant()} GELİYOR", new Color(1f, 0.42f, 0.3f), 2.2f, pulse: true);
+                    Banner(SwarmSchedule.Uyari, new Color(1f, 0.42f, 0.3f), 2.2f, pulse: true);
                     GameAudio.Play("boss_warning", 0.55f, 0f, 1f, 1.35f);
                     FollowCamera.Shake(0.2f);
                 };
@@ -245,7 +243,7 @@ namespace KulSunagi
             var boss = BossDirector.Instance;
             if (boss != null)
             {
-                boss.WarningStarted += () => Banner($"{boss.CurrentName.ToUpper()} UYANIYOR!", boss.CurrentKind == BossKind.KulEjderhasi ? new Color(1f, 0.5f, 0.12f) : new Color(1f, 0.3f, 0.25f), BossDirector.WarningTime, pulse: true);
+                boss.WarningStarted += () => Banner($"{boss.CurrentName.ToUpper()} UYANIYOR!", boss.CurrentKind == BossKind.KulEjderhasi ? new Color(1f, 0.5f, 0.12f) : new Color(1f, 0.3f, 0.25f), BossDirector.WarningTime, pulse: true, acil: true);
                 boss.BossArrived += () =>
                 {
                     bool dragon = boss.CurrentKind == BossKind.KulEjderhasi;
@@ -298,6 +296,7 @@ namespace KulSunagi
         {
             var run = RunManager.Instance;
             if (run == null) return;
+            BantGuncelle();
             float udt = Time.unscaledDeltaTime;
             settings.Update();
             shop.Update();
@@ -627,26 +626,62 @@ namespace KulSunagi
         void OnTrialEnd(bool won) => Banner(won ? "MEYDAN OKUMAYI KAZANDIN, ÖDÜL İKİ KAT!" : "MEYDAN OKUMAYI KAYBETTİN", won ? new Color(1f, 0.85f, 0.4f) : new Color(0.7f, 0.7f, 0.75f), 1.6f);
         void OnWind(string where) => Banner($"AYAZ RÜZGÂRI {where.ToUpperInvariant()} ESİYOR", new Color(0.7f, 0.88f, 1f), 1.6f);
 
-        void Banner(string text, Color color, float hold, bool pulse = false)
+        sealed class BantYazisi
         {
-            if (RunManager.Instance != null && RunManager.Instance.IsOver) return;
-            if (bannerRoutine != null) StopCoroutine(bannerRoutine);
-            bannerRoutine = StartCoroutine(BannerRoutine(text, color, hold, pulse));
+            public string text; public Color color; public bool pulse;
+            public override bool Equals(object o) => o is BantYazisi b && b.text == text;
+            public override int GetHashCode() => text.GetHashCode();
         }
 
-        IEnumerator BannerRoutine(string text, Color color, float hold, bool pulse)
+        readonly BantKuyrugu<BantYazisi> bantlar = new BantKuyrugu<BantYazisi>();
+        float bantYas;
+
+        /// <summary>Ekrana yazı: sıraya girer, her yazı en az 3 sn okunur, sonraki onun bitmesini bekler.</summary>
+        void Banner(string text, Color color, float hold, bool pulse = false, bool acil = false)
         {
-            bannerText.text = text;
-            bannerText.color = color;
-            bannerRt.gameObject.SetActive(true);
-            yield return Tween(0.25f, t => { bannerGroup.alpha = t; bannerRt.localScale = Vector3.one * Mathf.LerpUnclamped(2.2f, 1f, EaseOutBack(t)); });
-            for (float t = 0f; t < hold; t += Time.unscaledDeltaTime)
+            if (RunManager.Instance != null && RunManager.Instance.IsOver) return;
+            bantlar.Ekle(new BantYazisi { text = text, color = color, pulse = pulse }, Mathf.Max(BantKuyrugu<BantYazisi>.EnAz, hold) + BantGiris + BantCikis, acil);
+        }
+
+        const float BantGiris = 0.25f, BantCikis = 0.3f;
+
+        /// <summary>Her kare: duraklama ve kart seçiminde süre işlemez (yazı okunmadan geçmesin).</summary>
+        void BantGuncelle()
+        {
+            var run = RunManager.Instance;
+            if (run != null && run.IsOver) { bantlar.Temizle(); bannerRt.gameObject.SetActive(false); return; }
+            bool durdu = Time.timeScale <= 0f || (run != null && (run.IsChoosing || run.IsPaused));
+            var b = bantlar.Ilerlet(durdu ? 0f : Time.unscaledDeltaTime);
+            // Kart ekranı ve duraklamada gizli bekler (başlığın üstüne binmesin), sonra kaldığı yerden sürer
+            bool goster = b != null && !durdu;
+            if (bannerRt.gameObject.activeSelf != goster) bannerRt.gameObject.SetActive(goster);
+            if (b == null) return;
+            if (bantlar.YeniBasladi)
             {
-                if (pulse) bannerRt.localScale = Vector3.one * (1f + Mathf.Sin(t * 10f) * 0.04f);
-                yield return null;
+                bannerText.text = b.text;
+                bannerText.color = b.color;
+                bantYas = 0f;
             }
-            yield return Tween(0.3f, t => { bannerGroup.alpha = 1f - t; bannerRt.localScale = Vector3.one * (1f + t * 0.15f); });
-            bannerRt.gameObject.SetActive(false);
+            if (!goster) return;
+            if (!durdu) bantYas += Time.unscaledDeltaTime;
+            float kalan = bantlar.Kalan;
+            if (bantYas < BantGiris)
+            {
+                float t = bantYas / BantGiris;
+                bannerGroup.alpha = t;
+                bannerRt.localScale = Vector3.one * Mathf.LerpUnclamped(1.25f, 1f, EaseOutBack(t));
+            }
+            else if (kalan < BantCikis)
+            {
+                float t = 1f - Mathf.Clamp01(kalan / BantCikis);
+                bannerGroup.alpha = 1f - t;
+                bannerRt.localScale = Vector3.one * (1f + t * 0.06f);
+            }
+            else
+            {
+                bannerGroup.alpha = 1f;
+                bannerRt.localScale = Vector3.one * (b.pulse ? 1f + Mathf.Sin(bantYas * 8f) * 0.02f : 1f);
+            }
         }
 
         static IEnumerator PopIn(RectTransform rt, float d)
@@ -881,7 +916,7 @@ namespace KulSunagi
             var run = RunManager.Instance;
             if (stats.IsOpen) stats.Close();
             pausePanel.SetActive(false);
-            if (bannerRoutine != null) { StopCoroutine(bannerRoutine); bannerRoutine = null; }
+            bantlar.Temizle();
             bannerRt.gameObject.SetActive(false);
             bool endless = run.Mode == RunMode.Sonsuz;
             endTitle.text = won ? "ZAFER!" : endless ? (run.NewRecord ? "YENİ REKOR!" : "Öldün") : "Öldün";
@@ -1065,13 +1100,16 @@ namespace KulSunagi
 
             root = canvas0;
             // Bant (seviye atlama, boss uyarısı)
-            bannerRt = UiFactory.Rect("Bant", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-800, 170), new Vector2(800, 270));
+            bannerRt = UiFactory.Rect("Bant", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-620, 200), new Vector2(620, 270));
             bannerGroup = bannerRt.gameObject.AddComponent<CanvasGroup>();
             bannerGroup.blocksRaycasts = false;
-            bannerText = UiFactory.Text("Yazi", bannerRt, "", 70, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bannerText = UiFactory.Text("Yazi", bannerRt, "", 34, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bannerText.resizeTextForBestFit = true;
+            bannerText.resizeTextMinSize = 20;
+            bannerText.resizeTextMaxSize = 34;
             var bo = bannerText.gameObject.AddComponent<Outline>();
             bo.effectColor = new Color(0, 0, 0, 0.8f);
-            bo.effectDistance = new Vector2(3, -3);
+            bo.effectDistance = new Vector2(2, -2);
             bannerRt.gameObject.SetActive(false);
 
             BuildChoicePanel(root);
@@ -1142,7 +1180,7 @@ namespace KulSunagi
             bg.raycastTarget = true;
             choicePanel = bg.gameObject;
             choiceGroup = choicePanel.AddComponent<CanvasGroup>();
-            choiceTitle = UiFactory.Title("Baslik", bg.transform, "Seviye atladın!", 64, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 280), new Vector2(600, 370));
+            choiceTitle = UiFactory.Title("Baslik", bg.transform, "Seviye atladın!", 52, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 280), new Vector2(600, 370));
             choiceTitle.color = Gold;
             choiceTitleRt = choiceTitle.rectTransform;
             choiceSub = UiFactory.Text("Alt", bg.transform, "Bir güçlendirme seç", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 245), new Vector2(600, 280), FontStyle.Normal);
@@ -1274,7 +1312,7 @@ namespace KulSunagi
             var bg = UiFactory.Image("DuraklatPaneli", root, new Color(0.04f, 0.055f, 0.08f, 0.75f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             bg.raycastTarget = true;
             pausePanel = bg.gameObject;
-            var pt = UiFactory.Title("Baslik", bg.transform, "DURAKLATILDI", 64, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 110), new Vector2(600, 200));
+            var pt = UiFactory.Title("Baslik", bg.transform, "DURAKLATILDI", 52, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 110), new Vector2(600, 200));
             pt.color = Gold;
             var c = new Vector2(0.5f, 0.5f);
             var b = UiFactory.Button("Devam", bg.transform, "Devam (P)", 28, Accent, c, c, new Vector2(-170, 30), new Vector2(170, 90));
@@ -1298,7 +1336,7 @@ namespace KulSunagi
             bg.raycastTarget = true;
             revivePanel = bg.gameObject;
             var c = new Vector2(0.5f, 0.5f);
-            var t = UiFactory.Title("Baslik", bg.transform, "DÜŞTÜN", 72, TextAnchor.MiddleCenter, c, c, new Vector2(-600, 100), new Vector2(600, 200));
+            var t = UiFactory.Title("Baslik", bg.transform, "DÜŞTÜN", 58, TextAnchor.MiddleCenter, c, c, new Vector2(-600, 100), new Vector2(600, 200));
             t.color = KulShopPanel.Ember;
             var b = UiFactory.Button("Diril", bg.transform, DeathRules.ReviveLabel(1), 30, Gold, c, c, new Vector2(-220, 10), new Vector2(220, 76));
             reviveLabel = b.GetComponentInChildren<Text>();
@@ -1315,7 +1353,7 @@ namespace KulSunagi
             var bg = UiFactory.Image("SonPaneli", root, new Color(0.04f, 0.055f, 0.08f, 0.85f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             bg.raycastTarget = true;
             endPanel = bg.gameObject;
-            endTitle = UiFactory.Text("Baslik", bg.transform, "", 72, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 250), new Vector2(600, 350));
+            endTitle = UiFactory.Text("Baslik", bg.transform, "", 60, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, 250), new Vector2(600, 350));
             endSummary = UiFactory.Text("Ozet", bg.transform, "", 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-800, 135), new Vector2(800, 245), FontStyle.Normal);
             endSummary.color = Muted;
             endDamage = UiFactory.Rect("Hasar", bg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-400, -175), new Vector2(400, 125));

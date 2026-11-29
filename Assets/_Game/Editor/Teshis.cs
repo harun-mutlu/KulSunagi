@@ -1545,6 +1545,17 @@ namespace KulSunagi.Editor
 
         public static string OfkePatlat() { if (KulOfkesi.Instance) KulOfkesi.Instance.BotTrigger = true; return "patlatıldı"; }
 
+        /// <summary>Play: ruh yazısı ve hemen ardından sürü uyarısı gönderir (sıra denetimi).</summary>
+        public static string BantDene()
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            if (ui == null) return "arayüz yok";
+            var m = typeof(GameUI).GetMethod("Banner", BindingFlags.NonPublic | BindingFlags.Instance);
+            m.Invoke(ui, new object[] { "HIZ LÜTFU: 30 SN BOYUNCA %25 DAHA HIZLI KOŞARSIN", new Color(0.5f, 1f, 0.9f), 1.6f, false, false });
+            m.Invoke(ui, new object[] { SwarmSchedule.Uyari, new Color(1f, 0.42f, 0.3f), 2.2f, true, false });
+            return "iki yazı sırada";
+        }
+
         public static string SesiKapat() { EditorUtility.audioMasterMute = true; return "Editör sesi kapalı."; }
 
         /// <summary>Açık sahneleri ve varlıkları kaydeder, sonra editörü kapatır (oynatma sırasında çalışmaz).</summary>

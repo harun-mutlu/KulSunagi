@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace KulSunagi
 {
@@ -35,6 +35,8 @@ namespace KulSunagi
         public static float SpawnMul(Zorluk z, float t) => Ramp(spawn0, spawn15, z, t);
         /// <summary>Elitler arası süre çarpanı (küçük = sık).</summary>
         public static float EliteIntervalMul(Zorluk z) => elite[I(z)];
+        /// <summary>İlk elitin geldiği saniye (sonrakiler gibi zorlukla çarpılır).</summary>
+        public static float IlkElit(Zorluk z) => (float)Math.Round(60f * elite[I(z)], 2);
         public static int ExtraAffixes(Zorluk z) => affix[I(z)];
         public static float KulMul(Zorluk z) => kul[I(z)];
         public static string Ad(Zorluk z) => ad[I(z)];

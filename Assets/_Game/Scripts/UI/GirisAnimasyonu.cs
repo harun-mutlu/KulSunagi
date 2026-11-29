@@ -66,7 +66,7 @@ namespace KulSunagi
         {
             var r = UiFactory.Rect("GirisAnimasyonu", parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             root = r.gameObject;
-            number = UiFactory.Title("Sayi", r, "", 190, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, -40), new Vector2(600, 260));
+            number = UiFactory.Title("Sayi", r, "", 120, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-600, -40), new Vector2(600, 260));
             number.horizontalOverflow = HorizontalWrapMode.Overflow;
             number.verticalOverflow = VerticalWrapMode.Overflow;
             numberRt = number.rectTransform;

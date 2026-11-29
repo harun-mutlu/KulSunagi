@@ -99,6 +99,7 @@ namespace KulSunagi
         readonly SpawnAccumulator spawner = new SpawnAccumulator();
         readonly System.Random affixRng = new System.Random();
         float nextElite = EliteInterval;
+        bool ilkElitAyarli;
         Transform root;
         int swarmIndex;
         bool swarmWarned;
@@ -196,6 +197,7 @@ namespace KulSunagi
                         Spawn(EnemyKind.Bug, first.transform.position + new Vector3(off.x, 0f, off.y));
                     }
             }
+            if (!ilkElitAyarli) { ilkElitAyarli = true; nextElite = ZorlukKurallari.IlkElit(run.Difficulty); }
             if (phase == SpawnPhase.ElitesOnly && nextElite > run.Elapsed + SpawnSchedule.EliteWindowInterval)
                 nextElite = run.Elapsed + 2f; // elit dönemi başladı: ilk elit hemen
             if ((phase == SpawnPhase.Normal || phase == SpawnPhase.ElitesOnly) && run.Elapsed >= nextElite)

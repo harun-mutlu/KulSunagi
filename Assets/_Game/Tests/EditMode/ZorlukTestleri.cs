@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using NUnit.Framework;
 
@@ -17,6 +17,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual(new[] { 0.75f, 1f, 1.15f, 1.3f }, Each(z => ZorlukKurallari.SpawnMul(z, 0f)), "başlangıç kalabalığı");
             Assert.AreEqual(new[] { 0.75f, 1f, 1.5f, 2f }, Each(z => ZorlukKurallari.SpawnMul(z, 900f)), "15. dakika kalabalığı");
             Assert.AreEqual(new[] { 1.3f, 1f, 0.75f, 0.55f }, Each(ZorlukKurallari.EliteIntervalMul));
+            Assert.AreEqual(new[] { 78f, 60f, 45f, 33f }, Each(ZorlukKurallari.IlkElit), "ilk elit de zorlukla gelir");
             Assert.AreEqual(new[] { 0, 0, 1, 2 }, Each(ZorlukKurallari.ExtraAffixes));
             Assert.AreEqual(new[] { 0.6f, 1f, 1.5f, 2.2f }, Each(ZorlukKurallari.KulMul));
             Assert.AreEqual("Kâbus", ZorlukKurallari.Ad(Zorluk.Kabus));

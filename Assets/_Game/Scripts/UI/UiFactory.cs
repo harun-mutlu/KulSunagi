@@ -80,7 +80,23 @@ namespace KulSunagi
             var t = Text("Yazi", img.transform, label, size, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(10, 6), new Vector2(-10, -6));
             t.color = new Color(0.1f, 0.06f, 0.02f);
             Object.Destroy(t.GetComponent<Shadow>());
+            Bicimle(img);
             return b;
+        }
+
+        /// <summary>Düğme görünümü: üstten aşağı koyulaşan renk, koyu kenar, alt gölge, üstüne gelince hafif büyüme.</summary>
+        public static void Bicimle(Image img)
+        {
+            // Geçiş rengi düğme rengiyle çarpılır: düğmenin rengini sonradan değiştiren kod bozulmaz
+            var g = img.gameObject.AddComponent<UiGradient>();
+            g.Set(Color.white, new Color(0.68f, 0.68f, 0.68f, 1f));
+            var kenar = img.gameObject.AddComponent<Outline>();
+            kenar.effectColor = new Color(0.05f, 0.03f, 0.02f, 0.85f);
+            kenar.effectDistance = new Vector2(2f, -2f);
+            var golge = img.gameObject.AddComponent<Shadow>();
+            golge.effectColor = new Color(0f, 0f, 0f, 0.45f);
+            golge.effectDistance = new Vector2(0f, -5f);
+            img.gameObject.AddComponent<DugmeEfekti>();
         }
 
         /// <summary>Sprite'lı görüntü; dokuz dilimli sprite'lar (kart çerçeveleri) için sliced=true.</summary>

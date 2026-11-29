@@ -122,6 +122,9 @@ namespace KulSunagi
             _ => EnemyKind.Spider,
         };
 
+        /// <summary>Sürü uyarısı (yön yazılmaz).</summary>
+        public const string Uyari = "SÜRÜ GELİYOR";
+
         /// <summary>Ekrana göre yön (x sağ, y yukarı).</summary>
         public static string DirectionName(float x, float y) => Math.Abs(x) > Math.Abs(y)
             ? (x > 0f ? "sağdan" : "soldan")
