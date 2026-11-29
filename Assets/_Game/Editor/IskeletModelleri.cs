@@ -22,6 +22,16 @@ namespace KulSunagi.Editor
 
         static readonly string[] MumyaDongu = { "Kos", "Yuru", "Kos2", "Durus", "Tetik", "Dinle" };
 
+        /// <summary>Klip adı → kök dönüş düzeltmesi (derece), gövde ileri baksın diye (DusmanOlcum.KosuYonuEdit ile ölçüldü).</summary>
+        internal static readonly Dictionary<string, float> KokDuzelt = new Dictionary<string, float> { { "Jog_Fwd_Loop", 27f } };
+
+        /// <summary>Yalnız UAL animasyon dosyasının klip ayarlarını yeniden uygular (kök düzeltmesi değişince).</summary>
+        public static string UalYenidenAl()
+        {
+            InsanAyarla(Ual, true, n => n.EndsWith("_Loop") || n.Contains("Idle"));
+            return "UAL klipleri yeniden içe alındı";
+        }
+
         static void InsanAyarla(string fbx, bool anim, System.Func<string, bool> loop)
         {
             var imp = (ModelImporter)AssetImporter.GetAtPath(fbx);
@@ -41,6 +51,8 @@ namespace KulSunagi.Editor
                 c.keepOriginalPositionY = false;
                 c.heightFromFeet = true;
                 c.keepOriginalPositionXZ = false;
+                // UAL koşusunda gövde (kalça ve omuz) ileri yöne göre ~27° sağa dönük kalıyor: karakter yan koşuyor görünüyordu
+                if (KokDuzelt.TryGetValue(n, out var d)) c.rotationOffset = d;
             }
             imp.clipAnimations = clips;
             imp.SaveAndReimport();
@@ -194,8 +206,8 @@ namespace KulSunagi.Editor
         }
 
         public static Vector3 KilicKonum = new Vector3(0f, -1.25f, 0f), KilicAci = new Vector3(90f, 0f, 0f);
-        public static Vector3 KalkanKonum = Vector3.zero, KalkanAci = Vector3.zero;
-        public static Vector3 OkKonum = Vector3.zero, OkAci = Vector3.zero;
+        public static Vector3 KalkanKonum = Vector3.zero, KalkanAci = new Vector3(37f, 170f, 147f);
+        public static Vector3 OkKonum = Vector3.zero, OkAci = new Vector3(316f, 111f, 226f);
 
         /// <summary>Sadece Kemik Lordu prefabını yeniden kurar (kılıç tutuşunu denemek için).</summary>
         public static string LordKur()

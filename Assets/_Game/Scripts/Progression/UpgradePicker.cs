@@ -163,7 +163,7 @@ namespace KulSunagi
             {
                 PassiveId.Guc => $"+%{pct} hasar",
                 PassiveId.Ceviklik => $"+%{pct} hareket hızı",
-                PassiveId.Genislik => $"+%{pct} skill alanı",
+                PassiveId.Genislik => $"+%{pct} silah alanı",
                 PassiveId.SeriEl => $"-%{pct} bekleme süresi",
                 PassiveId.Dayaniklilik => $"+{(int)Math.Round(a)} maks can",
                 PassiveId.Keskinlik => $"+%{pct} kritik şansı",
@@ -185,8 +185,8 @@ namespace KulSunagi
         {
             UpgradeKind.Heal => "Tek kullanımlık",
             UpgradeKind.Evolution => "Silah evrimi",
-            UpgradeKind.Skill => CurrentLevel == 0 ? (TargetLevel > 1 ? $"Yeni skill! · seviye {TargetLevel}" : "Yeni skill!") : $"Skill · seviye {CurrentLevel} → {TargetLevel}",
-            _ => CurrentLevel == 0 ? "Yeni pasif" : $"Pasif · seviye {CurrentLevel} → {CurrentLevel + 1}",
+            UpgradeKind.Skill => CurrentLevel == 0 ? (TargetLevel > 1 ? $"Yeni silah, seviye {TargetLevel}" : "Yeni silah") : $"Silah, seviye {CurrentLevel} → {TargetLevel}",
+            _ => CurrentLevel == 0 ? "Yeni pasif" : $"Pasif, seviye {CurrentLevel} → {CurrentLevel + 1}",
         };
     }
 

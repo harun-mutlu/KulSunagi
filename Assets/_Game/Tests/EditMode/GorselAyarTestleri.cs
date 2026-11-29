@@ -126,5 +126,36 @@ namespace KulSunagi.Tests
             Assert.GreaterOrEqual(GorselAyarlar.ShadowDistance, 60f);
             Assert.Less(GorselAyarlar.ShadowDistance, GorselAyarlar.FarClip);
         }
+
+        [Test]
+        public void DusukKaliteYukuAzaltir()
+        {
+            var d = KaliteSeviyesi.Dusuk;
+            Assert.Less(GorselAyarlar.RenderScaleFor(d), 1f);
+            Assert.Less(GorselAyarlar.ShadowDistanceFor(d), GorselAyarlar.ShadowDistance);
+            Assert.AreEqual(1, GorselAyarlar.CascadesFor(d));
+            Assert.IsFalse(GorselAyarlar.EnemyShadowsFor(d));
+            Assert.IsFalse(GorselAyarlar.SmallLightsFor(d));
+            Assert.IsFalse(GorselAyarlar.SoftShadowsFor(d));
+            Assert.IsTrue(GorselAyarlar.EnemyShadowsFor(KaliteSeviyesi.Ultra));
+            for (var k = KaliteSeviyesi.Orta; k <= KaliteSeviyesi.Ultra; k++)
+            {
+                Assert.GreaterOrEqual(GorselAyarlar.RenderScaleFor(k), GorselAyarlar.RenderScaleFor(k - 1));
+                Assert.GreaterOrEqual(GorselAyarlar.ShadowDistanceFor(k), GorselAyarlar.ShadowDistanceFor(k - 1));
+                Assert.LessOrEqual(GorselAyarlar.MeshLodThresholdFor(k), GorselAyarlar.MeshLodThresholdFor(k - 1));
+            }
+        }
+
+        [Test]
+        public void IlkAcilistaDonanimaGoreKaliteOnerir()
+        {
+            Assert.AreEqual(KaliteSeviyesi.Dusuk, GorselAyarlar.Recommended(1024, 4, "Intel(R) UHD Graphics 620"));
+            Assert.AreEqual(KaliteSeviyesi.Dusuk, GorselAyarlar.Recommended(8192, 2, "NVIDIA GeForce RTX 3060"));
+            Assert.AreEqual(KaliteSeviyesi.Orta, GorselAyarlar.Recommended(3072, 6, "NVIDIA GeForce GTX 1050"));
+            Assert.AreEqual(KaliteSeviyesi.Yuksek, GorselAyarlar.Recommended(6144, 8, "NVIDIA GeForce RTX 2060"));
+            Assert.AreEqual(KaliteSeviyesi.Ultra, GorselAyarlar.Recommended(12288, 12, "NVIDIA GeForce RTX 4070"));
+            Assert.AreEqual(KaliteSeviyesi.Ultra, GorselAyarlar.Recommended(16384, 8, "Intel(R) Arc(TM) A770"));
+            Assert.AreEqual((int)KaliteSeviyesi.Dusuk, GameSettings.MigrateGraphics(null, null, KaliteSeviyesi.Dusuk), "kayıt yoksa öneri geçerli");
+        }
     }
 }

@@ -521,6 +521,14 @@ namespace KulSunagi
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
+        /// <summary>Ana menüye döner: sahne yeniden yüklenir, menü atlanmaz.</summary>
+        public void MainMenu()
+        {
+            Time.timeScale = 1f;
+            CharacterSelectUI.SkipMainMenu = false;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
         public void Quit()
         {
 #if UNITY_EDITOR

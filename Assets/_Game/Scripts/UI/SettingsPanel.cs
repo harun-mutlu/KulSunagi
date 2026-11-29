@@ -46,7 +46,7 @@ namespace KulSunagi
             var bg = UiFactory.Image("AyarlarPaneli", parent, new Color(0.02f, 0.03f, 0.05f, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             bg.raycastTarget = true;
             root = bg.gameObject;
-            box = UiFactory.Box("Kutu", bg.transform, 0f, 0f, 820f, 800f);
+            box = UiFactory.Box("Kutu", bg.transform, 0f, 0f, 820f, 860f);
             var boxImg = box.gameObject.AddComponent<Image>();
             boxImg.color = new Color(0.07f, 0.075f, 0.1f, 1f);
             boxImg.raycastTarget = true;
@@ -66,6 +66,7 @@ namespace KulSunagi
             Add("Mini harita", () => OnOff(GameSettings.Minimap), d => GameSettings.Minimap = !GameSettings.Minimap);
             Add("Grafik kalitesi", () => GameSettings.GraphicsNames[(int)GameSettings.Quality], d => GameSettings.Graphics = GameSettings.Cycle(GameSettings.Graphics, GameSettings.GraphicsNames.Length, d));
             Add("Ekran", () => GameSettings.Fullscreen ? "Tam ekran" : "Pencere", d => GameSettings.Fullscreen = !GameSettings.Fullscreen);
+            Add("Çözünürlük", () => GameSettings.ResolutionName, d => GameSettings.CycleResolution(d));
             Add("Dikey eşitleme", () => OnOff(GameSettings.VSync), d => GameSettings.VSync = !GameSettings.VSync);
             Add("FPS göstergesi", () => OnOff(GameSettings.ShowFps), d => GameSettings.ShowFps = !GameSettings.ShowFps);
             AddLink("Kontroller", () => ">", () => ShowPage(tuslar));
@@ -251,7 +252,7 @@ namespace KulSunagi
                         listening = null;
                         var swapped = Kontroller.Degistir(e, path);
                         if (swapped != null)
-                            Say($"{Kontroller.TusAdi(path)} artık {Kontroller.Ad(e)} · {Kontroller.Ad(swapped.Value)} → {Kontroller.TusAdi(Kontroller.Yol(swapped.Value))}");
+                            Say($"{Kontroller.TusAdi(path)} artık {Kontroller.Ad(e)}. {Kontroller.Ad(swapped.Value)} için {Kontroller.TusAdi(Kontroller.Yol(swapped.Value))} oldu");
                         else Refresh();
                         GameAudio.Play("ui_hover", 0.6f, 0.03f);
                     }

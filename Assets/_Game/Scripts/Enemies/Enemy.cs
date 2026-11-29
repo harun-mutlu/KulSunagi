@@ -23,6 +23,10 @@ namespace KulSunagi
         [HideInInspector] public int xp;
         [HideInInspector] public float hitTimer, stun, deathTimer, attackTimer, phase;
         [HideInInspector] public Vector3 knockback;
+        /// <summary>Düşerken dikey hız (m/s); yerdeyken 0 (uçurumdan atlama).</summary>
+        [HideInInspector] public float fallV;
+        /// <summary>Konumun bu karedeki önbelleği (ızgaraya eklenirken ve hareket ederken güncellenir).</summary>
+        [HideInInspector] public Vector3 pos;
         [HideInInspector] public int index = -1;
         [HideInInspector] public bool external;
         /// <summary>Ara boss (dev elit): büyük, çok canlı, ölünce fazladan sandık.</summary>
@@ -50,9 +54,46 @@ namespace KulSunagi
 
         Vector3 Size => baseScale * sizeMul;
 
+        /// <summary>Pişirilmiş animasyon: atanmışsa Animator ve iskelet yerine SuruCizici toplu çizer.</summary>
+        public VatVeri vat;
+        /// <summary>Pişirici örnek alırken düşmanın kendi Animator'ını kullanması için.</summary>
+        public static bool VatDevreDisi;
+        bool vatAktif;
+        Transform vatKok;
+        int vatKlip;
+        float vatBas;
+        Color tint = Color.white;
+
+        public Transform VatKok => vatKok;
+        public float VatOlcek => vatKok.lossyScale.x;
+        public Vector4 VatTint => tint;
+        /// <summary>Vuruş parlaması: hafif ve 0,08 sn'de sönen (tam güç kalabalığı bembeyaz siluete çeviriyordu).</summary>
+        public Vector4 VatFlash
+        {
+            get
+            {
+                if (flash <= 0f) return Vector4.zero;
+                float k = VatKurallari.Parlama(flash / 0.08f);
+                return new Vector4(k, k * 0.92f, k * 0.85f, 0f);
+            }
+        }
+
+        /// <summary>
+        /// Pişirilmiş mesh'in bağlı olduğu dönüşüm: uçan (kodla süzülen) düşmanlarda gövde, diğerlerinde kök.
+        /// Balçık ve şövalye gibi kodla bükülen modeller pişirilemez (null).
+        /// </summary>
+        public static Transform VatKokuBul(GameObject go)
+        {
+            var pa = go.GetComponent<ProceduralAnim>();
+            if (pa == null) return go.transform;
+            if (pa.mode == ProceduralAnim.Mode.Bat && pa.body != null && pa.wingLeft == null && pa.wingRight == null) return pa.body;
+            return null;
+        }
+
         Animator anim;
         Renderer[] renderers;
         MaterialPropertyBlock mpb;
+        bool shadowsOn = true;
         Color baseEmission;
         float flash;
 
@@ -64,6 +105,51 @@ namespace KulSunagi
             mpb = new MaterialPropertyBlock();
             var mat = renderers.Length > 0 ? renderers[0].sharedMaterial : null;
             baseEmission = mat != null && mat.HasProperty(EmissionId) ? mat.GetColor(EmissionId) : Color.black;
+            if (vat != null && vat.mesh != null && !VatDevreDisi && !EnemyRules.IsBoss(kind))
+            {
+                vatKok = VatKokuBul(gameObject);
+                vatAktif = vatKok != null;
+            }
+            if (vatAktif)
+            {
+                if (anim != null) anim.enabled = false;
+                foreach (var r in renderers)
+                    if (r is SkinnedMeshRenderer || r is MeshRenderer) r.enabled = false;
+            }
+        }
+
+        void OnDisable() { if (vatAktif) SuruCizici.Cikar(this); }
+
+        /// <summary>Bu karenin animasyon kareleri; tek seferlik klip bitince koşuya döner.</summary>
+        public Vector4 VatAnim(float now)
+        {
+            var k = vat.klipler[vatKlip];
+            float t = now - vatBas;
+            if (VatKurallari.Bitti(k, t))
+            {
+                vatKlip = VatVeri.Kos;
+                vatBas = now;
+                k = vat.klipler[vatKlip];
+                t = 0f;
+            }
+            return VatKurallari.Kare(k, t);
+        }
+
+        void VatOyna(int klip)
+        {
+            if (vatKlip == VatVeri.Olum || !vat.klipler[klip].Var) return;
+            vatKlip = klip;
+            vatBas = Time.time;
+        }
+
+        /// <summary>Düşük kalitede sürü canavarlarının gölgesini kapatır; bosslar hep gölge düşürür.</summary>
+        public void GolgeAyarla()
+        {
+            bool on = GorselAyarlar.EnemyShadows || EnemyRules.IsBoss(kind);
+            if (on == shadowsOn || renderers == null) return;
+            shadowsOn = on;
+            var mode = on ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+            foreach (var r in renderers) if (!(r is ParticleSystemRenderer) && !(r is TrailRenderer)) r.shadowCastingMode = mode;
         }
 
         void OnEnable()
@@ -77,7 +163,13 @@ namespace KulSunagi
             external = false;
             mpb?.Clear();
             SetEmission(baseEmission);
-            if (anim != null && anim.runtimeAnimatorController != null)
+            if (vatAktif)
+            {
+                vatKlip = VatVeri.Kos;
+                vatBas = Time.time - Random.value * vat.klipler[VatVeri.Kos].sure;
+                SuruCizici.Ekle(this);
+            }
+            else if (anim != null && anim.runtimeAnimatorController != null)
             {
                 // Havuzdan dönen nesnede Animator'ı yeniden bağla ve hemen bir kare işlet;
                 // aksi halde Play() boşa düşüp karakter T-pozunda kalabiliyor.
@@ -115,19 +207,23 @@ namespace KulSunagi
         public void PlayDeath()
         {
             SetEmission(baseEmission);
+            flash = 0f; // ölen düşman artık Tick almaz: parlama sıfırlanmazsa VAT'ta ölüm boyunca bembeyaz kalır
             transform.localScale = Size;
+            if (vatAktif) { VatOyna(VatVeri.Olum); return; }
             // Ekran dışında doğup hiç çizilmemiş iskeletin Animator'ı henüz başlamamış olabilir.
             if (anim && anim.isInitialized) anim.SetTrigger(DieHash);
         }
 
-        public void PlayAttack() { if (anim && anim.isInitialized) anim.SetTrigger(AttackHash); }
-        public void PlaySpawn() { if (anim && anim.isInitialized) anim.SetTrigger(SpawnHash); }
+        public void PlayAttack() { if (vatAktif) VatOyna(VatVeri.Saldiri); else if (anim && anim.isInitialized) anim.SetTrigger(AttackHash); }
+        public void PlaySpawn() { if (vatAktif) VatOyna(VatVeri.Dogus); else if (anim && anim.isInitialized) anim.SetTrigger(SpawnHash); }
 
         /// <summary>Modelin rengini değiştirir (bölge ara bossları); havuza dönünce sıfırlanır.</summary>
         public void SetTint(Color c)
         {
             if (renderers == null) return;
             tinted = c != Color.white;
+            tint = c;
+            if (vatAktif) return;
             mpb.SetColor(BaseColorId, c);
             foreach (var r in renderers) r.SetPropertyBlock(mpb);
         }
@@ -137,7 +233,7 @@ namespace KulSunagi
 
         void SetEmission(Color c)
         {
-            if (renderers == null) return;
+            if (renderers == null || vatAktif) return;
             mpb.SetColor(EmissionId, c);
             foreach (var r in renderers) r.SetPropertyBlock(mpb);
         }

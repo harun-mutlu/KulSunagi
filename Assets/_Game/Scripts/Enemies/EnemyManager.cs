@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace KulSunagi
@@ -109,6 +110,13 @@ namespace KulSunagi
         public int SwarmIndex => swarmIndex;
 
         public IReadOnlyList<Enemy> Active => active;
+
+        /// <summary>Teşhis: bu noktadan oyuncuya yol alanının verdiği yön ve kalan yürüme mesafesi.</summary>
+        public bool YolYonu(Vector3 p, out Vector2 yon, out float yol)
+        {
+            yon = default; yol = 0f;
+            return akis != null && akis.Yon(p, out yon, out yol);
+        }
         public SpatialHash Grid => grid;
         int eliteKills;
 
@@ -121,6 +129,48 @@ namespace KulSunagi
 
         void OnDestroy() { if (Instance == this) Instance = null; }
 
+        static readonly ProfilerMarker HareketMk = new ProfilerMarker("Dusman.Hareket");
+        static readonly ProfilerMarker KomsuMk = new ProfilerMarker("Dusman.Komsu");
+        static readonly ProfilerMarker EngelMk = new ProfilerMarker("Dusman.EngelZemin");
+        static readonly ProfilerMarker AkisMk = new ProfilerMarker("Dusman.YolAlani");
+
+        // ---------- yol bulma ----------
+        static readonly System.Func<float, float, float> ZeminH = Zemin.Yukseklik;
+        AkisAlani akis;
+        int akisEngelSurum = -1;
+        readonly List<Vector3> akisEngeller = new List<Vector3>();
+        /// <summary>Engel çevresinde kapatılan pay (m): mob yarıçapı kadar.</summary>
+        const float AkisEngelPayi = 0.6f;
+        Vector3 akisHedef = new Vector3(1e6f, 0f, 0f);
+        float akisSonraki;
+        /// <summary>Yol alanının kapsadığı yürüme mesafesi (m): bütün oynanış alanı (uzun kaya yolları dahil), kimse yolsuz kalmasın.</summary>
+        const float AkisMenzil = 700f;
+        /// <summary>Son / en uzun yol alanı hesabı (ms), teşhis için.</summary>
+        public static float SonYolMs, EnCokYolMs;
+
+        /// <summary>
+        /// Oyuncu 1 m yer değiştirdiyse, en sık 0,25 sn'de bir yol alanını arka planda yeniler (ana kareyi bekletmez);
+        /// arazi ilk çağrıda bir kez taranır.
+        /// </summary>
+        void AkisGuncelle(Vector3 player)
+        {
+            if (akis == null) akis = new AkisAlani(Zemin.Yukseklik, RunConfig.ArenaRadius, 1f, Tirmanma.YolEgimi, RunConfig.ArenaRadius - 1f, Tirmanma.TirmanmaSiniri);
+            float dx = player.x - akisHedef.x, dz = player.z - akisHedef.z;
+            if (akis.Topla()) { SonYolMs = akis.SonMs; EnCokYolMs = Mathf.Max(EnCokYolMs, SonYolMs); }
+            // Kaya, mezar, ağaç: yol alanına kapalı hücre olarak yazılır, değişince alan hemen yenilenir
+            if (Engeller.Surum != akisEngelSurum)
+            {
+                Engeller.Daireler(akisEngeller);
+                if (akis.EngelleriYaz(akisEngeller, AkisEngelPayi)) { akisEngelSurum = Engeller.Surum; akisHedef = new Vector3(1e6f, 0f, 0f); akisSonraki = 0f; }
+            }
+            if (dx * dx + dz * dz < 1f || Time.time < akisSonraki) return;
+            if (!akis.ArkaPlanda(new Vector2(player.x, player.z), AkisMenzil)) return;
+            akisHedef = player;
+            akisSonraki = Time.time + 0.25f;
+        }
+        static readonly ProfilerMarker YerlesMk = new ProfilerMarker("Dusman.Yerles");
+        static readonly ProfilerMarker DogumMk = new ProfilerMarker("Dusman.Dogum");
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -129,6 +179,7 @@ namespace KulSunagi
 
             var bd = BossDirector.Instance;
 
+            DogumMk.Begin();
             var phase = SpawnSchedule.Phase(run.Elapsed, bd != null ? bd.NextBossTime : float.PositiveInfinity, bd != null && bd.HasArrived, bd != null && bd.IsDefeated);
             KanAyi.Tick(run.Elapsed, dt, phase == SpawnPhase.Normal);
             int n = SpawnSchedule.NormalSpawnsIn(phase)
@@ -157,25 +208,36 @@ namespace KulSunagi
             UpdateSwarm(run, phase);
             UpdateAffixes(run, dt);
 
+            DogumMk.End();
             grid.Clear();
             for (int i = 0; i < active.Count; i++) grid.Insert(active[i]);
             if (killBlasts.Count > 0) KillBlasts(run);
 
             var player = run.Player.transform.position;
+            AkisMk.Begin();
+            AkisGuncelle(player);
+            AkisMk.End();
             bool playerLow = run.Player.HeightAboveGround < 1.2f;
             float knockDecay = Mathf.Max(0f, 1f - 8f * dt);
             float visibleRadius = VisibleRadius(player);
 
+            HareketMk.Begin();
             for (int i = 0; i < active.Count; i++)
             {
                 var e = active[i];
                 e.Tick(dt);
                 if (e.external) continue;
                 var t = e.transform;
-                var p = t.position;
+                var p = e.pos;
                 float dx = player.x - p.x, dz = player.z - p.z;
                 float d = Mathf.Sqrt(dx * dx + dz * dz);
                 if (d < 0.0001f) d = 0.0001f;
+                // Yol: düz çizgi uçurumla kesiliyorsa yamaçtan/kaya yolundan dolanır (yarasa uçar)
+                if (akis != null && e.kind != EnemyKind.Bug && akis.Yon(p, out var yolYon, out float yol) && yol > d * 1.08f + 2f)
+                {
+                    dx = yolYon.x * d;
+                    dz = yolYon.y * d;
+                }
 
                 float vx = 0f, vz = 0f;
                 bool airborne = false, landed = false;
@@ -206,7 +268,7 @@ namespace KulSunagi
                         e.PlayAttack();
                         pendingSlams.Add((e, ScorpionAttackWindup));
                         DangerZones.Mark(p, ScorpionAttackRadius * EnemyRules.ScorpionReach(e.champion), ScorpionAttackWindup);
-                        if (Effects.Instance) Effects.Instance.Ring(p + Vector3.up * 0.1f, ScorpionAttackRadius * EnemyRules.ScorpionReach(e.champion), new Color(1f, 0.45f, 0.15f), ScorpionAttackWindup, 0.4f);
+                        if (Effects.Instance) Effects.Instance.Warn(p, ScorpionAttackRadius * EnemyRules.ScorpionReach(e.champion), new Color(1f, 0.45f, 0.15f), ScorpionAttackWindup);
                     }
                     else
                     {
@@ -242,7 +304,7 @@ namespace KulSunagi
                     {
                         e.fuse = EnemyRules.FuseTime;
                         DangerZones.Mark(p, EnemyRules.BlastRadius, EnemyRules.FuseTime);
-                        if (Effects.Instance) Effects.Instance.Ring(p + Vector3.up * 0.1f, EnemyRules.BlastRadius, Ember, EnemyRules.FuseTime, 0.4f);
+                        if (Effects.Instance) Effects.Instance.Warn(p, EnemyRules.BlastRadius, Ember, EnemyRules.FuseTime);
                         GameAudio.Play("shock", 0.35f, 0.1f, 0.1f, 0.7f);
                     }
                     else if (e.fuse == 0f) { vx = dx / d * e.speed; vz = dz / d * e.speed; }
@@ -277,7 +339,7 @@ namespace KulSunagi
                         {
                             var dir = new Vector3(dx / d, 0f, dz / d);
                             for (int m = 1; m <= 3; m++)
-                                Effects.Instance.Ring(p + dir * (m * 2.6f) + Vector3.up * 0.1f, 0.9f, new Color(0.75f, 0.45f, 1f), EnemyRules.KnightWindup, 0.3f);
+                                Effects.Instance.Warn(p + dir * (m * 2.6f), 0.9f, new Color(0.75f, 0.45f, 1f), EnemyRules.KnightWindup);
                         }
                         var cdir = new Vector3(dx / d, 0f, dz / d);
                         for (int m = 1; m <= 4; m++) DangerZones.Mark(p + cdir * (m * 2.2f), 1.6f, EnemyRules.KnightWindup + EnemyRules.KnightDashTime);
@@ -317,7 +379,7 @@ namespace KulSunagi
                         e.PlayAttack();
                         float warn = EnemyRules.HoundLeap.Windup + EnemyRules.HoundLeap.Flight;
                         DangerZones.Mark(e.chargeDir, EnemyRules.HoundLeap.Radius, warn);
-                        if (Effects.Instance) Effects.Instance.Ring(Zemin.EfektNoktasi(e.chargeDir) + Vector3.up * 0.1f, EnemyRules.HoundLeap.Radius, Ember, warn, 0.4f);
+                        if (Effects.Instance) Effects.Instance.Warn(Zemin.EfektNoktasi(e.chargeDir), EnemyRules.HoundLeap.Radius, Ember, warn);
                     }
                     else
                     {
@@ -338,8 +400,7 @@ namespace KulSunagi
                         DangerZones.Mark(p, EnemyRules.BearSlam.Radius, EnemyRules.BearSlam.Windup);
                         if (Effects.Instance)
                         {
-                            Effects.Instance.Ring(p + Vector3.up * 0.1f, EnemyRules.BearSlam.Radius, BearGlow, EnemyRules.BearSlam.Windup, 0.4f);
-                            Effects.Instance.Ring(p + Vector3.up * 0.09f, EnemyRules.BearSlam.Radius, new Color(0.15f, 0.3f, 0.35f), EnemyRules.BearSlam.Windup, EnemyRules.BearSlam.Radius * 0.97f);
+                            Effects.Instance.Warn(p, EnemyRules.BearSlam.Radius, BearGlow, EnemyRules.BearSlam.Windup);
                         }
                     }
                     else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
@@ -368,6 +429,7 @@ namespace KulSunagi
                     vz *= sm;
                 }
 
+                EngelMk.Begin();
                 // Aşılmaz engeller: önündeki kayanın/mezarın teğetinden dolanır (yarasalar uçar, geçer)
                 if (Engeller.Sayi > 0 && e.kind != EnemyKind.Bug && !airborne && !landed)
                 {
@@ -380,13 +442,15 @@ namespace KulSunagi
                     }
                 }
 
+                EngelMk.End();
+                KomsuMk.Begin();
                 neighbors.Clear();
                 grid.Query(p, e.radius * 2f, neighbors);
                 for (int k = 0; k < neighbors.Count; k++)
                 {
                     var o = neighbors[k];
                     if (o == e) continue;
-                    var op = o.transform.position;
+                    var op = o.pos;
                     float ox = p.x - op.x, oz = p.z - op.z;
                     float od = Mathf.Sqrt(ox * ox + oz * oz);
                     float min = e.radius + o.radius;
@@ -399,25 +463,42 @@ namespace KulSunagi
                     }
                 }
 
-                p.x += (vx + e.knockback.x) * dt;
-                p.z += (vz + e.knockback.z) * dt;
+                KomsuMk.End();
+                EngelMk.Begin();
+                float mx = (vx + e.knockback.x) * dt, mz = (vz + e.knockback.z) * dt;
+                // Yokuş yukarı yavaşlar: uçurum yüzüne yavaşça tırmanır (yarasa uçar, düşerken adım kısılmaz)
+                if (e.kind != EnemyKind.Bug && !airborne && e.fallV == 0f)
+                {
+                    var m = Tirmanma.Adim(ZeminH, p, mx, mz, dt);
+                    mx = m.x; mz = m.y;
+                }
+                p.x += mx;
+                p.z += mz;
                 p = RunConfig.ClampToArena(p, e.radius);
                 if (Engeller.Sayi > 0 && e.kind != EnemyKind.Bug)
                 {
                     var q = Engeller.DisariIt(new Vector2(p.x, p.z), e.radius);
                     p.x = q.x; p.z = q.y;
                 }
-                p.y = Zemin.Yukseklik(p.x, p.z);
+                float zemin = Zemin.Yukseklik(p.x, p.z);
+                // Yer birden alçalınca düşer (oyuncunun peşinden uçurumdan atlar)
+                p.y = airborne || e.kind == EnemyKind.Bug ? zemin : Tirmanma.Yukseklik(p.y, ref e.fallV, zemin, dt);
                 if (airborne) p.y += EnemyRules.HoundLeap.Arc(1f - e.charge / EnemyRules.HoundLeap.Flight);
                 if (landed) HoundLand(run, e, p, player, playerLow);
+                EngelMk.End();
                 e.knockback *= knockDecay;
+                YerlesMk.Begin();
+                e.pos = p;
                 if (d > 0.05f && e.stun <= 0f) t.SetPositionAndRotation(p, Quaternion.LookRotation(new Vector3(dx, 0f, dz), Vector3.up));
                 else t.position = p;
+                YerlesMk.End();
 
-                if (e.kind != EnemyKind.Exploder && d < e.radius + 0.6f && (playerLow || e.kind == EnemyKind.Bug) && EnemyRules.ContactHits(e.kind, airborne) && run.Elapsed >= e.nextContact && run.DamagePlayer(e.damage * EnemyRules.ContactMul(e.kind, e.charge)))
+                if (e.kind != EnemyKind.Exploder && d < e.radius + 0.6f && (playerLow || e.kind == EnemyKind.Bug) && Tirmanma.AyniKatta(p.y, player.y) && EnemyRules.ContactHits(e.kind, airborne) && run.Elapsed >= e.nextContact && run.DamagePlayer(e.damage * EnemyRules.ContactMul(e.kind, e.charge)))
 
                     e.nextContact = run.Elapsed + EnemyRules.ContactCooldown(e.kind, e.champion);
             }
+
+            HareketMk.End();
 
             // Kor Hortlağı patlamaları
             for (int i = 0; i < pendingBlasts.Count; i++)
@@ -528,6 +609,7 @@ namespace KulSunagi
             e.transform.SetPositionAndRotation(EnemyRules.IsBoss(kind) ? pos : Zemin.Yere(pos), Quaternion.identity);
             e.hp = e.maxHp = type.hp * (EnemyRules.IsBoss(kind) ? 1f : hpMul) * ZorlukKurallari.HpMul(run.Difficulty, run.Elapsed);
             e.speed = type.speed;
+            e.fallV = 0f;
             e.damage = type.damage * (EnemyRules.IsBoss(kind) ? 1f : SpawnSchedule.DamageMultiplier(run.Elapsed));
             if (!EnemyRules.IsBoss(kind) && RegionDirector.Instance != null)
             {
@@ -551,6 +633,7 @@ namespace KulSunagi
             e.index = active.Count;
             active.Add(e);
             e.gameObject.SetActive(true);
+            e.GolgeAyarla();
             e.sizeMul = 1f;
             e.transform.localScale = e.baseScale;
             return e;
@@ -698,8 +781,7 @@ namespace KulSunagi
                 DangerZones.Mark(pos, EliteAffixRules.KorDoluRadius, EliteAffixRules.KorDoluDelay);
                 if (Effects.Instance)
                 {
-                    Effects.Instance.Ring(pos + Vector3.up * 0.12f, EliteAffixRules.KorDoluRadius, Ember, EliteAffixRules.KorDoluDelay, 0.3f);
-                    Effects.Instance.Ring(pos + Vector3.up * 0.11f, EliteAffixRules.KorDoluRadius, new Color(0.5f, 0.12f, 0.03f), EliteAffixRules.KorDoluDelay, EliteAffixRules.KorDoluRadius * 0.97f);
+                    Effects.Instance.Warn(pos, EliteAffixRules.KorDoluRadius, Ember, EliteAffixRules.KorDoluDelay);
                 }
                 GameAudio.Play("shock", 0.4f, 0.1f, 0.1f, 0.6f);
             }
@@ -911,16 +993,19 @@ namespace KulSunagi
             }
         }
 
+        /// <summary>En yakın düşmanlar; yalnız atanın bulunduğu yükseklikten erişilenler (uçurum altı/üstü sayılmaz).</summary>
         public void FindNearest(Vector3 from, int count, float maxDistance, List<Enemy> results)
         {
             results.Clear();
             var dists = new float[count];
             float max2 = maxDistance * maxDistance;
+            float zemin = Zemin.Yukseklik(from.x, from.z);
             for (int i = 0; i < active.Count; i++)
             {
                 var p = active[i].transform.position;
                 float dx = p.x - from.x, dz = p.z - from.z, d2 = dx * dx + dz * dz;
                 if (d2 > max2) continue;
+                if (!Tirmanma.Hedeflenir(zemin, p.y, Mathf.Sqrt(d2))) continue;
                 int pos = results.Count;
                 while (pos > 0 && dists[pos - 1] > d2) pos--;
                 if (pos >= count) continue;
@@ -940,6 +1025,18 @@ namespace KulSunagi
                 var p = e.transform.position;
                 float dx = p.x - center.x, dz = p.z - center.z, r = radius + e.radius;
                 if (dx * dx + dz * dz <= r * r) results.Add(e);
+            }
+        }
+
+        /// <summary><see cref="Within"/> gibi, ama yalnız ayakları <paramref name="ayak"/> yüksekliğinden erişilen düşmanlar (oyuncu merkezli alanlar).</summary>
+        public void WithinAyniKat(Vector3 ayak, float radius, List<Enemy> results)
+        {
+            results.Clear();
+            foreach (var e in active)
+            {
+                var p = e.transform.position;
+                float dx = p.x - ayak.x, dz = p.z - ayak.z, r = radius + e.radius, d2 = dx * dx + dz * dz;
+                if (d2 <= r * r && Tirmanma.Hedeflenir(ayak.y, p.y, Mathf.Sqrt(d2))) results.Add(e);
             }
         }
     }

@@ -22,7 +22,7 @@ namespace KulSunagi
             public RectTransform rt, shine;
             public CanvasGroup group;
             public Button button;
-            public Image glow, frame, border, wash, iconBg, icon, flash;
+            public Image glow, frame, border, wash, iconBg, icon, flash, ornate, texture;
             public Image[] pips;
             public Text rarity, title, level, desc, key;
             public float hover, glowBase;
@@ -47,6 +47,8 @@ namespace KulSunagi
         };
 
         Image hpFill, hpLag, xpFill, vignette, bossFill;
+        Material hpMat, xpMat;
+        static readonly int FillId = Shader.PropertyToID("_Fill"), LagId = Shader.PropertyToID("_Lag");
         Image ofkeFill, ofkeIcon, ofkeBorder;
         Image dashIcon, dashFill, dashBorder;
         // Yuva animasyonları: hazır olunca "pop" + dışa yayılan çerçeve parlaması
@@ -71,6 +73,8 @@ namespace KulSunagi
         float fpsTime;
         int fpsFrames;
         int lastDangerStep;
+        // HUD metinleri yalnız değerleri değişince yeniden yazılır (her kare dize üretip canvas'ı kirletmesin)
+        long hpKey = -1, xpKey = -1, timeKey = -1, modeKey = -1, killKey = -1, dangerKey = -1, altarKey = -1;
         bool eliteWarned;
         InputAction tab;
         float hudShown;
@@ -102,8 +106,12 @@ namespace KulSunagi
             minimap = new Minimap(hud, cfg);
             stats = new StatsPanel(canvasRoot);
             select = new CharacterSelectUI(canvasRoot, this);
-            fpsText = UiFactory.Text("Fps", canvasRoot, "", 16, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-240, 44), new Vector2(-24, 66), FontStyle.Normal);
-            fpsText.color = Muted;
+            fpsText = UiFactory.Text("Fps", canvasRoot, "", 21, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-240, -30), new Vector2(-24, -4));
+            // Sağ üst köşe, öldürülen sayısının üstü; açık yeşil + siyah kontur her zeminde okunur
+            fpsText.color = new Color(0.55f, 1f, 0.45f);
+            var fpsOl = fpsText.gameObject.AddComponent<Outline>();
+            fpsOl.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            fpsOl.effectDistance = new Vector2(1.5f, -1.5f);
             // Ana menü (seçim ekranının ilk sayfası) bu panelleri açar
             settings = new SettingsPanel(canvasRoot);
             shop = new KulShopPanel(canvasRoot, KulBank.Shared);
@@ -229,7 +237,7 @@ namespace KulSunagi
             if (EnemyManager.Instance != null)
                 EnemyManager.Instance.SwarmWarning += (where, count) =>
                 {
-                    Banner($"SÜRÜ GELİYOR  ·  {where}", new Color(1f, 0.42f, 0.3f), 2.2f, pulse: true);
+                    Banner($"SÜRÜ {where.ToUpperInvariant()} GELİYOR", new Color(1f, 0.42f, 0.3f), 2.2f, pulse: true);
                     GameAudio.Play("boss_warning", 0.55f, 0f, 1f, 1.35f);
                     FollowCamera.Shake(0.2f);
                 };
@@ -262,7 +270,7 @@ namespace KulSunagi
             var rd = RegionDirector.Instance;
             if (rd != null)
             {
-                rd.PortalOpened += () => Banner($"PORTAL AÇILDI  ·  {RegionInfo.Name(rd.NextRegion)}", RegionInfo.Palette(rd.NextRegion).accent, 2.2f, pulse: true);
+                rd.PortalOpened += () => Banner($"PORTAL AÇILDI: {RegionInfo.Name(rd.NextRegion).ToUpperInvariant()}", RegionInfo.Palette(rd.NextRegion).accent, 2.2f, pulse: true);
                 rd.RegionChanged += r => { eliteWarned = false; lastDangerStep = SpawnSchedule.Step(run.Elapsed); };
             }
         }
@@ -324,17 +332,25 @@ namespace KulSunagi
             UiFactory.SetBar(hpFill, hp);
             hpLagValue = hp > hpLagValue ? hp : Mathf.MoveTowards(hpLagValue, hp, udt * 0.5f);
             UiFactory.SetBar(hpLag, hpLagValue);
-            hpText.text = $"{Mathf.CeilToInt(run.PlayerHealth.Current)} / {Mathf.RoundToInt(run.PlayerHealth.Max)}";
+            if (hpMat != null) { hpMat.SetFloat(FillId, hp); hpMat.SetFloat(LagId, hpLagValue); }
+            int hpCur = Mathf.CeilToInt(run.PlayerHealth.Current), hpMax = Mathf.RoundToInt(run.PlayerHealth.Max);
+            if (Degisti(ref hpKey, (long)hpCur << 32 | (uint)hpMax)) hpText.text = $"{hpCur} / {hpMax}";
             UiFactory.SetBar(xpFill, run.Xp.Fraction);
-            levelText.text = "Seviye " + run.Xp.Level;
-            timeText.text = Format(run.Elapsed);
-            modeText.text = run.Mode == RunMode.Sonsuz
-                ? (RunManager.EndlessRecord > 0f ? $"SONSUZ  ·  rekor {Format(Mathf.Max(RunManager.EndlessRecord, run.Elapsed))}" : "SONSUZ")
-                : $"BÖLÜM  ·  {Format(ModeRules.StageLength)}";
+            if (xpMat != null) { xpMat.SetFloat(FillId, run.Xp.Fraction); xpMat.SetFloat(LagId, run.Xp.Fraction); }
+            if (Degisti(ref xpKey, run.Xp.Level)) levelText.text = "Seviye " + run.Xp.Level;
+            int sec = (int)run.Elapsed;
+            if (Degisti(ref timeKey, sec)) timeText.text = Format(run.Elapsed);
             var region = RegionDirector.Instance;
-            if (region != null) modeText.text += $"  ·  {RegionInfo.Name(region.Current)}";
-            string zl = ZorlukKurallari.HudLabel(run.Difficulty);
-            if (zl.Length > 0) modeText.text += $"  ·  {zl}";
+            if (Degisti(ref modeKey, sec * 64L + (region != null ? (int)region.Current + 1 : 0) * 8 + (int)run.Difficulty))
+            {
+                string mt = run.Mode == RunMode.Sonsuz
+                    ? (RunManager.EndlessRecord > 0f ? $"SONSUZ  ·  rekor {Format(Mathf.Max(RunManager.EndlessRecord, run.Elapsed))}" : "SONSUZ")
+                    : $"BÖLÜM  ·  {Format(ModeRules.StageLength)}";
+                if (region != null) mt += $"  ·  {RegionInfo.Name(region.Current)}";
+                string zl = ZorlukKurallari.HudLabel(run.Difficulty);
+                if (zl.Length > 0) mt += $"  ·  {zl}";
+                modeText.text = mt;
+            }
 
             var bd = BossDirector.Instance;
             if (bd != null)
@@ -363,7 +379,7 @@ namespace KulSunagi
                 if (!a.IsAwake && (new Vector2(ap.x - pp.x, ap.z - pp.z)).sqrMagnitude < Altar.Radius * Altar.Radius) { sleeping = a; continue; }
                 if ((new Vector2(ap.x - pp.x, ap.z - pp.z)).sqrMagnitude < Altar.Radius * Altar.Radius) near = a;
             }
-            altarText.text = altarsAll > 0 ? $"Sunaklar  {altarsAll - altarsLeft} / {altarsAll}" : "";
+            if (Degisti(ref altarKey, altarsAll * 1000L + altarsLeft)) altarText.text = altarsAll > 0 ? $"Sunaklar  {altarsAll - altarsLeft} / {altarsAll}" : "";
             var trial = Altar.ActiveTrial;
             bool portalPrompt = near == null && sleeping == null && trial == null && region != null && region.PortalOpen;
             promptText.gameObject.SetActive((near != null || sleeping != null || portalPrompt || trial != null) && !run.IsChoosing);
@@ -371,30 +387,30 @@ namespace KulSunagi
             {
                 var pp2 = region.PortalPosition;
                 float dist = new Vector2(pp2.x - pp.x, pp2.z - pp.z).magnitude;
-                promptText.text = $"Portal açık  →  {RegionInfo.Name(region.NextRegion)}  ·  {Mathf.RoundToInt(dist)} m  ·  içine gir";
+                promptText.text = $"{RegionInfo.Name(region.NextRegion)} portalı açık, {Mathf.RoundToInt(dist)} m ötede";
                 promptText.color = RegionInfo.Palette(region.NextRegion).accent;
             }
             if (sleeping != null && near == null)
             {
-                promptText.text = $"{sleeping.Title} uyuyor  ·  {Mathf.CeilToInt(sleeping.WakeIn)} sn sonra uyanır";
+                promptText.text = $"{sleeping.Title} uyuyor, {Mathf.CeilToInt(sleeping.WakeIn)} sn sonra uyanacak";
                 promptText.color = new Color(0.65f, 0.65f, 0.7f);
             }
             if (near != null)
             {
-                promptText.text = $"{near.Title}  ·  yerinde dur  %{Mathf.RoundToInt(near.Charge * 100f)}";
+                promptText.text = $"{near.Title}: yerinde bekle, %{Mathf.RoundToInt(near.Charge * 100f)}";
                 promptText.color = near.Tint;
             }
             if (trial != null)
             {
                 float tl = trial.TrialTimeLeft;
-                promptText.text = $"Meydan Okuma  ·  {trial.TrialRemaining} elit kaldı  ·  {Mathf.CeilToInt(tl)} sn";
+                promptText.text = $"Meydan okuma: {trial.TrialRemaining} elit kaldı, {Mathf.CeilToInt(tl)} sn";
                 promptText.color = tl < 8f ? Color.Lerp(new Color(1f, 0.3f, 0.25f), Color.white, Mathf.PingPong(Time.unscaledTime * 3f, 1f)) : new Color(1f, 0.45f, 0.35f);
             }
-            killText.text = "Öldürülen: " + run.Kills;
+            if (Degisti(ref killKey, run.Kills)) killText.text = "Öldürülen: " + run.Kills;
             float hpMul = SpawnSchedule.HealthMultiplier(run.Elapsed);
             int step = SpawnSchedule.Step(run.Elapsed);
             float nextStep = (step + 1) * SpawnSchedule.StepLength - run.Elapsed;
-            dangerText.text = $"Düşman gücü x{hpMul:0.0}  ·  artış {Mathf.CeilToInt(nextStep)} sn";
+            if (Degisti(ref dangerKey, Mathf.RoundToInt(hpMul * 10f) * 10000L + Mathf.CeilToInt(nextStep))) dangerText.text = $"Düşman gücü x{hpMul:0.0}  ·  artış {Mathf.CeilToInt(nextStep)} sn";
             if (step > lastDangerStep)
             {
                 lastDangerStep = step;
@@ -403,7 +419,7 @@ namespace KulSunagi
             if (!eliteWarned && bd != null && !bd.HasArrived && SpawnSchedule.Phase(run.Elapsed, bd.NextBossTime, false, false) == SpawnPhase.ElitesOnly)
             {
                 eliteWarned = true;
-                Banner("SADECE ELİTLER GELİYOR — BOSS'A 1 DAKİKA", new Color(0.8f, 0.5f, 1f), 2f);
+                Banner("SON DAKİKA: ARTIK SADECE ELİTLER GELİYOR", new Color(0.8f, 0.5f, 1f), 2f);
             }
             dangerText.color = Color.Lerp(new Color(1f, 0.85f, 0.6f), new Color(1f, 0.3f, 0.25f), Mathf.InverseLerp(1f, 5f, hpMul));
             // Atılma: ikon + altında dolan çubuk (yazı yok)
@@ -481,6 +497,7 @@ namespace KulSunagi
 
 
             float now = Time.unscaledTime;
+            Shader.SetGlobalFloat(KartZamanId, now);
             foreach (var c in cards)
             {
                 if (!c.rt.gameObject.activeSelf) continue;
@@ -491,6 +508,7 @@ namespace KulSunagi
                 var gc = c.tint;
                 gc.a = Mathf.Clamp01(c.glowBase + pulse + (hovered ? 0.35f : 0f));
                 c.glow.color = gc;
+                if (c.ornate != null) c.ornate.material.SetFloat("_Hover", hovered ? 1f : 0f);
                 // Yeni kazanılacak seviye noktaları yanıp söner
                 for (int p = c.pipFrom; p < c.pipTo && p < c.pips.Length; p++)
                     c.pips[p].color = Color.Lerp(c.tint, Color.white, 0.5f + Mathf.Sin(now * 8f) * 0.5f);
@@ -499,6 +517,13 @@ namespace KulSunagi
 
         /// <summary>Ara bossun bulunulan bölgedeki adı.</summary>
         static string MiniName() => RegionInfo.MiniBossName(RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman);
+
+        static bool Degisti(ref long key, long value)
+        {
+            if (key == value) return false;
+            key = value;
+            return true;
+        }
 
         static string Format(float t) => $"{(int)t / 60}:{(int)t % 60:00}";
 
@@ -591,16 +616,16 @@ namespace KulSunagi
         static float EaseOutCubic(float t) => 1f - Mathf.Pow(1f - t, 3f);
 
         static readonly Color SpiritCol = new Color(0.6f, 0.95f, 1f);
-        void OnSpiritAppear() => Banner("KAYIP RUH BELİRDİ — YAKALA!", SpiritCol, 1.4f);
-        void OnSpiritCaught(RuhLutfu l) => Banner($"{KayipRuhRules.Name(l).ToUpperInvariant()} — {KayipRuhRules.Description(l)}", SpiritCol, 1.6f);
+        void OnSpiritAppear() => Banner("BİR KAYIP RUH BELİRDİ, YAKALA!", SpiritCol, 1.4f);
+        void OnSpiritCaught(RuhLutfu l) => Banner($"{KayipRuhRules.Name(l).ToUpperInvariant()}: {KayipRuhRules.Description(l)}", SpiritCol, 1.6f);
         static readonly Color BloodCol = new Color(1f, 0.32f, 0.28f);
         void OnBloodWarn() => Banner("GÖK KIZARIYOR...", BloodCol, 1.2f);
-        void OnBloodStart() => Banner($"KAN AYI — {KanAyiRules.Duration:0} SN BOYUNCA DAHA ÇOK DÜŞMAN, İKİ KAT TECRÜBE", BloodCol, 1.8f, true);
+        void OnBloodStart() => Banner($"KAN AYI DOĞDU: {KanAyiRules.Duration:0} SN BOYUNCA DAHA ÇOK DÜŞMAN, İKİ KAT TECRÜBE", BloodCol, 1.8f, true);
         void OnBloodEnd() => Banner("KAN AYI SÖNDÜ", new Color(0.75f, 0.6f, 0.6f), 1.1f);
         void OnSpiritEscaped() => Banner("KAYIP RUH KAÇTI", new Color(0.6f, 0.65f, 0.7f), 1.1f);
-        void OnTrialStart(int n) => Banner($"MEYDAN OKUMA — {n} ELİTİ {Mathf.RoundToInt(TrialRules.TimeLimit)} SN İÇİNDE ÖLDÜR", new Color(1f, 0.4f, 0.3f), 1.8f);
-        void OnTrialEnd(bool won) => Banner(won ? "MEYDAN OKUMA KAZANILDI — ÇİFTE ÖDÜL!" : "MEYDAN OKUMA KAYBEDİLDİ", won ? new Color(1f, 0.85f, 0.4f) : new Color(0.7f, 0.7f, 0.75f), 1.6f);
-        void OnWind(string where) => Banner($"AYAZ RÜZGÂRI — {where.ToUpperInvariant()} ESİYOR", new Color(0.7f, 0.88f, 1f), 1.6f);
+        void OnTrialStart(int n) => Banner($"MEYDAN OKUMA: {n} ELİTİ {Mathf.RoundToInt(TrialRules.TimeLimit)} SN İÇİNDE ÖLDÜR", new Color(1f, 0.4f, 0.3f), 1.8f);
+        void OnTrialEnd(bool won) => Banner(won ? "MEYDAN OKUMAYI KAZANDIN, ÖDÜL İKİ KAT!" : "MEYDAN OKUMAYI KAYBETTİN", won ? new Color(1f, 0.85f, 0.4f) : new Color(0.7f, 0.7f, 0.75f), 1.6f);
+        void OnWind(string where) => Banner($"AYAZ RÜZGÂRI {where.ToUpperInvariant()} ESİYOR", new Color(0.7f, 0.88f, 1f), 1.6f);
 
         void Banner(string text, Color color, float hold, bool pulse = false)
         {
@@ -785,10 +810,17 @@ namespace KulSunagi
             bool single = RunManager.Instance.CurrentSource == ChoiceSource.Treasure;
             c.tint = tint;
             c.legendary = o.Rarity == Rarity.Efsanevi && o.Kind != UpgradeKind.Heal;
-            c.glowBase = o.Rarity switch { Rarity.Efsanevi => 0.55f, Rarity.Destansi => 0.42f, Rarity.Nadir => 0.3f, _ => 0.16f };
+            c.glowBase = o.Rarity switch { Rarity.Efsanevi => 0.34f, Rarity.Destansi => 0.24f, Rarity.Nadir => 0.16f, _ => 0.06f };
             c.border.color = tint;
-            c.wash.color = new Color(tint.r, tint.g, tint.b, 0.32f);
-            c.iconBg.color = new Color(tint.r, tint.g, tint.b, 0.55f);
+            int tier = o.Kind == UpgradeKind.Evolution ? 3 : o.Kind == UpgradeKind.Heal ? 0 : o.Rarity switch { Rarity.Efsanevi => 3, Rarity.Destansi => 2, Rarity.Nadir => 1, _ => 0 };
+            foreach (var img in new[] { c.ornate, c.texture })
+            {
+                if (img == null) continue;
+                img.material.SetColor("_Tint", tint);
+                img.material.SetFloat("_Tier", tier);
+            }
+            c.wash.color = new Color(tint.r, tint.g, tint.b, 0.16f);
+            c.iconBg.color = new Color(tint.r, tint.g, tint.b, c.texture != null ? 0.14f : 0.3f);
 
             string kind = o.Kind switch
             {
@@ -835,8 +867,8 @@ namespace KulSunagi
             c.level.text = o.Kind switch
             {
                 UpgradeKind.Heal => "Tek kullanımlık",
-                UpgradeKind.Item => o.CurrentLevel == 0 ? "Yeni eşya!" : $"Elinde {o.CurrentLevel} tane · yığılır",
-                UpgradeKind.Boon => "Kalıcı · sınırsız",
+                UpgradeKind.Item => o.CurrentLevel == 0 ? "Yeni eşya!" : $"Elinde {o.CurrentLevel} tane var, üst üste biner",
+                UpgradeKind.Boon => "Kalıcı, sınırı yok",
                 UpgradeKind.Evolution => $"{SkillInfo.Title(o.Skill)} evrimleşir",
                 _ => o.CurrentLevel == 0 ? "Yeni!" : $"Seviye {o.CurrentLevel} → {target}",
             };
@@ -859,7 +891,7 @@ namespace KulSunagi
             if (endless)
             {
                 int bosses = BossDirector.Instance != null ? BossDirector.Instance.Defeated : 0;
-                head = $"Sonsuz mod  ·  {Format(run.Elapsed)} dayandın  ·  {bosses} boss yendin\n" +
+                head = $"Sonsuz modda {Format(run.Elapsed)} dayandın, {bosses} boss yendin\n" +
                        (run.NewRecord ? "Yeni rekor!" : $"Rekor: {Format(RunManager.EndlessRecord)}");
             }
             endSummary.text = $"{head}\n{CharacterInfo.Name(run.Character)}  ·  Süre {Format(run.Elapsed)}  ·  Seviye {run.Xp.Level}  ·  {run.Kills} düşman  ·  {run.Items.Total} eşya  ·  <color=#FF9A48>+{run.KulEarned} Kül</color>";
@@ -967,14 +999,20 @@ namespace KulSunagi
 
             var xpBg = UiFactory.Image("XpZemin", root, new Color(0, 0, 0, 0.55f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -14), Vector2.zero);
             xpFill = UiFactory.Image("XpDolgu", xpBg.transform, new Color(0.3f, 0.82f, 0.95f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            // Tecrübe: ekranın üst kenarı boyunca ince çubuk, altta metal çizgi
+            xpMat = HudCubugu(xpBg, 1920f, 14f, 0f, 2f, new Color(0.3f, 0.82f, 0.95f), new Color(0.75f, 0.95f, 1f, 0.5f), new Color(0.45f, 0.5f, 0.58f), 0f);
             levelText = UiFactory.Text("Seviye", root, "Seviye 1", 22, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-200, -50), new Vector2(200, -18));
 
-            var hpBg = UiFactory.Image("CanZemin", root, new Color(0, 0, 0, 0.6f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -60), new Vector2(364, -34));
+            var hpBg = UiFactory.Image("CanZemin", root, new Color(0, 0, 0, 0.6f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -66), new Vector2(404, -34));
             hpLag = UiFactory.Image("CanGecikme", hpBg.transform, new Color(1f, 0.85f, 0.75f, 0.9f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             hpFill = UiFactory.Image("CanDolgu", hpBg.transform, new Color(0.9f, 0.25f, 0.28f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            hpText = UiFactory.Text("CanYazi", root, "100 / 100", 18, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -92), new Vector2(364, -62));
+            hpMat = HudCubugu(hpBg, 380f, 32f, 9f, 3f, new Color(0.88f, 0.16f, 0.14f), new Color(1f, 0.58f, 0.42f, 0.8f), new Color(0.66f, 0.6f, 0.52f), 0.3f);
+            // Sayılar çubuğun içinde (çubuk shader'la çiziliyorsa), değilse altında
+            hpText = hpMat != null
+                ? UiFactory.Text("CanYazi", hpBg.transform, "100 / 100", 17, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0, 1), new Vector2(0, 1))
+                : UiFactory.Text("CanYazi", root, "100 / 100", 18, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -98), new Vector2(404, -68));
 
-            modeText = UiFactory.Text("Mod", root, "", 16, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -116), new Vector2(500, -94), FontStyle.Normal);
+            modeText = UiFactory.Text("Mod", root, "", 16, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(0, 1), hpMat != null ? new Vector2(26, -96) : new Vector2(26, -122), hpMat != null ? new Vector2(500, -72) : new Vector2(500, -100), FontStyle.Normal);
             modeText.color = new Color(0.8f, 0.72f, 0.95f);
             timeText = UiFactory.Text("Sure", root, "0:00", 40, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-250, -110), new Vector2(250, -48));
             killText = UiFactory.Text("Olum", root, "Öldürülen: 0", 22, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-400, -64), new Vector2(-24, -30));
@@ -1042,6 +1080,61 @@ namespace KulSunagi
             BuildEndPanel(root);
         }
 
+        static readonly int KartZamanId = Shader.PropertyToID("_KartZaman");
+
+        /// <summary>Zemin görüntüsünü HudCubuk malzemesiyle çizilen tek parça çubuğa çevirir (eski dolgu görüntüleri gizlenir). Gölgelendirici yoksa null.</summary>
+        static Material HudCubugu(Image bg, float w, float h, float radius, float border, Color fill, Color lag, Color frame, float low)
+        {
+            var sh = Resources.Load<Shader>("HudCubuk");
+            if (sh == null) return null;
+            var m = new Material(sh) { name = "HudCubuk_" + bg.name };
+            m.SetColor("_FillColor", fill);
+            m.SetColor("_LagColor", lag);
+            m.SetColor("_FrameColor", frame);
+            m.SetVector("_Size", new Vector4(w, h, 0f, 0f));
+            m.SetFloat("_Radius", radius);
+            m.SetFloat("_Border", border);
+            m.SetFloat("_Low", low);
+            bg.color = Color.white;
+            bg.material = m;
+            foreach (var child in bg.GetComponentsInChildren<Image>(true))
+                if (child != bg) child.enabled = false;
+            return m;
+        }
+
+        /// <summary>Panel içeriğinin arkasına kartlarla aynı dilde levha koyar: dumanlı gövde + süslü metal çerçeve.
+        /// En arkaya (karartmanın hemen önüne) yerleşir. Gölgelendirici yoksa hiçbir şey yapmaz.</summary>
+        static void SusluLevha(Transform panel, Vector2 min, Vector2 max, Color tint, int tier)
+        {
+            var c = new Vector2(0.5f, 0.5f);
+            var rt = UiFactory.Rect("Levha", panel, c, c, min, max);
+            rt.SetAsFirstSibling();
+            float w = max.x - min.x, h = max.y - min.y;
+            var govde = KartMalzemesi("LevhaGovde", rt, 1f, w, h);
+            var cerceve = KartMalzemesi("LevhaCerceve", rt, 0f, w, h);
+            if (govde == null || cerceve == null) { UnityEngine.Object.Destroy(rt.gameObject); return; }
+            foreach (var img in new[] { govde, cerceve })
+            {
+                img.material.SetColor("_Tint", tint);
+                img.material.SetFloat("_Tier", tier);
+                img.material.SetFloat("_Layout", 0f);   // düz levha: madalyon/kurdele yok
+            }
+        }
+
+        /// <summary>Kart çerçevesi (mod 0) ya da gövde dokusu (mod 1) için kendi malzemeli, dokusuz görüntü. Gölgelendirici yoksa null.</summary>
+        static Image KartMalzemesi(string name, Transform parent, float mode, float w, float h)
+        {
+            var sh = Resources.Load<Shader>("KartCerceve");
+            if (sh == null) return null;
+            var img = UiFactory.Image(name, parent, Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            img.raycastTarget = false;
+            var m = new Material(sh) { name = name };
+            m.SetFloat("_Mode", mode);
+            m.SetVector("_Size", new Vector4(w, h, 0f, 0f));
+            img.material = m;
+            return img;
+        }
+
         void BuildChoicePanel(Transform root)
         {
             var cfg = RunManager.Instance.Config;
@@ -1075,6 +1168,7 @@ namespace KulSunagi
                 c.frame.gameObject.AddComponent<RectMask2D>().softness = new Vector2Int(8, 8);
                 var body = c.frame.transform;
 
+                c.texture = KartMalzemesi("GovdeDokusu", body, 1f, W, H);
                 c.wash = UiFactory.Image("RenkYikamasi", body, Color.clear, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-260, -330), new Vector2(260, 120));
                 c.wash.sprite = cfg.circleSoft;
 
@@ -1115,6 +1209,8 @@ namespace KulSunagi
                 c.border = UiFactory.Image("Kenar", rt, Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 c.border.sprite = cfg.cardBorder;
                 c.border.type = Image.Type.Sliced;
+                c.ornate = KartMalzemesi("SusluCerceve", rt, 0f, W, H);
+                if (c.ornate != null) c.border.enabled = false;
 
                 var b = rt.gameObject.AddComponent<Button>();
                 b.targetGraphic = c.frame;
@@ -1187,8 +1283,11 @@ namespace KulSunagi
             s.onClick.AddListener(() => { pausePanel.SetActive(false); settings.Open(); });
             var m = UiFactory.Button("Secim", bg.transform, "Seçim ekranına dön", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -110), new Vector2(170, -56));
             m.onClick.AddListener(() => RunManager.Instance.Restart());
-            var q = UiFactory.Button("Cik", bg.transform, "Oyundan çık", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -180), new Vector2(170, -126));
+            var a = UiFactory.Button("AnaMenu", bg.transform, "Ana menü", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -180), new Vector2(170, -126));
+            a.onClick.AddListener(() => RunManager.Instance.MainMenu());
+            var q = UiFactory.Button("Cik", bg.transform, "Oyundan çık", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -250), new Vector2(170, -196));
             q.onClick.AddListener(() => RunManager.Instance.Quit());
+            SusluLevha(bg.transform, new Vector2(-330, -300), new Vector2(330, 260), new Color(0.85f, 0.7f, 0.42f), 1);
             pausePanel.SetActive(false);
         }
 
@@ -1206,6 +1305,7 @@ namespace KulSunagi
             b.onClick.AddListener(() => RunManager.Instance.AcceptRevive());
             var g = UiFactory.Button("PesEt", bg.transform, "Pes et", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -66), new Vector2(170, -14));
             g.onClick.AddListener(() => { revivePanel.SetActive(false); RunManager.Instance.GiveUp(); });
+            SusluLevha(bg.transform, new Vector2(-340, -116), new Vector2(340, 250), KulShopPanel.Ember, 1);
             revivePanel.SetActive(false);
         }
 
@@ -1222,8 +1322,9 @@ namespace KulSunagi
             endAch = UiFactory.Rect("Basarimlar", bg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(240, -175), new Vector2(620, 125));
             var b = UiFactory.Button("Tekrar", bg.transform, "Yeniden dene (R)", 28, Accent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-170, -250), new Vector2(170, -190));
             b.onClick.AddListener(() => RunManager.Instance.Restart());
-            var q = UiFactory.Button("Cik", bg.transform, "Oyundan çık", 24, new Color(0.75f, 0.78f, 0.85f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-170, -326), new Vector2(170, -270));
-            q.onClick.AddListener(() => RunManager.Instance.Quit());
+            var q = UiFactory.Button("AnaMenu", bg.transform, "Ana menü", 24, new Color(0.75f, 0.78f, 0.85f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-170, -326), new Vector2(170, -270));
+            q.onClick.AddListener(() => RunManager.Instance.MainMenu());
+            SusluLevha(bg.transform, new Vector2(-860, -370), new Vector2(860, 380), new Color(0.62f, 0.64f, 0.7f), 0);
 
             endPanel.SetActive(false);
         }

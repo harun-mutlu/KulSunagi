@@ -95,14 +95,15 @@ namespace KulSunagi
             Meter = 0f;
             ready = false;
             Uses++;
-            var center = run.Player.transform.position;
+            var ayak = run.Player.transform.position;
+            var center = ayak;
             center.y = 0f;
             var enemies = EnemyManager.Instance;
             float dmg = KulOfkesiRules.Damage(run.Elapsed);
             float radius = KulOfkesiRules.Radius * run.Stats.RageRadiusMul;
             if (enemies != null)
             {
-                enemies.Within(center, radius, buffer);
+                enemies.WithinAyniKat(ayak, radius, buffer);
                 foreach (var e in buffer)
                 {
                     if (e.index < 0) continue;
@@ -123,6 +124,8 @@ namespace KulSunagi
                 fx.SparkCircle(center + Vector3.up * 0.5f, radius * 0.8f, Ash, 70);
                 fx.Burst(center + Vector3.up * 0.8f, new Color(0.35f, 0.3f, 0.28f), 40);
                 fx.LightFlash(center + Vector3.up * 3f, Ash, 14f, radius * 2.5f, 0.6f);
+                fx.Scorch(center, radius * 0.9f, new Color(0.1f, 0.09f, 0.085f, 0.7f), AshHot * 1.5f, 4f);
+                fx.Smoke(center + Vector3.up * 0.5f, new Color(0.3f, 0.28f, 0.26f, 0.7f), 10, radius * 0.5f, radius * 0.6f);
             }
             FollowCamera.Shake(0.7f);
             GameAudio.Play("boss_slam", 1f, 0.05f, 0.3f, 0.9f);

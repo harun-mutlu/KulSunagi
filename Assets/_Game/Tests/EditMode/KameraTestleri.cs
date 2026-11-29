@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using UnityEngine;
 
 namespace KulSunagi.Tests
@@ -120,6 +120,18 @@ namespace KulSunagi.Tests
             var back = new Vector3(0f, 0f, -1f);
             float d = KameraKurallari.ClearDistance((x, z) => z < -6f ? 30f : 0f, pivot, back, 20f);
             Assert.AreEqual(6f, d, 0.1f);
+        }
+
+        [Test]
+        public void ImlecYalnizMenuVeKartlardaGorunur()
+        {
+            // basladi, bitti, duraklama, kartlar, dirilme
+            Assert.IsTrue(KameraKurallari.ImlecSerbest(false, false, false, false, false), "ana menü");
+            Assert.IsFalse(KameraKurallari.ImlecSerbest(true, false, false, false, false), "oynanış");
+            Assert.IsTrue(KameraKurallari.ImlecSerbest(true, false, false, true, false), "kart seçimi");
+            Assert.IsTrue(KameraKurallari.ImlecSerbest(true, false, true, false, false), "duraklama menüsü");
+            Assert.IsTrue(KameraKurallari.ImlecSerbest(true, true, false, false, false), "oyun sonu");
+            Assert.IsTrue(KameraKurallari.ImlecSerbest(true, false, false, false, true), "dirilme");
         }
 
         [Test]

@@ -134,6 +134,13 @@ namespace KulSunagi.Kopru
                     Write(id, true, KameraCek(string.IsNullOrEmpty(arg) ? Dir + "/kamera.png" : arg));
                     break;
 
+                case "arayuz":
+                    Write(id, true, KameraCek(string.IsNullOrEmpty(arg) ? Dir + "/arayuz.png" : arg, true));
+                    break;
+                case "arayuz4k":   // 4K keskinlik kontrolü: arayüz 2 kat ölçekle çizilir
+                    Write(id, true, KameraCek(string.IsNullOrEmpty(arg) ? Dir + "/arayuz4k.png" : arg, true, 3840, 2160));
+                    break;
+
                 default:
                     Write(id, false, "Bilinmeyen komut: " + cmd);
                     break;
@@ -141,16 +148,31 @@ namespace KulSunagi.Kopru
         }
 
         /// <summary>Ana kamerayı doğrudan dosyaya çizer (arayüz yok). Unity arka plandayken Game penceresi çizilmediği için ekran yerine bu kullanılır.</summary>
-        static string KameraCek(string path)
+        /// <summary>Ana kamerayı dosyaya çizer. arayuz=true ise üstteki tuvaller geçici olarak kameraya bağlanır (pencere çizilmese de arayüz görünür).</summary>
+        static string KameraCek(string path, bool arayuz = false, int w = 0, int h = 0)
         {
             var cam = Camera.main;
             if (cam == null) return "Kamera yok.";
-            var rt = RenderTexture.GetTemporary(1600, 900, 24, RenderTextureFormat.ARGB32);
+            if (w <= 0) { w = arayuz ? 1920 : 1600; h = arayuz ? 1080 : 900; }
+            var rt = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32);
             var old = cam.targetTexture;
             var oldActive = RenderTexture.active;
+            var degisen = new System.Collections.Generic.List<Canvas>();
             try
             {
                 cam.targetTexture = rt;
+                if (arayuz)
+                {
+                    foreach (var c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+                    {
+                        if (!c.isRootCanvas || c.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                        c.renderMode = RenderMode.ScreenSpaceCamera;
+                        c.worldCamera = cam;
+                        c.planeDistance = cam.nearClipPlane + 0.05f + degisen.Count * 0.001f;
+                        degisen.Add(c);
+                    }
+                    Canvas.ForceUpdateCanvases();
+                }
                 cam.Render();
                 RenderTexture.active = rt;
                 var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
@@ -162,6 +184,7 @@ namespace KulSunagi.Kopru
             }
             finally
             {
+                foreach (var c in degisen) { c.renderMode = RenderMode.ScreenSpaceOverlay; c.worldCamera = null; }
                 cam.targetTexture = old;
                 RenderTexture.active = oldActive;
                 RenderTexture.ReleaseTemporary(rt);

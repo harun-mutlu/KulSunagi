@@ -108,6 +108,8 @@ namespace KulSunagi
                 fx.Sparks(a + dir * length, Ice, 10);
                 fx.Sparks(a + dir * (length * 0.5f), Color.white, 6);
                 fx.LightFlash(a + dir * 2f, Ice, 4f, 6f, 0.18f);
+                fx.Glow(a + dir * length, Ice, 2.2f, 0.2f);
+                fx.Scorch(a + dir * length, 1.3f, new Color(0.75f, 0.9f, 1f, 0.55f), Ice * 1.5f, 2.5f, true);
             }
         }
 
@@ -116,12 +118,13 @@ namespace KulSunagi
             var go = new GameObject("BuzMizragi");
             go.transform.SetParent(root);
             var line = go.AddComponent<LineRenderer>();
-            line.sharedMaterial = RunManager.Instance.Config.trailMaterial;
+            line.sharedMaterial = EfektKiti.Iz(new Color(0.55f, 0.85f, 1f), 1.3f, 0.75f, 2.5f, 4f, 0f);
+            line.textureMode = LineTextureMode.Stretch;
             line.positionCount = 2;
             line.useWorldSpace = true;
             line.numCapVertices = 3;
-            line.startColor = Color.white;
-            line.endColor = Ice;
+            line.startColor = Ice * 0.85f;
+            line.endColor = new Color(0.15f, 0.4f, 1f) * 0.7f;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.alignment = LineAlignment.View;
             return new Beam { line = line };

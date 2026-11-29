@@ -38,10 +38,7 @@ namespace KulSunagi.Editor
             foreach (var d in new[] { Data, Data + "/Materials", Data + "/Meshes", Data + "/Textures", Data + "/Animators", Data + "/Prefabs", Root + "/Scenes" })
                 Directory.CreateDirectory(d);
 
-            ModeliAyarla(Art + "/Mage.fbx", "Idle", "Running_A", "Jump_Idle");
-            ModeliAyarla(Art + "/Knight.fbx", "Idle", "Running_A", "Jump_Idle");
-            ModeliAyarla(Art + "/Barbarian.fbx", "Idle", "Running_A", "Jump_Idle");
-            ModeliAyarla(Art + "/Rogue.fbx", "Idle", "Running_A", "Jump_Idle");
+            KahramanlariIceAl();
             EsyaModelleriniAyarla();
             ModeliAyarla(Art + "/Skeleton_Minion.fbx", "Running_C");
             ModeliAyarla(Art + "/Skeleton_Warrior.fbx", "Running_C", "Walking_D_Skeletons", "Idle");
@@ -94,7 +91,7 @@ namespace KulSunagi.Editor
             DunyaKurucu.ModelleriAyarla();
 
             // Animator'lar ve düşman prefabları
-            var playerAc = OyuncuAnimatoru(Art + "/Mage.fbx");
+            var playerAc = OyuncuAnimatoru(Ual);
             var enemyAc = DusmanAnimatoru("Iskelet", Art + "/Skeleton_Minion.fbx", "Running_C");
             var rogueAc = DusmanAnimatoru("IskeletHaydut", Art + "/Skeleton_Rogue.fbx", "Running_A");
             var mageAc = SavasciAnimatoru("IskeletBuyucu", Art + "/Skeleton_Mage.fbx", "Running_B", "Spellcast_Shoot");
@@ -442,17 +439,17 @@ namespace KulSunagi.Editor
             var loco = ac.CreateBlendTreeInController("Hareket", out var tree, 0);
             tree.blendParameter = "Speed";
             tree.useAutomaticThresholds = false;
-            tree.AddChild(Klip(fbx, "Idle"), 0f);
-            tree.AddChild(Klip(fbx, "Running_A"), 1f);
+            tree.AddChild(Klip(fbx, "Idle_Loop"), 0f);
+            tree.AddChild(Klip(fbx, "Jog_Fwd_Loop"), 1f);
             sm.defaultState = loco;
 
             var air = sm.AddState("Havada");
-            air.motion = Klip(fbx, "Jump_Idle");
+            air.motion = Klip(fbx, "Jump_Loop");
             var dash = sm.AddState("Atilma");
-            dash.motion = Klip(fbx, "Dodge_Forward");
-            dash.speed = 1.6f;
+            dash.motion = Klip(fbx, "Roll");
+            dash.speed = 1.8f;
             var death = sm.AddState("Olum");
-            death.motion = Klip(fbx, "Death_A");
+            death.motion = Klip(fbx, "Death01");
 
             var t = loco.AddTransition(air); t.hasExitTime = false; t.duration = 0.1f; t.AddCondition(AnimatorConditionMode.IfNot, 0, "Grounded");
             t = air.AddTransition(loco); t.hasExitTime = false; t.duration = 0.1f; t.AddCondition(AnimatorConditionMode.If, 0, "Grounded");
@@ -460,36 +457,37 @@ namespace KulSunagi.Editor
             t = dash.AddTransition(loco); t.hasExitTime = true; t.exitTime = 0.85f; t.duration = 0.1f;
             t = sm.AddAnyStateTransition(death); t.hasExitTime = false; t.duration = 0.1f; t.canTransitionToSelf = false; t.AddCondition(AnimatorConditionMode.If, 0, "Dead");
 
-            // Üst gövde katmanı: bacaklar koşarken kollar büyü atar.
+            // Silah kolu katmanı: bacaklar ve gövde koşmaya devam eder, yalnız sağ (silahlı) kol öne savurup atar.
+            // Gövdeyi maskeye katma: Spell_Simple_Shoot göğsü ~45° döndürüp karakteri yan koşuyor gösterdi.
             ac.AddParameter("Cast", AnimatorControllerParameterType.Trigger);
             ac.AddLayer("UstGovde");
             var layers = ac.layers;
             layers[1].defaultWeight = 1f;
             layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
-            layers[1].avatarMask = UstGovdeMaskesi(fbx);
+            layers[1].avatarMask = UstGovdeMaskesi();
             ac.layers = layers;
             var upper = ac.layers[1].stateMachine;
             var empty = upper.AddState("Bos");
             upper.defaultState = empty;
             var cast = upper.AddState("Buyu");
-            cast.motion = Klip(fbx, "Spellcast_Shoot");
-            cast.speed = 1.8f;
+            cast.motion = Klip(fbx, "Punch_Cross");
+            cast.speed = 1.6f;
             t = empty.AddTransition(cast); t.hasExitTime = false; t.duration = 0.05f; t.AddCondition(AnimatorConditionMode.If, 0, "Cast");
             t = cast.AddTransition(empty); t.hasExitTime = true; t.exitTime = 0.8f; t.duration = 0.15f;
             EditorUtility.SetDirty(ac);
             return ac;
         }
 
-        static AvatarMask UstGovdeMaskesi(string fbx)
+        /// <summary>Humanoid silah kolu maskesi: yalnız sağ kol ve parmaklar (gövde, baş, bacaklar alt katmanda kalır).</summary>
+        static AvatarMask UstGovdeMaskesi()
         {
             var path = Data + "/Animators/UstGovde.mask";
             var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(path);
             bool isNew = mask == null;
             if (isNew) mask = new AvatarMask();
             mask.transformCount = 0;
-            mask.AddTransformPath(AssetDatabase.LoadAssetAtPath<GameObject>(fbx).transform, true);
-            for (int i = 0; i < mask.transformCount; i++)
-                mask.SetTransformActive(i, mask.GetTransformPath(i).Contains("spine"));
+            for (var p = AvatarMaskBodyPart.Root; p < AvatarMaskBodyPart.LastBodyPart; p++)
+                mask.SetHumanoidBodyPartActive(p, p == AvatarMaskBodyPart.RightArm || p == AvatarMaskBodyPart.RightFingers);
             if (isNew) AssetDatabase.CreateAsset(mask, path);
             else EditorUtility.SetDirty(mask);
             return mask;
@@ -553,7 +551,7 @@ namespace KulSunagi.Editor
             model.transform.localScale = Vector3.one * scale;
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
-                r.sharedMaterial = mat;
+                if (mat != null) r.sharedMaterial = mat;
                 r.shadowCastingMode = ShadowCastingMode.On;
             }
             var anim = model.GetComponent<Animator>();

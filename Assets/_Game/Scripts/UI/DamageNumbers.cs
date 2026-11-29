@@ -56,6 +56,7 @@ namespace KulSunagi
             n.world = world + new Vector3(Random.Range(-0.4f, 0.4f), 0f, Random.Range(-0.2f, 0.2f));
             n.time = 0f;
             n.text.gameObject.SetActive(true);
+            n.text.canvasRenderer.SetAlpha(1f);
             active.Add(n);
         }
 
@@ -84,9 +85,8 @@ namespace KulSunagi
                 n.rt.position = sp;
                 float pop = n.time < 0.1f ? Mathf.Lerp(1.6f, 1f, n.time / 0.1f) : 1f;
                 n.rt.localScale = Vector3.one * pop * n.baseSize;
-                var c = n.text.color;
-                c.a = Mathf.Clamp01(1f - (n.time - Life * 0.55f) / (Life * 0.45f));
-                n.text.color = c;
+                // Saydamlık CanvasRenderer'dan: metin geometrisi her kare yeniden kurulmaz
+                n.text.canvasRenderer.SetAlpha(Mathf.Clamp01(1f - (n.time - Life * 0.55f) / (Life * 0.45f)));
                 if (n.time >= Life)
                 {
                     n.text.gameObject.SetActive(false);

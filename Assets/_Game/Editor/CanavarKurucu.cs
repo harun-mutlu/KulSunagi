@@ -21,7 +21,7 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>FBX'i Generic iskeletle içe aktarır, gömülü malzemeleri dışarı çıkarıp vuruş parlaması için emisyonu açar.</summary>
-        static void CanavarAyarla(string fbx, string[] loops, bool generic = true)
+        static void CanavarAyarla(string fbx, string[] loops, bool generic = true, string texRoot = null, int texSize = 0)
         {
             var imp = (ModelImporter)AssetImporter.GetAtPath(fbx);
             if (generic)
@@ -54,11 +54,11 @@ namespace KulSunagi.Editor
             imp.SaveAndReimport();
 
             // Dokular: GLB'den çıkarılan dosyalar (Art/Monsters/Dokular/<Model>/malzemeler.tsv)
-            var texDir = $"{Monsters}/Dokular/{baseName}";
+            var texDir = $"{texRoot ?? Monsters + "/Dokular"}/{baseName}";
             var rows = File.Exists(texDir + "/malzemeler.tsv")
                 ? File.ReadAllLines(texDir + "/malzemeler.tsv").Select(l => l.Split('\t')).Where(c => c.Length >= 10).ToArray()
                 : new string[0][];
-            int maxSize = baseName == "RuhAyisi" || baseName == "KulEjderhasi" ? 2048 : 1024;
+            int maxSize = texSize > 0 ? texSize : baseName == "RuhAyisi" || baseName == "KulEjderhasi" ? 2048 : 1024;
 
             foreach (var mat in Directory.GetFiles(dir, baseName + "_*.mat").Select(p => AssetDatabase.LoadAssetAtPath<Material>(p.Replace('\\', '/'))))
             {
@@ -184,6 +184,32 @@ namespace KulSunagi.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(outPath);
         }
 
+        /// <summary>
+        /// Koşu klibi hız çarpanı: klibin doğal adım hızı oyundaki hızdan çok düşükse hayvan kayıyor görünür (DusmanOlcum.AdimHizi).
+        /// Ruh Ayısı: yürüyüş ~0,7 m/sn, oyunda 2,7 m/sn.
+        /// </summary>
+        static readonly System.Collections.Generic.Dictionary<string, float> KosHizi = new System.Collections.Generic.Dictionary<string, float>
+        {
+            { "Canavar_RuhAyisi", 3.6f },
+        };
+
+        /// <summary>Sahneyi kurmadan mevcut canavar animatörlerine KosHizi'ni uygular.</summary>
+        public static string KosHiziniUygula()
+        {
+            var r = new System.Collections.Generic.List<string>();
+            foreach (var kv in KosHizi)
+            {
+                var ac = AssetDatabase.LoadAssetAtPath<AnimatorController>($"{Data}/Animators/{kv.Key}.controller");
+                if (ac == null) { r.Add(kv.Key + " yok"); continue; }
+                var st = ac.layers[0].stateMachine.states.First(x => x.state.name == "Kos").state;
+                st.speed = kv.Value;
+                EditorUtility.SetDirty(ac);
+                r.Add($"{kv.Key} x{kv.Value}");
+            }
+            AssetDatabase.SaveAssets();
+            return string.Join(", ", r);
+        }
+
         static AnimatorController CanavarAnimatoru(string name, string fbx, string run, string attack, string death)
         {
             var ac = YeniAnimator(name);
@@ -193,6 +219,7 @@ namespace KulSunagi.Editor
             var sm = ac.layers[0].stateMachine;
             var runState = sm.AddState("Kos");
             runState.motion = Klip(fbx, run);
+            if (KosHizi.TryGetValue(name, out var hz)) runState.speed = hz;
             sm.defaultState = runState;
             if (attack != null)
             {

@@ -73,7 +73,7 @@ namespace KulSunagi.Tests
         public void CokluOzellikEtkileriBirlesir()
         {
             var a = EliteAffix.Cevik | EliteAffix.TasDeri;
-            Assert.AreEqual("Çevik · Taş Deri", EliteAffixRules.Name(a));
+            Assert.AreEqual("Çevik, Taş Deri", EliteAffixRules.Name(a));
             Assert.Greater(EliteAffixRules.SpeedMul(a), 1f);
             Assert.Less(EliteAffixRules.DamageTakenMul(a), 1f);
             Assert.AreEqual(EliteAffixRules.Tint(EliteAffix.Cevik), EliteAffixRules.Tint(a), "renk ilk özellikten");

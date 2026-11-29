@@ -64,6 +64,7 @@ namespace KulSunagi
             {
                 var a = live[i];
                 var p = a.t.position;
+                float oncekiY = p.y;
                 float step = AxeStats.Speed * dt;
                 if (!a.returning)
                 {
@@ -81,7 +82,14 @@ namespace KulSunagi
                     if (d < 1.0f) { Recycle(i, a); continue; }
                     p += to / d * step * 1.25f;
                 }
-                p.y = Zemin.Yukseklik(p.x, p.z) + 1.2f;
+                // Yükseklik tutar; gidişte uçurum duvarına çarparsa geri döner, dönüşte duvarın üstüne çıkar
+                float zemin = Zemin.Yukseklik(p.x, p.z);
+                p.y = Tirmanma.MermiYuksekligi(oncekiY, zemin, 1.2f, step * 1.25f, out bool carpti);
+                if (carpti)
+                {
+                    if (!a.returning) { a.returning = true; a.hits.Clear(); }
+                    else p.y = zemin + 1.2f;
+                }
                 a.spin += 900f * dt;
                 a.t.SetPositionAndRotation(p, Quaternion.Euler(0f, a.spin, 0f) * Quaternion.Euler(90f, 0f, 0f));
 
@@ -92,11 +100,11 @@ namespace KulSunagi
                     if (e.index < 0 || a.hits.Contains(e)) continue;
                     var ep = e.transform.position;
                     float dx = ep.x - p.x, dz = ep.z - p.z, r = hitR + e.radius;
-                    if (dx * dx + dz * dz > r * r) continue;
+                    if (dx * dx + dz * dz > r * r || !Tirmanma.Vurur(p.y, ep.y)) continue;
                     a.hits.Add(e);
                     var knock = a.returning ? (p - player).normalized * -3f : a.dir * 5f;
                     enemies.Damage(e, a.damage, knock, SkillId.Balta);
-                    if (Effects.Instance) Effects.Instance.Sparks(p, Spark, 6);
+                    if (Effects.Instance) { Effects.Instance.Sparks(p, Spark, 6); Effects.Instance.Glow(p, Spark, 1.1f, 0.12f); }
                 }
             }
         }
@@ -135,10 +143,11 @@ namespace KulSunagi
             r.sharedMaterials = config.axeMaterials;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             var trail = go.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = config.trailMaterial;
-            trail.time = 0.16f;
-            trail.minVertexDistance = 0.1f;
-            trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.7f, 1f, 0f);
+            trail.sharedMaterial = EfektKiti.Iz(new Color(1f, 0.92f, 0.8f), 2.2f, 0.7f, 4f, 5f);
+            trail.textureMode = LineTextureMode.Stretch;
+            trail.time = 0.24f;
+            trail.minVertexDistance = 0.08f;
+            trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.9f, 1f, 0f);
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.9f, 0.75f), 0f), new GradientColorKey(new Color(1f, 0.45f, 0.2f), 1f) },
                       new[] { new GradientAlphaKey(0.6f, 0f), new GradientAlphaKey(0f, 1f) });

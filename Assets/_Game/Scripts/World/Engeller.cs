@@ -12,24 +12,53 @@ namespace KulSunagi
     {
         struct Daire { public Vector2 c; public float r; public object sahip; }
 
-        const float Hucre = 8f;
+        const float Hucre = 4f;
+        /// <summary>Sorgulayan düşmanın en büyük yarıçapı (bosslar dahil, pay ile).</summary>
+        const float AzamiYaricap = 3f;
         /// <summary>Önden bakış mesafesi (m), engel yarıçapına eklenir.</summary>
         public const float Bakis = 3f;
 
         static readonly List<Daire> daireler = new List<Daire>();
-        static readonly Dictionary<long, List<int>> izgara = new Dictionary<long, List<int>>();
-        static readonly List<int> yakin = new List<int>();
+        // Düz dizi ızgara: tam liste Kacin için (bakış mesafesi), ic liste DisariIt için (yalnız r + yarıçap)
+        static List<int>[] tam = new List<int>[0], ic = new List<int>[0];
+        static int gx0, gz0, gw, gh;
+        static readonly List<int> bos = new List<int>();
+        static List<int> yakin = bos;
         static readonly List<Vector2> adaylar = new List<Vector2>();
         static float enBuyuk;
         static bool kirli;
 
+
         public static int Sayi => daireler.Count;
+
+        /// <summary>Engel eklenip çıkarıldıkça artar (yol alanı yeniden yazsın diye).</summary>
+        public static int Surum { get; private set; }
+
+        /// <summary>Engelleri (x, z, yarıçap) listeye yazar.</summary>
+        public static void Daireler(List<Vector3> into)
+        {
+            into.Clear();
+            foreach (var d in daireler) into.Add(new Vector3(d.c.x, d.c.y, d.r));
+        }
+
+        /// <summary>Teşhis: noktadan en yakın engel kenarına uzaklık (m) ve o engelin yarıçapı.</summary>
+        public static float EnYakin(Vector2 p, out float r)
+        {
+            float best = float.MaxValue; r = 0f;
+            foreach (var d in daireler)
+            {
+                float m = (d.c - p).magnitude - d.r;
+                if (m < best) { best = m; r = d.r; }
+            }
+            return best;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Temizle()
         {
             daireler.Clear();
-            izgara.Clear();
+            Surum++;
+            tam = new List<int>[0]; ic = new List<int>[0]; gw = gh = 0;
             enBuyuk = 0f;
             kirli = false;
         }
@@ -38,48 +67,60 @@ namespace KulSunagi
         {
             daireler.Add(new Daire { c = c, r = r, sahip = sahip });
             kirli = true;
+            Surum++;
         }
 
         public static void Cikar(object sahip)
         {
-            if (daireler.RemoveAll(d => ReferenceEquals(d.sahip, sahip)) > 0) kirli = true;
+            if (daireler.RemoveAll(d => ReferenceEquals(d.sahip, sahip)) > 0) { kirli = true; Surum++; }
         }
-
-        static long Anahtar(int x, int z) => ((long)x << 32) ^ (uint)z;
 
         static void Yenile()
         {
             kirli = false;
-            izgara.Clear();
             enBuyuk = 0f;
+            if (daireler.Count == 0) { tam = ic = new List<int>[0]; gw = gh = 0; return; }
+            // Daire, kendisini görebilecek her konumun hücresine yazılır: Kacin'in baktığı en uzak mesafe
+            // Bakis + 2(r + yarıçap)'tır, bu yüzden tek hücre okumak yeterli olur.
+            int ax0 = int.MaxValue, az0 = int.MaxValue, ax1 = int.MinValue, az1 = int.MinValue;
             for (int i = 0; i < daireler.Count; i++)
             {
                 var d = daireler[i];
                 enBuyuk = Mathf.Max(enBuyuk, d.r);
-                int x0 = Mathf.FloorToInt((d.c.x - d.r) / Hucre), x1 = Mathf.FloorToInt((d.c.x + d.r) / Hucre);
-                int z0 = Mathf.FloorToInt((d.c.y - d.r) / Hucre), z1 = Mathf.FloorToInt((d.c.y + d.r) / Hucre);
-                for (int x = x0; x <= x1; x++)
-                for (int z = z0; z <= z1; z++)
-                {
-                    long k = Anahtar(x, z);
-                    if (!izgara.TryGetValue(k, out var l)) izgara[k] = l = new List<int>();
-                    l.Add(i);
-                }
+                float e = Bakis + 2f * (d.r + AzamiYaricap);
+                ax0 = Mathf.Min(ax0, Mathf.FloorToInt((d.c.x - e) / Hucre)); ax1 = Mathf.Max(ax1, Mathf.FloorToInt((d.c.x + e) / Hucre));
+                az0 = Mathf.Min(az0, Mathf.FloorToInt((d.c.y - e) / Hucre)); az1 = Mathf.Max(az1, Mathf.FloorToInt((d.c.y + e) / Hucre));
+            }
+            gx0 = ax0; gz0 = az0; gw = ax1 - ax0 + 1; gh = az1 - az0 + 1;
+            tam = new List<int>[gw * gh];
+            ic = new List<int>[gw * gh];
+            for (int i = 0; i < daireler.Count; i++)
+            {
+                var d = daireler[i];
+                Yaz(tam, d.c, Bakis + 2f * (d.r + AzamiYaricap), i);
+                Yaz(ic, d.c, d.r + AzamiYaricap, i);
             }
         }
 
-        /// <summary>pos çevresinde <paramref name="menzil"/> içindeki dairelerin sırası (tekrarsız).</summary>
-        static void Topla(Vector2 pos, float menzil)
+        static void Yaz(List<int>[] g, Vector2 c, float e, int i)
         {
-            if (kirli) Yenile();
-            yakin.Clear();
-            int x0 = Mathf.FloorToInt((pos.x - menzil) / Hucre), x1 = Mathf.FloorToInt((pos.x + menzil) / Hucre);
-            int z0 = Mathf.FloorToInt((pos.y - menzil) / Hucre), z1 = Mathf.FloorToInt((pos.y + menzil) / Hucre);
+            int x0 = Mathf.FloorToInt((c.x - e) / Hucre) - gx0, x1 = Mathf.FloorToInt((c.x + e) / Hucre) - gx0;
+            int z0 = Mathf.FloorToInt((c.y - e) / Hucre) - gz0, z1 = Mathf.FloorToInt((c.y + e) / Hucre) - gz0;
             for (int x = x0; x <= x1; x++)
             for (int z = z0; z <= z1; z++)
-                if (izgara.TryGetValue(Anahtar(x, z), out var l))
-                    foreach (int i in l)
-                        if (!yakin.Contains(i)) yakin.Add(i);
+            {
+                int k = z * gw + x;
+                (g[k] ??= new List<int>()).Add(i);
+            }
+        }
+
+        /// <summary>pos'un hücresine etki edebilecek dairelerin listesi (hazır, tekrarsız).</summary>
+        static void Topla(Vector2 pos, bool icMi)
+        {
+            if (kirli) Yenile();
+            var g = icMi ? ic : tam; // Yenile dizileri değiştirdiği için ondan sonra seçilir
+            int x = Mathf.FloorToInt(pos.x / Hucre) - gx0, z = Mathf.FloorToInt(pos.y / Hucre) - gz0;
+            yakin = (uint)x < (uint)gw && (uint)z < (uint)gh ? g[z * gw + x] ?? bos : bos;
         }
 
         /// <summary>
@@ -89,13 +130,13 @@ namespace KulSunagi
         public static Vector2 Kacin(Vector2 pos, Vector2 dir, float radius)
         {
             if (daireler.Count == 0) return dir;
-            Topla(pos, Bakis + radius + Mathf.Max(enBuyuk, 0.01f) * 2f);
+            Topla(pos, false);
             if (yakin.Count == 0 || Acik(pos, dir, radius)) return dir;
 
             adaylar.Clear();
-            foreach (int i in yakin)
+            for (int yi = 0; yi < yakin.Count; yi++)
             {
-                var d = daireler[i];
+                var d = daireler[yakin[yi]];
                 var to = d.c - pos;
                 float dist = to.magnitude, R = d.r + radius;
                 if (dist <= R + 1e-3f) continue;     // içindeyse DisariIt çözer
@@ -119,9 +160,9 @@ namespace KulSunagi
         /// <summary>pos'tan dir yönünde Bakis m'lik koridor (yarıçap radius) engelsiz mi?</summary>
         static bool Acik(Vector2 pos, Vector2 dir, float radius)
         {
-            foreach (int i in yakin)
+            for (int yi = 0; yi < yakin.Count; yi++)
             {
-                var d = daireler[i];
+                var d = daireler[yakin[yi]];
                 var to = d.c - pos;
                 float R = d.r + radius;
                 float t = Vector2.Dot(to, dir);
@@ -142,11 +183,11 @@ namespace KulSunagi
         public static Vector2 DisariIt(Vector2 pos, float radius)
         {
             if (daireler.Count == 0) return pos;
-            Topla(pos, radius + Mathf.Max(enBuyuk, 0.01f));
+            Topla(pos, true);
             for (int pass = 0; pass < 2; pass++)
-                foreach (int i in yakin)
+                for (int yi = 0; yi < yakin.Count; yi++)
                 {
-                    var d = daireler[i];
+                    var d = daireler[yakin[yi]];
                     var to = pos - d.c;
                     float R = d.r + radius, m = to.magnitude;
                     if (m >= R) continue;

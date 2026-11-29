@@ -22,8 +22,7 @@ namespace KulSunagi
 
         readonly RectTransform root, content, player;
         readonly Image playerDot;
-        readonly List<Image> enemyDots = new List<Image>();
-        readonly List<Image> markers = new List<Image>();
+        readonly NoktaKatmani dots;
         readonly List<Vector3> chests = new List<Vector3>();
         readonly Sprite dot;
         readonly Text north;
@@ -59,33 +58,22 @@ namespace KulSunagi
             playerDot = UiFactory.Sprite("Nokta", player, pip, Color.white, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             // Bakış yönü: küçük üçgen yerine öne uzanan ince çubuk
             UiFactory.Image("Yon", player, new Color(1f, 1f, 1f, 0.9f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-1.5f, 6f), new Vector2(1.5f, 20f));
+            // Tüm noktalar tek bir çizimde (eskiden her biri ayrı Image'dı ve tuval her kare baştan dizilirdi)
+            var dg = new GameObject("Noktalar", typeof(RectTransform), typeof(CanvasRenderer));
+            dg.transform.SetParent(content, false);
+            dots = dg.AddComponent<NoktaKatmani>();
+            dots.sprite = dot;
+            dots.rectTransform.sizeDelta = Vector2.zero;
             foreach (var g in root.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
-        }
-
-        Image Dot(List<Image> list, int i, Transform parent)
-        {
-            while (list.Count <= i)
-            {
-                var img = UiFactory.Sprite("o", parent, dot, Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-4, -4), new Vector2(4, 4));
-                img.raycastTarget = false;
-                list.Add(img);
-            }
-            var d = list[i];
-            d.gameObject.SetActive(true);
-            return d;
+            // Ayrı tuval: harita her kare değişir, HUD'un geri kalanı yeniden dizilmesin
+            root.gameObject.AddComponent<Canvas>();
         }
 
         static Vector2 MapPos(Vector3 world) => new Vector2(world.x, world.z) * (Radius / RunConfig.ArenaRadius);
 
-        void Place(Image img, Vector3 world, Color c, float size)
-        {
-            var rt = img.rectTransform;
-            rt.anchoredPosition = MapPos(world);
-            rt.sizeDelta = new Vector2(size, size);
-            img.color = c;
-            // Harita dönse de işaretler dik dursun
-            rt.localRotation = Quaternion.Inverse(content.localRotation);
-        }
+        readonly List<NoktaKatmani.Nokta> isaretler = new List<NoktaKatmani.Nokta>();
+
+        void Place(Vector3 world, Color c, float size) => isaretler.Add(new NoktaKatmani.Nokta { p = MapPos(world), boy = size, renk = c });
 
         public void Update(RunManager run)
         {
@@ -103,39 +91,40 @@ namespace KulSunagi
             playerDot.color = new Color(1f, 1f, 1f, pulse);
             north.rectTransform.anchoredPosition = Rotate(new Vector2(0f, Radius - 10f), yaw);
 
-            int m = 0;
+            dots.Basla();
+            isaretler.Clear();
             foreach (var a in Altar.All)
             {
                 var c = a.Tint;
                 if (a.Used || !a.IsAwake) c = new Color(c.r * 0.4f, c.g * 0.4f, c.b * 0.4f, 0.6f);
-                Place(Dot(markers, m++, content), a.transform.position, c, a.Used || !a.IsAwake ? 9f : 14f);
+                Place(a.transform.position, c, a.Used || !a.IsAwake ? 9f : 14f);
             }
             if (ChestManager.Instance)
             {
                 ChestManager.Instance.WaitingPositions(chests);
-                foreach (var p in chests) Place(Dot(markers, m++, content), p, ChestCol * pulse + new Color(0, 0, 0, 1f), 15f);
+                foreach (var p in chests) Place(p, ChestCol * pulse + new Color(0, 0, 0, 1f), 15f);
             }
             var rd = RegionDirector.Instance;
-            if (rd != null && rd.PortalOpen) Place(Dot(markers, m++, content), rd.PortalPosition, RegionInfo.Palette(rd.NextRegion).accent * pulse + new Color(0, 0, 0, 1f), 20f);
-            if (rd != null && rd.Spirit.Active) Place(Dot(markers, m++, content), rd.Spirit.Position, new Color(0.6f, 0.95f, 1f) * pulse + new Color(0, 0, 0, 1f), 14f);
+            if (rd != null && rd.PortalOpen) Place(rd.PortalPosition, RegionInfo.Palette(rd.NextRegion).accent * pulse + new Color(0, 0, 0, 1f), 20f);
+            if (rd != null && rd.Spirit.Active) Place(rd.Spirit.Position, new Color(0.6f, 0.95f, 1f) * pulse + new Color(0, 0, 0, 1f), 14f);
             int e = 0;
             var enemies = EnemyManager.Instance;
             if (enemies != null)
             {
                 foreach (var en in enemies.Active)
                 {
-                    if (EnemyRules.IsBoss(en.kind)) { Place(Dot(markers, m++, content), en.transform.position, BossCol, 22f * pulse); continue; }
-                    if (EnemyRules.IsElite(en.kind)) { Place(Dot(markers, m++, content), en.transform.position, EliteCol, 13f); continue; }
+                    if (EnemyRules.IsBoss(en.kind)) { Place(en.pos, BossCol, 22f * pulse); continue; }
+                    if (EnemyRules.IsElite(en.kind)) { Place(en.pos, EliteCol, 13f); continue; }
                     if (e >= MaxEnemyDots) continue;
-                    var ep = en.transform.position;
+                    var ep = en.pos;
                     if ((ep - pp).sqrMagnitude > 40f * 40f) continue;
-                    Place(Dot(enemyDots, e++, content), ep, EnemyCol, 5f);
+                    e++;
+                    dots.Ekle(MapPos(ep), 5f, EnemyCol);
                 }
             }
-            for (int i = m; i < markers.Count; i++) markers[i].gameObject.SetActive(false);
-            for (int i = e; i < enemyDots.Count; i++) enemyDots[i].gameObject.SetActive(false);
             // İşaretler düşman noktalarının üstünde kalsın
-            for (int i = 0; i < m; i++) markers[i].transform.SetAsLastSibling();
+            foreach (var n in isaretler) dots.Ekle(n.p, n.boy, n.renk);
+            dots.Bitir();
         }
 
         static Vector2 Rotate(Vector2 v, float deg)

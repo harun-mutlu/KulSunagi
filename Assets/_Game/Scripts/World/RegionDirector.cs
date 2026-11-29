@@ -523,7 +523,9 @@ namespace KulSunagi
             var accent = RegionInfo.Palette(NextRegion).accent;
             yield return Fade(0.55f, t => whiteout.color = new Color(Mathf.Lerp(1f, accent.r, 0.15f), Mathf.Lerp(1f, accent.g, 0.15f), Mathf.Lerp(1f, accent.b, 0.15f), t));
 
-            // Beyaz ekranın arkasında: bölgeyi değiştir
+            // Beyaz ekranın arkasında: bölgeyi değiştir. Bir adım hata verse bile ekran mutlaka açılmalı.
+            try
+            {
             PortalsTaken++;
             Current = RegionInfo.At(run.Mode, PortalsTaken);
             Destroy(portal.gameObject);
@@ -546,6 +548,8 @@ namespace KulSunagi
                 ? $"Tur {RegionInfo.Loop(PortalsTaken)}  ·  Bölge {(int)Current + 1} / {RegionInfo.Count}"
                 : $"Bölge {(int)Current + 1} / {RegionInfo.Count}";
             tagText.text = RegionInfo.Tagline(Current);
+            }
+            catch (Exception e) { Debug.LogException(e); }
             var tc = RegionInfo.Palette(Current).accent;
             GameAudio.Play("altar", 1f, 0f, 0.5f, 0.5f);
             yield return Fade(0.9f, t =>

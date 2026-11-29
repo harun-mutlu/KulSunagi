@@ -73,7 +73,7 @@ namespace KulSunagi
             var parts = new System.Collections.Generic.List<string>(4);
             for (int i = 0; i < 4; i++)
                 if (Has(a, (EliteAffix)(1 << i))) parts.Add(SingleName((EliteAffix)(1 << i)));
-            return string.Join(" · ", parts);
+            return string.Join(", ", parts);
         }
 
         static string SingleName(EliteAffix a) => a switch

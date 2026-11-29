@@ -52,12 +52,12 @@ namespace KulSunagi
                     if (e.index < 0) continue;
                     var ep = e.transform.position;
                     float dx = ep.x - pos.x, dz = ep.z - pos.z, r = 0.8f + e.radius;
-                    if (dx * dx + dz * dz > r * r) continue;
+                    if (dx * dx + dz * dz > r * r || !Tirmanma.Vurur(pos.y, ep.y)) continue;
                     long key = ((long)e.GetInstanceID() << 4) | (long)i;
                     if (lastHit.TryGetValue(key, out var t) && now - t < BladeStats.HitInterval) continue;
                     lastHit[key] = now;
                     enemies.Damage(e, damage, outward * 4f, SkillId.Bicak);
-                    if (Effects.Instance) Effects.Instance.Sparks(pos, new Color(0.75f, 0.9f, 1f), 5);
+                    if (Effects.Instance) { Effects.Instance.Sparks(pos, new Color(0.75f, 0.9f, 1f), 5); Effects.Instance.Glow(pos, new Color(0.4f, 0.7f, 1f), 1f, 0.12f); }
                 }
             }
             if (lastHit.Count > 6000) lastHit.Clear();
@@ -76,15 +76,17 @@ namespace KulSunagi
             glow.range = 3.5f;
             glow.intensity = 1.6f;
             glow.shadows = LightShadows.None;
+            go.AddComponent<KucukIsik>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             var trail = go.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = config.trailMaterial;
-            trail.time = 0.18f;
-            trail.minVertexDistance = 0.08f;
-            trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.5f, 1f, 0f);
+            trail.sharedMaterial = EfektKiti.Iz(new Color(0.85f, 0.97f, 1f), 2.2f, 0.7f, 4f, 5f);
+            trail.textureMode = LineTextureMode.Stretch;
+            trail.time = 0.28f;
+            trail.minVertexDistance = 0.06f;
+            trail.widthCurve = new AnimationCurve(new Keyframe(0f, 0.75f), new Keyframe(0.35f, 0.55f), new Keyframe(1f, 0f));
             var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(new Color(0.8f, 0.95f, 1f), 0f), new GradientColorKey(new Color(0.3f, 0.55f, 1f), 1f) },
-                      new[] { new GradientAlphaKey(0.8f, 0f), new GradientAlphaKey(0f, 1f) });
+            g.SetKeys(new[] { new GradientColorKey(new Color(0.35f, 0.75f, 1f), 0f), new GradientColorKey(new Color(0.15f, 0.25f, 0.9f), 1f) },
+                      new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) });
             trail.colorGradient = g;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go.transform;

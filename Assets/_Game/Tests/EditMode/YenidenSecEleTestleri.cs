@@ -56,7 +56,7 @@ namespace KulSunagi.Tests
         [Test]
         public void HakNotu()
         {
-            Assert.AreEqual("Eleme hakkı: 2  ·  Yeniden seçme: 1", ChoiceRules.RightsNote(2, 1));
+            Assert.AreEqual("Eleme hakkı: 2     Yeniden seçme: 1", ChoiceRules.RightsNote(2, 1));
             Assert.IsTrue(ChoiceRules.ShowButtons(owned: 1));
             Assert.IsFalse(ChoiceRules.ShowButtons(owned: 0), "geliştirme alınmamışsa düğme yok");
             Assert.IsTrue(ChoiceRules.Usable(ChoiceSource.LevelUp, left: 1));

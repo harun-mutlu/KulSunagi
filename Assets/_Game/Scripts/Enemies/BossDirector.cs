@@ -384,8 +384,7 @@ namespace KulSunagi
                 DangerZones.Mark(bp, SlamRadius, SlamWindup);
                 if (fx)
                 {
-                    fx.Ring(bp + Vector3.up * 0.12f, SlamRadius, Red, SlamWindup, 0.3f);
-                    fx.Ring(bp + Vector3.up * 0.11f, SlamRadius, new Color(0.6f, 0.1f, 0.1f), SlamWindup, SlamRadius * 0.98f);
+                    fx.Warn(bp, SlamRadius, Red, SlamWindup);
                 }
             }
         }
@@ -426,8 +425,7 @@ namespace KulSunagi
                             DangerZones.Mark(rain[i], DragonRules.RainRadius, DragonRules.RainWindup);
                             if (fx)
                             {
-                                fx.Ring(rain[i] + Vector3.up * 0.12f, DragonRules.RainRadius, Fire, DragonRules.RainWindup, 0.3f);
-                                fx.Ring(rain[i] + Vector3.up * 0.11f, DragonRules.RainRadius, FireDark, DragonRules.RainWindup, DragonRules.RainRadius * 0.97f);
+                                fx.Warn(rain[i], DragonRules.RainRadius, Fire, DragonRules.RainWindup);
                             }
                         }
                         GameAudio.Play("boss_warning", 0.45f, 0.05f, 0.5f, 1.4f);
@@ -447,8 +445,7 @@ namespace KulSunagi
                         DangerZones.Mark(bp, DragonRules.TailRadius, DragonRules.TailWindup);
                         if (fx)
                         {
-                            fx.Ring(bp + Vector3.up * 0.12f, DragonRules.TailRadius, Fire, DragonRules.TailWindup, 0.3f);
-                            fx.Ring(bp + Vector3.up * 0.11f, DragonRules.TailRadius, FireDark, DragonRules.TailWindup, DragonRules.TailRadius * 0.98f);
+                            fx.Warn(bp, DragonRules.TailRadius, Fire, DragonRules.TailWindup);
                         }
                         break;
                 }

@@ -41,17 +41,17 @@
 
         public static string Description(SkillId id) => id switch
         {
-            SkillId.Kivilcim => "+%50 hasar · +2 ok · oklar 5 düşman daha deler",
-            SkillId.Bicak => "+%50 hasar · +3 kılıç",
-            SkillId.Halka => "+%50 hasar · dalga neredeyse iki kat sık çıkar",
-            SkillId.Balta => "+%50 hasar · +2 balta",
-            SkillId.Hancer => "+%50 hasar · +3 hançer · 2 düşman daha deler",
-            SkillId.Alev => "+%50 hasar · kor lekeleri %40 daha geniş",
-            SkillId.Buz => "+%50 hasar · +2 mızrak",
-            SkillId.Meteor => "+%50 hasar · +3 göktaşı",
-            SkillId.Kasirga => "+%50 hasar · +2 hortum",
-            SkillId.Zincir => "+%50 hasar · +3 sekme",
-            _ => "+%50 hasar · +3 şimşek",
+            SkillId.Kivilcim => "+%50 hasar, +2 ok, oklar 5 düşman daha deler",
+            SkillId.Bicak => "+%50 hasar, +3 kılıç",
+            SkillId.Halka => "+%50 hasar, dalga neredeyse iki kat sık çıkar",
+            SkillId.Balta => "+%50 hasar, +2 balta",
+            SkillId.Hancer => "+%50 hasar, +3 hançer, 2 düşman daha deler",
+            SkillId.Alev => "+%50 hasar, kor lekeleri %40 daha geniş",
+            SkillId.Buz => "+%50 hasar, +2 mızrak",
+            SkillId.Meteor => "+%50 hasar, +3 göktaşı",
+            SkillId.Kasirga => "+%50 hasar, +2 hortum",
+            SkillId.Zincir => "+%50 hasar, +3 sekme",
+            _ => "+%50 hasar, +3 şimşek",
         };
 
         /// <summary>Evrimin eklediği mermi / kılıç / şimşek sayısı.</summary>

@@ -11,7 +11,8 @@ namespace KulSunagi.Editor
     {
         const string DataPath = "Assets/_Game/Data/Meshes/ZeminArazi.asset";
         const string MaterialPath = "Assets/_Game/Data/Materials/Arazi.mat";
-        public const int Cozunurluk = 1025;
+        /// <summary>2049 → 0,27 m/örnek: 3 m'lik uçurum kenarı keskin çıkar.</summary>
+        public const int Cozunurluk = 2049;
         public const int KarisimCozunurlugu = 512;
         public const int KatmanSayisi = Zemin.KatmanSayisi;
         const string Indirilen = "D:/OyunGelistirme/Araclar/_indirilenler/ambientcg";

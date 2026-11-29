@@ -19,6 +19,13 @@ namespace KulSunagi
         /// <summary>Engel kalkınca kameranın geri açılma keskinliği (öne çekilme anında).</summary>
         public const float ClearRelease = 3f;
 
+        /// <summary>
+        /// İmleç yalnız menüde, kart seçiminde, duraklamada, dirilme ve oyun sonu ekranında görünür;
+        /// oynanışta gizli ve kilitlidir, fare hareketi kamerayı doğrudan çevirir.
+        /// </summary>
+        public static bool ImlecSerbest(bool basladi, bool bitti, bool duraklama, bool kartlar, bool dirilme)
+            => !basladi || bitti || duraklama || kartlar || dirilme;
+
         public static float Yaw(float yaw, float delta) => Mathf.Repeat(yaw + delta, 360f);
 
         public static float Pitch(float pitch, float delta) => Mathf.Clamp(pitch + delta, MinPitch, MaxPitch);
@@ -91,7 +98,7 @@ namespace KulSunagi
         [SerializeField] float rotateSharpness = 22f;
         [SerializeField] float zoomSharpness = 10f;
 
-        InputAction look, orbit, rotate, zoom, reset;
+        InputAction look, rotate, zoom, reset;
         float targetDistance, currentDistance, clearDistance;
         float smoothYaw, smoothPitch;
         Vector3 followPoint, basePosition;
@@ -121,8 +128,6 @@ namespace KulSunagi
             Instance = this;
             noiseSeed = Random.value * 100f;
             look = new InputAction("Look", binding: "<Mouse>/delta");
-            orbit = new InputAction("Orbit", binding: "<Mouse>/rightButton");
-            orbit.AddBinding("<Mouse>/leftButton");
             zoom = new InputAction("Zoom", binding: "<Mouse>/scroll/y");
             reset = new InputAction("ResetCam", binding: "<Mouse>/middleButton");
             rotate = Kontroller.KameraCevir; // paylaşılır (Ayarlar → Kontroller)
@@ -132,20 +137,38 @@ namespace KulSunagi
             targetDistance = currentDistance = distance;
         }
 
-        void OnEnable() { look.Enable(); orbit.Enable(); zoom.Enable(); reset.Enable(); }
-        void OnDisable() { look.Disable(); orbit.Disable(); zoom.Disable(); reset.Disable(); }
-        void OnDestroy() { look.Dispose(); orbit.Dispose(); zoom.Dispose(); reset.Dispose(); }
+        void OnEnable() { look.Enable(); zoom.Enable(); reset.Enable(); }
+        void OnDisable() { look.Disable(); zoom.Disable(); reset.Disable(); Imlec(true); }
+        void OnDestroy() { look.Dispose(); zoom.Dispose(); reset.Dispose(); }
+
+        /// <summary>Oyun durumuna göre imleci gösterir ya da gizleyip kilitler. Kilit yeni açıldıysa bu kare bakış okunmaz (sıçrama olmasın).</summary>
+        bool ImlecGuncelle()
+        {
+            var run = RunManager.Instance;
+            bool serbest = run == null || KameraKurallari.ImlecSerbest(run.Started, run.IsOver, run.IsPaused, run.CanChoose, run.AwaitingRevive);
+            bool kilitliydi = Cursor.lockState == CursorLockMode.Locked;
+            Imlec(serbest);
+            return !serbest && kilitliydi && Application.isFocused;
+        }
+
+        static void Imlec(bool serbest)
+        {
+            var mod = serbest ? CursorLockMode.None : CursorLockMode.Locked;
+            if (Cursor.lockState != mod) Cursor.lockState = mod;
+            if (Cursor.visible != serbest) Cursor.visible = serbest;
+        }
 
 
         void Start() => SnapToTarget();
 
         void LateUpdate()
         {
+            bool bak = ImlecGuncelle();
             if (target == null) return;
             float dt = Time.deltaTime;
             if (dt > 0f)
             {
-                if (orbit.IsPressed())
+                if (bak)
                 {
                     var m = look.ReadValue<Vector2>();
                     yaw = KameraKurallari.Yaw(yaw, m.x * mouseSensitivity);

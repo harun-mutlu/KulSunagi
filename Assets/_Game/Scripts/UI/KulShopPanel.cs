@@ -47,7 +47,7 @@ namespace KulSunagi
             boxImg.raycastTarget = true;
             UiFactory.Image("UstCizgi", box, Ember, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -4), Vector2.zero);
             UiFactory.Title("Baslik", box, "KÜL SUNAĞI", 48, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -88), new Vector2(0, -20)).color = Ember;
-            UiFactory.Text("Alt", box, "Koşulardan topladığın kül kalıcı güç olur. Her koşunun başında uygulanır.", 18, TextAnchor.MiddleCenter,
+            UiFactory.Text("Alt", box, "Koşularda topladığın külle kalıcı güçler alırsın. Her koşunun başında işe yarar.", 18, TextAnchor.MiddleCenter,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -116), new Vector2(0, -90), FontStyle.Normal).color = Muted;
             balance = UiFactory.Text("Bakiye", box, "", 30, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -160), new Vector2(0, -120));
 

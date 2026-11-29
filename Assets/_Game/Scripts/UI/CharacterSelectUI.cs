@@ -358,12 +358,12 @@ namespace KulSunagi
             var o = name.gameObject.AddComponent<Outline>();
             o.effectColor = new Color(0f, 0f, 0f, 0.6f);
             o.effectDistance = new Vector2(2, -2);
-            UiFactory.Text("Alt", b, endless ? "Süre yok · ne kadar dayanabilirsin?" : "15 dakika · Kemik Lordu ve Kül Ejderhası", 22, TextAnchor.MiddleCenter,
+            UiFactory.Text("Alt", b, endless ? "Süre sınırı yok. Ne kadar dayanabilirsin?" : "15 dakika, sonunda Kemik Lordu ve Kül Ejderhası", 22, TextAnchor.MiddleCenter,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(10, -150), new Vector2(-10, -114), FontStyle.Italic).color = new Color(0.9f, 0.88f, 0.95f);
             UiFactory.Image("Cizgi", b, new Color(col.r, col.g, col.b, 0.45f), new Vector2(0.12f, 1), new Vector2(0.88f, 1), new Vector2(0, -166), new Vector2(0, -164));
             string bullets = endless
-                ? "•  Güçlenme hiç durmaz: düşmanlar katlanarak artar\n•  Her 10 dakikada sırayla Kemik Lordu ya da Kül Ejderhası\n•  Ara bosslar portal açar, bölgeler döner\n•  Ölünce biter — rekorunu kır"
-                : "•  Düşmanlar her 30 saniyede güçlenir\n•  5:00 ve 10:00 — ara boss, portal: yeni bölge\n•  14:00 — yalnız elitler gelir\n•  15:00 — Kemik Lordu, ardından Kül Ejderhası";
+                ? "•  Düşmanlar durmadan çoğalır ve güçlenir\n•  Her 10 dakikada bir Kemik Lordu ya da Kül Ejderhası gelir\n•  Ara bosslar portal açar, bölgeler sırayla değişir\n•  Ölünce biter, rekorunu geçmeye çalış"
+                : "•  Düşmanlar her 30 saniyede güçlenir\n•  5. ve 10. dakikada ara boss çıkar, portalı seni yeni bölgeye götürür\n•  14. dakikadan sonra yalnız elitler gelir\n•  15. dakikada Kemik Lordu, ardından Kül Ejderhası";
             var bl = UiFactory.Text("Maddeler", b, bullets, 21, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(46, 80), new Vector2(-30, -186), FontStyle.Normal);
             bl.lineSpacing = 1.35f;
             bl.color = new Color(0.86f, 0.88f, 0.94f);

@@ -2580,6 +2580,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.Enemy
   kind: 1
+  hasDeathAnim: 1
+  deathStartRotation: {x: 0, y: 0, z: 0, w: 0}
   hp: 0
   maxHp: 0
   speed: 0
@@ -2592,9 +2594,23 @@ MonoBehaviour:
   attackTimer: 0
   phase: 0
   knockback: {x: 0, y: 0, z: 0}
+  pos: {x: 0, y: 0, z: 0}
   index: -1
   external: 0
+  champion: 0
+  affix: 0
+  trialId: 0
+  affixTimer: 0
+  affixPulse: 0
+  nextContact: 0
+  fuse: 0
   baseScale: {x: 0, y: 0, z: 0}
+  sizeMul: 1
+  slow: 0
+  charge: 0
+  chargeDir: {x: 0, y: 0, z: 0}
+  leapFrom: {x: 0, y: 0, z: 0}
+  vat: {fileID: 11400000, guid: 30b775bfd6c986643836d156667c5f3c, type: 2}
 --- !u!1 &8696325667375335879
 GameObject:
   m_ObjectHideFlags: 0

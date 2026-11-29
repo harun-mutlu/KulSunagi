@@ -31,8 +31,20 @@ namespace KulSunagi
 
         static readonly int CastHash = Animator.StringToHash("Cast");
 
-        /// <summary>Üst gövde büyü atma animasyonu (bacaklar koşmaya devam eder).</summary>
+        /// <summary>Silah kolu atış animasyonu (bacaklar ve gövde koşmaya devam eder).</summary>
         public void PlayCast() { if (anim) anim.SetTrigger(CastHash); }
+
+        Transform weaponTip, weaponHand;
+
+        /// <summary>Mermilerin çıktığı nokta: silahın ucu, yoksa silahlı el, yoksa göğüs hizası.</summary>
+        public Vector3 CastOrigin =>
+            weaponTip ? weaponTip.position : weaponHand ? weaponHand.position : transform.position + Vector3.up * 1.5f;
+
+        static Transform FindDeep(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+            return null;
+        }
 
         /// <summary>Seçilen kahramanın modelini açar, diğerlerini kapatır.</summary>
         public void SetCharacter(CharacterId id)
@@ -43,6 +55,8 @@ namespace KulSunagi
             activeModel = models[i] ? models[i].transform : null;
             if (activeModel) modelBaseY = activeModel.localPosition.y;
             anim = models[i] ? models[i].GetComponentInChildren<Animator>() : null;
+            weaponTip = activeModel ? FindDeep(activeModel, "SilahUcu") : null;
+            weaponHand = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
             if (anim == null) return;
             // Seçim ekranında dünya durur ama kahraman nefes almaya devam etsin
             var run = RunManager.Instance;

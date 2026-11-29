@@ -26,7 +26,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual("Tab", Kontroller.TusAdi("<Keyboard>/tab"));
             Assert.AreEqual("Orta tık", Kontroller.TusAdi("<Mouse>/middleButton"));
             Assert.AreEqual("5", Kontroller.TusAdi("<Keyboard>/digit5"));
-            Assert.AreEqual("—", Kontroller.TusAdi(""));
+            Assert.AreEqual("Yok", Kontroller.TusAdi(""));
         }
 
         [Test]

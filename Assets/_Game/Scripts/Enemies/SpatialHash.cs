@@ -23,6 +23,7 @@ namespace KulSunagi
         public void Insert(Enemy e)
         {
             var p = e.transform.position;
+            e.pos = p;
             int key = Key(Mathf.FloorToInt(p.x / cellSize), Mathf.FloorToInt(p.z / cellSize));
             if (!cells.TryGetValue(key, out var list)) { list = new List<Enemy>(8); cells[key] = list; }
             if (list.Count == 0) used.Add(list);

@@ -10,16 +10,15 @@ namespace KulSunagi
     public static class Zemin
     {
         /// <summary>Oynanabilir dairenin yarıçapı (m); dışı dağ halkası.</summary>
-        public const float OynanisYaricapi = 150f;
-        /// <summary>Arazinin yarım kenarı (m): Terrain (-200..200).</summary>
-        public const float HaritaYarisi = 200f;
+        public const float OynanisYaricapi = 220f;
+        /// <summary>Arazinin yarım kenarı (m): Terrain (-280..280).</summary>
+        public const float HaritaYarisi = 280f;
         /// <summary>Başlangıç meydanı: düz ve boş.</summary>
         public const float MeydanYaricapi = 16f;
-        public const float AzamiYukseklik = 60f;
+        public const float AzamiYukseklik = 80f;
 
-        // Tepeler: iki katman gürültü
-        // Tepeler: uzun dalgalı büyük tepeler + orta bayırlar + ince dalgalanma
-        const float A1 = 10f, F1 = 1f / 120f, Am = 3f, Fm = 1f / 48f, A2 = 0.9f, F2 = 1f / 22f;
+        // Arazi tabanı: uzun dalgalı bayırlar + orta tümsekler + ince dalgalanma
+        const float A1 = 9f, F1 = 1f / 140f, Am = 4f, Fm = 1f / 55f, A2 = 1.2f, F2 = 1f / 22f;
         const float MeydanGecis = 70f;              // meydan → tepeler geçiş genişliği (m)
         const float DagBas = OynanisYaricapi - 6f, DagGenislik = 36f, DagTaban = 30f, DagDeg = 22f;
         const float O1 = 137.1f, O2 = 59.3f, O3 = 211.7f, O4 = 18.9f, O5 = 91.4f;
@@ -27,10 +26,12 @@ namespace KulSunagi
         public static float Yukseklik(float x, float z)
         {
             float r = Mathf.Sqrt(x * x + z * z);
+            if (r <= MeydanYaricapi) return 0f; // meydan düz: gürültü hesaplamaya gerek yok
             float tepe = A1 * Mathf.PerlinNoise(x * F1 + O1, z * F1 + O2)
                        + Am * Mathf.PerlinNoise(x * Fm + O4, z * Fm + O5)
                        + A2 * Mathf.PerlinNoise(x * F2 + O3, z * F2 + O4);
             tepe *= Smooth(MeydanYaricapi, MeydanYaricapi + MeydanGecis, r);
+            if (r > 22f) tepe += TepeKatkisi(x, z);
 
             float m = Smooth(DagBas, DagBas + DagGenislik, r);
             float dag = 0f;
@@ -44,6 +45,106 @@ namespace KulSunagi
                 dag = m * m * (DagTaban + DagDeg * zirve) + m * sirt * sirt * 12f;
             }
             return Mathf.Clamp(tepe + dag, 0f, AzamiYukseklik);
+        }
+
+        // ---------- tepeler ----------
+
+        /// <summary>Tepe yolunun bir parçası: uçurumun dibinden tepeye sarılan kaya yolu.</summary>
+        public readonly struct Rampa
+        {
+            /// <summary>Yolun tepeye vardığı açı (rad), yolun açı uzunluğu (rad), yön (+1: açı arttıkça yükselir), genişlik (m).</summary>
+            public readonly float bit, uz, yon, gen;
+            public Rampa(float bit, float uz, float yon, float gen = RampaGen) { this.bit = bit; this.uz = uz; this.yon = yon; this.gen = gen; }
+        }
+
+        /// <summary>
+        /// Uçurumlu tepe: kenarı gürültülü daire; kenar <see cref="UcurumGen"/> m içinde yükselir (atlanır),
+        /// varsa yamaç yönünde <see cref="YamacGen"/> m'lik yumuşak bayır (yürünür). taban &gt; 0 ise alttaki tepenin üst katıdır.
+        /// </summary>
+        public readonly struct Tepe
+        {
+            public readonly float x, z, r, h, taban, yamac, yg;
+            public readonly Rampa[] rampalar;
+            public bool YamacVar => !float.IsNaN(yamac);
+            public Tepe(float x, float z, float r, float h, float taban, float yamac, float yg, params Rampa[] rampalar)
+            { this.x = x; this.z = z; this.r = r; this.h = h; this.taban = taban; this.yamac = yamac; this.yg = yg; this.rampalar = rampalar; }
+            /// <summary>Tepenin etkilediği en uzak yarıçap (kenar gürültüsü + yamaç + yol).</summary>
+            public float Etki => r * (1f + KenarGurultu) + Mathf.Max(YamacVar ? YamacGen : 0f, UcurumGen + RampaGen) + 1f;
+        }
+
+        public const float UcurumGen = 3f, RampaGen = 6f, YamacGen = 48f, KenarGurultu = 0.18f;
+        const float Yok = float.NaN;
+
+        /// <summary>8 tepe (Kara Tepe iki katlı). Sıra: sunak sırası; üst kat kendi tepesinin sunağını taşır.</summary>
+        public static readonly Tepe[] Tepeler =
+        {
+            new Tepe(-70f, -40f, 30f, 20f, 0f, 2.2f, 0.75f),                                          // Kara Tepe
+            new Tepe(-74f, -44f, 13f, 13f, 20f, Yok, 0f, new Rampa(3.6f, 2.6f, -1f, 4f)),            //  üst katı (sarmal yol)
+            new Tepe(85f, -85f, 40f, 16f, 0f, 3.9f, 0.9f, new Rampa(0.9f, 1.3f, -1f)),               // Geniş Yayla
+            new Tepe(110f, 70f, 22f, 28f, 0f, Yok, 0f, new Rampa(3.9f, 2.8f, -1f)),                  // Kül Kulesi (yalnız sarmal yol)
+            new Tepe(-30f, 125f, 36f, 15f, 0f, 4.6f, 1.0f),                                          // Kuzey tepesi
+            new Tepe(-150f, 60f, 28f, 24f, 0f, 5.9f, 0.6f, new Rampa(2.0f, 1.6f, 1f)),               // Batı tepesi
+            new Tepe(20f, -150f, 30f, 18f, 0f, 1.3f, 0.8f),                                          // Güney tepesi
+            new Tepe(165f, -10f, 20f, 12f, 0f, 3.1f, 0.9f),                                          // Doğu tepesi
+            new Tepe(-120f, -130f, 24f, 10f, 0f, 0.8f, 1.3f),                                        // Güneybatı sırtı
+        };
+
+        static float KenarR(in Tepe t, float ca, float sa)
+            => t.r * (1f + KenarGurultu * 2f * (Mathf.PerlinNoise(ca * 1.7f + t.x * 0.01f + O3 + 50f, sa * 1.7f + t.z * 0.01f + O1 + 50f) - 0.5f));
+
+        /// <summary>Tepenin a açısındaki (rad) gürültülü uçurum kenarı yarıçapı.</summary>
+        public static float KenarYaricapi(int tepe, float a) => KenarR(Tepeler[tepe], Mathf.Cos(a), Mathf.Sin(a));
+
+        static float AciFark(float a, float b)
+        {
+            float d = a - b;
+            while (d > Mathf.PI) d -= 2f * Mathf.PI;
+            while (d < -Mathf.PI) d += 2f * Mathf.PI;
+            return d;
+        }
+
+        /// <summary>Tepelerin araziye eklediği yükseklik (en yükseği).</summary>
+        static float TepeKatkisi(float x, float z)
+        {
+            float P = 0f;
+            for (int i = 0; i < Tepeler.Length; i++)
+            {
+                ref readonly var t = ref Tepeler[i];
+                float dx = x - t.x, dz = z - t.z;
+                float r2 = dx * dx + dz * dz, etki = t.Etki;
+                if (r2 > etki * etki) continue;
+                float r = Mathf.Sqrt(r2), inv = 1f / Mathf.Max(r, 1e-3f);
+                float ca = dx * inv, sa = dz * inv;
+                float a = Mathf.Atan2(dz, dx);
+                float R = KenarR(t, ca, sa);
+                float gf = t.YamacVar ? Smooth(t.yg, t.yg * 0.35f, Mathf.Abs(AciFark(a, t.yamac))) : 0f;
+                float w = UcurumGen + (YamacGen - UcurumGen) * gf;
+                float e = Mathf.Clamp01(1f - (r - R) / w);
+                e = e * e * (3f - 2f * e) * (1f - gf) + e * gf;
+                // Düzlük pürüzü; rampa da aynısını taşır ki yol düzlüğe basamaksız bağlansın.
+                float u = 1.6f * (Mathf.PerlinNoise(x * 0.06f + O2, z * 0.06f + O4) - 0.5f);
+                float ust = u * Smooth(0.9f, 1f, e);
+                float p = t.taban > 0f ? (e > 0f ? t.taban + t.h * e + ust : 0f) : t.h * e + ust;
+                var rs = t.rampalar;
+                if (rs != null)
+                    for (int k = 0; k < rs.Length; k++)
+                    {
+                        var rp = rs[k];
+                        if (r < R - 0.5f || r > R + UcurumGen + rp.gen) continue;
+                        float d = rp.yon > 0f ? AciFark(a, rp.bit - rp.uz) : AciFark(rp.bit + rp.uz, a);
+                        if (d < 0f) continue;
+                        float s = d / rp.uz;
+                        if (s > 1.08f) continue;
+                        s = Mathf.Min(1f, s);
+                        // Üst kat yolu alt katın düzlüğünden başlar (giriş sönümü yok); yerdeki yol sıfırdan yükselir.
+                        float giris = t.taban > 0f ? 1f : Smooth(-0.02f, 0.04f, s);
+                        float kenar = Smooth(R + UcurumGen + rp.gen, R + UcurumGen + rp.gen - 1.2f, r) * giris;
+                        float hr = (t.taban + t.h * s + u * (t.taban > 0f ? 1f : Smooth(0.75f, 1f, s))) * kenar;
+                        if (hr > p) p = hr;
+                    }
+                if (p > P) P = p;
+            }
+            return P;
         }
 
         // ---------- doku katmanları ----------
@@ -78,23 +179,21 @@ namespace KulSunagi
             w[YosunKatmani] = yosun / sum;
         }
 
-        public const int SunakSayisi = 12;
+        public const int SunakSayisi = 8;
 
         /// <summary>
-        /// Sunak yerleri (XZ): 12 eşit dilim (±5° oynar), çift dilimler iç kuşakta (30–72 m), tekler dış kuşakta (82–128 m).
-        /// Bu düzen her tohumda iki sunak arasını ≥20 m tutar (komşu dilim ≥27 m, aynı kuşak ≥25 m).
+        /// Sunak yerleri (XZ): her tepenin en üst düzlüğünün ortası (Kara Tepe'de üst kat). Tepeler sabit olduğundan tohumdan bağımsız.
         /// </summary>
         public static Vector2[] SunakYerleri(int seed)
         {
-            var rng = new System.Random(seed);
-            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             var p = new Vector2[SunakSayisi];
-            float start = R(0f, 360f);
-            for (int i = 0; i < SunakSayisi; i++)
+            int n = 0;
+            for (int i = 0; i < Tepeler.Length; i++)
             {
-                float a = (start + i * 360f / SunakSayisi + R(-5f, 5f)) * Mathf.Deg2Rad;
-                float d = i % 2 == 0 ? R(30f, 72f) : R(82f, 128f);
-                p[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
+                var t = Tepeler[i];
+                bool ustKatiVar = i + 1 < Tepeler.Length && Tepeler[i + 1].taban > 0f;
+                if (ustKatiVar) continue;   // sunak üst katta
+                p[n++] = new Vector2(t.x, t.z);
             }
             return p;
         }

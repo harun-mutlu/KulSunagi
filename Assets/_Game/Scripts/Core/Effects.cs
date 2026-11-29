@@ -27,6 +27,19 @@ namespace KulSunagi
         }
 
         ParticleSystem chunks, sparks;
+        ParticleSystem glows, embers, smoke;
+        sealed class ScorchFx { public Transform t; public MeshRenderer r; public float time, life; public Color baseColor, glow; public float seed; public bool ring; }
+        readonly List<ScorchFx> scorches = new List<ScorchFx>();
+        readonly Stack<ScorchFx> scorchPool = new Stack<ScorchFx>();
+        Material scorchMat;
+        Mesh quadMesh;
+        const int MaxScorch = 48;
+        sealed class WarnFx { public Transform t; public MeshRenderer r; public float time, life; public Color color; public float seed; }
+        readonly List<WarnFx> warns = new List<WarnFx>();
+        readonly Stack<WarnFx> warnPool = new Stack<WarnFx>();
+        Material warnMat;
+        static readonly int ProgressId = Shader.PropertyToID("_Progress");
+        static readonly int GlowColorId = Shader.PropertyToID("_GlowColor"), SeedId = Shader.PropertyToID("_Seed"), RingId = Shader.PropertyToID("_Ring");
         Mesh ringMesh;
         Material additive;
         MaterialPropertyBlock mpb;
@@ -49,6 +62,211 @@ namespace KulSunagi
                 new ParticleSystem.MinMaxCurve(2.5f, 7f), new ParticleSystem.MinMaxCurve(0.1f, 0.26f), false);
             sparks = MakeSystem("Kivilcimlar", additive, 0.4f, new ParticleSystem.MinMaxCurve(0.15f, 0.4f),
                 new ParticleSystem.MinMaxCurve(4f, 11f), new ParticleSystem.MinMaxCurve(0.06f, 0.16f), true);
+            BuildSoft();
+        }
+
+        // ---- Yumuşak parçacıklar ve zemin izleri (Aşama 4) ----
+
+        void BuildSoft()
+        {
+            var ps = Resources.Load<Shader>("EfektParcacik");
+            var zs = Resources.Load<Shader>("EfektZemin");
+            if (ps == null || zs == null) return;
+            var add = new Material(ps) { name = "EfektParilti" };
+            add.SetFloat("_Src", (float)BlendMode.One); add.SetFloat("_Dst", (float)BlendMode.One);
+            add.SetFloat("_Intensity", 2f); add.SetFloat("_Falloff", 2.2f);
+            var smk = new Material(ps) { name = "EfektDuman" };
+            smk.SetFloat("_Src", (float)BlendMode.SrcAlpha); smk.SetFloat("_Dst", (float)BlendMode.OneMinusSrcAlpha);
+            smk.SetFloat("_Intensity", 1f); smk.SetFloat("_Noise", 0.8f); smk.SetFloat("_Falloff", 1.3f);
+            // Parıltı: anlık büyüyüp sönen ışık topu
+            glows = MakeSoft("Parilti", add, 0f, new AnimationCurve(new Keyframe(0f, 0.55f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0.8f)),
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.6f, 0.3f), new GradientAlphaKey(0f, 1f) }, 600);
+            // Kor: yavaşça yükselen küçük ışıklar
+            embers = MakeSoft("Korlar", add, -0.15f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.2f),
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) }, 2000);
+            var noise = embers.noise; noise.enabled = true; noise.strength = 0.8f; noise.frequency = 0.6f; noise.quality = ParticleSystemNoiseQuality.Low;
+            // Duman: yükselip genişleyen, sönen bulut
+            smoke = MakeSoft("Duman", smk, -0.05f, new AnimationCurve(new Keyframe(0f, 0.4f), new Keyframe(1f, 1.6f)),
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.7f, 0.12f), new GradientAlphaKey(0f, 1f) }, 1500);
+            var rot = smoke.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
+            var vel = smoke.limitVelocityOverLifetime; vel.enabled = true; vel.dampen = 0.08f; vel.limit = 0.5f;
+
+            scorchMat = new Material(zs) { name = "EfektZemin" };
+            var us = Resources.Load<Shader>("EfektUyari");
+            if (us != null) warnMat = new Material(us) { name = "EfektUyari" };
+            quadMesh = new Mesh { name = "ZeminIzi" };
+            quadMesh.vertices = new[] { new Vector3(-1, 0, -1), new Vector3(1, 0, -1), new Vector3(-1, 0, 1), new Vector3(1, 0, 1) };
+            quadMesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) };
+            quadMesh.triangles = new[] { 0, 2, 1, 1, 2, 3 };
+            quadMesh.RecalculateNormals();
+            quadMesh.RecalculateBounds();
+        }
+
+        ParticleSystem MakeSoft(string name, Material mat, float gravity, AnimationCurve size, GradientAlphaKey[] alpha, int max)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = false; main.playOnAwake = false;
+            main.gravityModifier = gravity;
+            main.maxParticles = max;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = ps.emission; emission.enabled = false;
+            var shape = ps.shape; shape.enabled = false;
+            var sol = ps.sizeOverLifetime; sol.enabled = true; sol.size = new ParticleSystem.MinMaxCurve(1f, size);
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, alpha);
+            col.color = g;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            ps.Play();
+            return ps;
+        }
+
+        /// <summary>Anlık parıltı topu (vuruş, patlama çekirdeği).</summary>
+        public void Glow(Vector3 pos, Color color, float size, float life)
+        {
+            if (glows == null) return;
+            glows.Emit(new ParticleSystem.EmitParams { position = Zemin.EfektNoktasi(pos), startColor = color, startSize = size, startLifetime = life, velocity = Vector3.zero }, 1);
+        }
+
+        /// <summary>Yükselen korlar.</summary>
+        public void Embers(Vector3 pos, Color color, int count, float spread = 0.6f)
+        {
+            if (embers == null) return;
+            pos = Zemin.EfektNoktasi(pos);
+            for (int i = 0; i < count; i++)
+            {
+                var o = Random.insideUnitSphere * spread; o.y = Mathf.Abs(o.y) * 0.5f;
+                embers.Emit(new ParticleSystem.EmitParams
+                {
+                    position = pos + o, startColor = color, startSize = Random.Range(0.08f, 0.2f), startLifetime = Random.Range(0.8f, 1.8f),
+                    velocity = new Vector3(o.x * 1.5f, Random.Range(0.8f, 2.2f), o.z * 1.5f)
+                }, 1);
+            }
+        }
+
+        /// <summary>Yükselip dağılan duman bulutları.</summary>
+        public void Smoke(Vector3 pos, Color color, int count, float size, float spread = 0.5f)
+        {
+            if (smoke == null) return;
+            pos = Zemin.EfektNoktasi(pos);
+            for (int i = 0; i < count; i++)
+            {
+                var o = Random.insideUnitSphere * spread; o.y = Mathf.Abs(o.y) * 0.3f;
+                smoke.Emit(new ParticleSystem.EmitParams
+                {
+                    position = pos + o, startColor = color, startSize = size * Random.Range(0.7f, 1.2f), startLifetime = Random.Range(1.2f, 2.2f),
+                    velocity = new Vector3(o.x * 2f, Random.Range(0.4f, 1.1f), o.z * 2f), rotation = Random.Range(0f, 360f)
+                }, 1);
+            }
+        }
+
+        /// <summary>Zemine yaslanan iz: yanık (koyu + kor), buz (açık halka), kül. Kor ilk çeyrekte söner, iz ömür boyunca solar.</summary>
+        public void Scorch(Vector3 pos, float radius, Color baseColor, Color glow, float life, bool ring = false)
+        {
+            if (scorchMat == null) return;
+            ScorchFx s;
+            if (scorchPool.Count > 0) s = scorchPool.Pop();
+            else if (scorches.Count >= MaxScorch) { s = scorches[0]; scorches.RemoveAt(0); }
+            else
+            {
+                var go = new GameObject("ZeminIzi", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(root);
+                go.GetComponent<MeshFilter>().sharedMesh = quadMesh;
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = scorchMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                s = new ScorchFx { t = go.transform, r = mr };
+            }
+            float g = Zemin.Yukseklik(pos.x, pos.z);
+            var n = Zemin.Normal(pos.x, pos.z, Mathf.Clamp(radius * 0.6f, 0.5f, 6f));
+            float lift = 0.04f + radius * Mathf.Sqrt(Mathf.Max(0f, 1f - n.y * n.y)) * 0.25f;
+            s.t.SetPositionAndRotation(new Vector3(pos.x, g + lift, pos.z), Quaternion.FromToRotation(Vector3.up, n) * Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            s.t.localScale = Vector3.one * radius;
+            s.time = 0f; s.life = life; s.baseColor = baseColor; s.glow = glow; s.seed = Random.Range(0f, 50f); s.ring = ring;
+            s.t.gameObject.SetActive(true);
+            scorches.Add(s);
+        }
+
+        /// <summary>Saldırı uyarısı: zemine yaslanan daire, süre boyunca merkezden kenara dolar, sonunda kaybolur.</summary>
+        public void Warn(Vector3 pos, float radius, Color color, float windup)
+        {
+            if (warnMat == null || quadMesh == null) { Ring(pos, radius, color, windup, 0.4f); return; }
+            var w = warnPool.Count > 0 ? warnPool.Pop() : null;
+            if (w == null)
+            {
+                var go = new GameObject("Uyari", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(root);
+                go.GetComponent<MeshFilter>().sharedMesh = quadMesh;
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = warnMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                w = new WarnFx { t = go.transform, r = mr };
+            }
+            float g = Zemin.Yukseklik(pos.x, pos.z);
+            var n = Zemin.Normal(pos.x, pos.z, Mathf.Clamp(radius * 0.6f, 0.5f, 8f));
+            float lift = 0.06f + radius * Mathf.Sqrt(Mathf.Max(0f, 1f - n.y * n.y)) * 0.25f;
+            w.t.SetPositionAndRotation(new Vector3(pos.x, g + lift, pos.z), Quaternion.FromToRotation(Vector3.up, n));
+            w.t.localScale = Vector3.one * radius;
+            w.time = 0f; w.life = Mathf.Max(0.05f, windup); w.color = color; w.seed = Random.Range(0f, 50f);
+            w.t.gameObject.SetActive(true);
+            warns.Add(w);
+        }
+
+        void TickWarns(float dt)
+        {
+            for (int i = warns.Count - 1; i >= 0; i--)
+            {
+                var w = warns[i];
+                w.time += dt;
+                float k = Mathf.Clamp01(w.time / w.life);
+                var c = w.color;
+                c.a = Mathf.Clamp01(w.time / 0.08f);   // kısa belirme
+                mpb.Clear();
+                mpb.SetColor(BaseColorId, c);
+                mpb.SetFloat(ProgressId, k);
+                mpb.SetFloat(SeedId, w.seed);
+                w.r.SetPropertyBlock(mpb);
+                if (k >= 1f)
+                {
+                    w.t.gameObject.SetActive(false);
+                    warns.RemoveAt(i);
+                    warnPool.Push(w);
+                }
+            }
+            mpb.Clear();
+        }
+
+        void TickScorches(float dt)
+        {
+            for (int i = scorches.Count - 1; i >= 0; i--)
+            {
+                var s = scorches[i];
+                s.time += dt;
+                float k = Mathf.Clamp01(s.time / s.life);
+                var b = s.baseColor; b.a *= 1f - k * k;
+                float hk = Mathf.Clamp01(s.time / (s.life * 0.25f));
+                mpb.Clear();
+                mpb.SetColor(BaseColorId, b);
+                mpb.SetColor(GlowColorId, s.glow * (1f - hk) * (1f - hk));
+                mpb.SetFloat(SeedId, s.seed);
+                mpb.SetFloat(RingId, s.ring ? 1f : 0f);
+                s.r.SetPropertyBlock(mpb);
+                if (k >= 1f)
+                {
+                    s.t.gameObject.SetActive(false);
+                    scorches.RemoveAt(i);
+                    scorchPool.Push(s);
+                }
+            }
+            mpb.Clear();
         }
 
         void OnDestroy() { if (Instance == this) Instance = null; }
@@ -168,7 +386,7 @@ namespace KulSunagi
             f.intensity = intensity;
             f.time = 0f;
             f.life = life;
-            f.light.enabled = true;
+            f.light.enabled = GorselAyarlar.SmallLights;
             flashes.Add(f);
         }
 
@@ -197,6 +415,8 @@ namespace KulSunagi
         void Update()
         {
             float dt = Time.deltaTime, udt = Time.unscaledDeltaTime;
+            TickScorches(dt);
+            TickWarns(dt);
             for (int i = rings.Count - 1; i >= 0; i--)
             {
                 var r = rings[i];

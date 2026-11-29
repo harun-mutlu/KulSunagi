@@ -28,7 +28,7 @@ namespace KulSunagi
         {
             var sun = RenderSettings.sun;
             if (sun == null) return;
-            sun.shadows = LightShadows.Soft;
+            sun.shadows = GorselAyarlar.SoftShadowsFor(GameSettings.Quality) ? LightShadows.Soft : LightShadows.Hard;
             sun.shadowStrength = GorselAyarlar.SunShadowStrength;
             sun.shadowBias = GorselAyarlar.SunBias;
             sun.shadowNormalBias = GorselAyarlar.SunNormalBias;
@@ -65,12 +65,22 @@ namespace KulSunagi
                 Yedekle(urp);
                 urp.msaaSampleCount = GorselAyarlar.MsaaFor(k);
                 urp.mainLightShadowmapResolution = GorselAyarlar.ShadowResFor(k);
-                urp.shadowDistance = GorselAyarlar.ShadowDistance;
-                urp.shadowCascadeCount = k == KaliteSeviyesi.Dusuk ? 2 : GorselAyarlar.ShadowCascades;
-                urp.renderScale = GorselAyarlar.RenderScale;
+                urp.shadowDistance = GorselAyarlar.ShadowDistanceFor(k);
+                urp.shadowCascadeCount = GorselAyarlar.CascadesFor(k);
+                urp.renderScale = GorselAyarlar.RenderScaleFor(k);
+                urp.upscalingFilter = UpscalingFilterSelection.Auto;
                 foreach (var f in Features(urp))
                     if (f is ScreenSpaceAmbientOcclusion) f.SetActive(GorselAyarlar.SsaoFor(k));
             }
+            QualitySettings.meshLodThreshold = GorselAyarlar.MeshLodThresholdFor(k);
+            QualitySettings.skinWeights = k == KaliteSeviyesi.Dusuk ? SkinWeights.TwoBones : SkinWeights.FourBones;
+            if (RenderSettings.sun != null) RenderSettings.sun.shadows = GorselAyarlar.SoftShadowsFor(k) ? LightShadows.Soft : LightShadows.Hard;
+            bool shadowsChanged = GorselAyarlar.EnemyShadows != GorselAyarlar.EnemyShadowsFor(k);
+            GorselAyarlar.EnemyShadows = GorselAyarlar.EnemyShadowsFor(k);
+            GorselAyarlar.SmallLights = GorselAyarlar.SmallLightsFor(k);
+            KucukIsik.Guncelle();
+            if (shadowsChanged && EnemyManager.Instance != null)
+                foreach (var e in EnemyManager.Instance.Active) e.GolgeAyarla();
             var cam = Camera.main;
             if (cam == null) return;
             cam.farClipPlane = GorselAyarlar.FarClip;

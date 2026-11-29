@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace KulSunagi
@@ -61,7 +61,13 @@ namespace KulSunagi
             tex.SetPixels32(cols);
             tex.Apply(true, true);
 
-            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            var shader = Resources.Load<Shader>("YerSisi");
+            if (shader == null)
+            {
+                Debug.LogWarning("YerSisi gölgelendiricisi yok; yer sisi kapalı.");
+                enabled = false;
+                return;
+            }
             var mesh = Quad();
             for (int i = 0; i < layers.Length; i++)
             {
@@ -106,8 +112,10 @@ namespace KulSunagi
         public void Uygula(Color fog, float fogHeight)
         {
             height = fogHeight;
+            if (mats == null) return;
             for (int i = 0; i < mats.Length; i++)
             {
+                if (mats[i] == null) continue;
                 var c = fog;
                 c.a = LayerAlpha[i];
                 mats[i].SetColor(BaseColorId, c);

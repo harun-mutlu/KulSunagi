@@ -51,6 +51,11 @@ namespace KulSunagi
         Vector3 pos;
         Transform body;
         Light light;
+        Material mat;
+        static readonly int FadeId = Shader.PropertyToID("_Fade");
+        TrailRenderer trail;
+        /// <summary>Canavarların (2,6–3,2 m) başının üstünde süzülür ki kalabalıkta görünsün.</summary>
+        const float Height = 3.6f, Size = 1.6f;
 
         public bool Active => age >= 0f;
         public Vector3 Position => pos;
@@ -96,17 +101,19 @@ namespace KulSunagi
             if ((next - pos).sqrMagnitude < move.sqrMagnitude * 0.25f) next = RunConfig.ClampToArena(pos + side.normalized * KayipRuhRules.FleeSpeed * dt, 3f);
             pos = Zemin.Yere(next);
 
-            float bob = 1.3f + Mathf.Sin(Time.time * 3f) * 0.25f;
+            float bob = Height + Mathf.Sin(Time.time * 3f) * 0.3f;
             body.position = pos + Vector3.up * bob;
             float fade = Mathf.Clamp01((KayipRuhRules.Lifetime - age) / 3f);
-            body.localScale = Vector3.one * (0.55f + Mathf.Sin(Time.time * 7f) * 0.06f) * (0.4f + 0.6f * fade);
-            light.intensity = (3f + Mathf.Sin(Time.time * 5f)) * fade;
+            body.localScale = Vector3.one * (Size + Mathf.Sin(Time.time * 7f) * 0.1f) * (0.4f + 0.6f * fade);
+            light.intensity = (6f + 2f * Mathf.Sin(Time.time * 5f)) * fade;
+            mat.SetFloat(FadeId, fade);
+            trail.widthMultiplier = Size * 0.55f * fade;
 
             sparkTimer -= dt;
             if (sparkTimer <= 0f && Effects.Instance)
             {
                 sparkTimer = 0.12f;
-                Effects.Instance.Sparks(body.position, Glow, 2);
+                Effects.Instance.Sparks(body.position, new Color(0.2f, 0.8f, 1f), 2);
             }
         }
 
@@ -119,7 +126,8 @@ namespace KulSunagi
             age = 0f;
             wobble = UnityEngine.Random.value * 6f;
             body.gameObject.SetActive(true);
-            body.position = pos + Vector3.up * 1.3f;
+            body.position = pos + Vector3.up * Height;
+            trail.Clear();
             if (Effects.Instance) Effects.Instance.Ring(pos + Vector3.up * 0.1f, 2.5f, Glow, 0.6f, 0.3f);
             GameAudio.Play("sparkle", 0.5f, 0.05f, 0.1f, 1.3f);
             Appeared?.Invoke();
@@ -161,13 +169,29 @@ namespace KulSunagi
             go.name = "KayipRuh";
             UnityEngine.Object.Destroy(go.GetComponent<Collider>());
             var r = go.GetComponent<MeshRenderer>();
-            r.sharedMaterial = RunManager.Instance.Config.gemBigMaterial;
+            // İçten parlayan, kenarı titreyen turkuaz ışık (eklemeli; düz beyaz küre değil)
+            mat = new Material(Resources.Load<Shader>("RuhIsigi")) { name = "KayipRuh" };
+            mat.SetColor("_Color", new Color(0.1f, 0.75f, 1f));
+            r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
             light = go.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = Glow;
-            light.range = 7f;
+            light.range = 12f;
             light.shadows = LightShadows.None;
+            // Arkasında sönerek kaybolan parıltı izi
+            trail = go.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = RunManager.Instance.Config.trailMaterial;
+            trail.time = 0.7f;
+            trail.minVertexDistance = 0.15f;
+            trail.widthCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(new Color(0.85f, 1f, 1f), 0f), new GradientColorKey(Glow, 0.4f) },
+                      new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0f, 1f) });
+            trail.colorGradient = g;
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            trail.receiveShadows = false;
             body = go.transform;
             go.SetActive(false);
         }

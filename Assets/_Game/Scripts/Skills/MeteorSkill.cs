@@ -107,6 +107,10 @@ namespace KulSunagi
                 fx.Burst(r.to + Vector3.up * 0.3f, new Color(0.35f, 0.25f, 0.2f), 10);
                 fx.Sparks(r.to + Vector3.up * 0.3f, Hot, 12);
                 fx.LightFlash(r.to + Vector3.up * 1.5f, Ember, 5f, r.radius * 3f, 0.25f);
+                fx.Glow(r.to + Vector3.up * 0.8f, new Color(1f, 0.45f, 0.1f), r.radius * 1.5f, 0.22f);
+                fx.Scorch(r.to, r.radius * 1.15f, new Color(0.07f, 0.045f, 0.035f, 0.8f), new Color(1f, 0.28f, 0.03f) * 2.2f, 5f);
+                fx.Smoke(r.to + Vector3.up * 0.4f, new Color(0.42f, 0.38f, 0.35f, 0.45f), 4, r.radius * 0.6f, r.radius * 0.4f);
+                fx.Embers(r.to + Vector3.up * 0.3f, Ember, 10, r.radius * 0.5f);
             }
             FollowCamera.Shake(0.08f);
             GameAudio.Play("boss_slam", 0.28f, 0.1f, 0.08f, 1.6f);
@@ -117,7 +121,8 @@ namespace KulSunagi
             var go = new GameObject("Goktasi");
             go.transform.SetParent(root);
             var line = go.AddComponent<LineRenderer>();
-            line.sharedMaterial = RunManager.Instance.Config.trailMaterial;
+            line.sharedMaterial = EfektKiti.Iz(Hot, 2.5f, 0.7f, 6f, 3f, 0f);
+            line.textureMode = LineTextureMode.Stretch;
             line.useWorldSpace = true;
             line.positionCount = 2;
             line.numCapVertices = 6;

@@ -133,6 +133,7 @@ namespace KulSunagi
             light.color = Purple;
             light.range = 3f;
             light.intensity = 1.5f;
+            go.AddComponent<KucukIsik>();
             return new Orb { t = go.transform, trail = trail, renderer = r, light = light };
         }
     }

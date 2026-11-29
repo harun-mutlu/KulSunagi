@@ -35,7 +35,60 @@ namespace KulSunagi
             _ => 4096,
         };
 
-        public static bool SsaoFor(KaliteSeviyesi k) => k != KaliteSeviyesi.Dusuk;
+        public static bool SsaoFor(KaliteSeviyesi k) => k >= KaliteSeviyesi.Yuksek;
+
+        /// <summary>İç çözünürlük oranı: zayıf ekran kartında pikselleri azaltır.</summary>
+        public static float RenderScaleFor(KaliteSeviyesi k) => k switch
+        {
+            KaliteSeviyesi.Dusuk => 0.75f,
+            KaliteSeviyesi.Orta => 0.9f,
+            _ => RenderScale,
+        };
+
+        public static float ShadowDistanceFor(KaliteSeviyesi k) => k switch
+        {
+            KaliteSeviyesi.Dusuk => 40f,
+            KaliteSeviyesi.Orta => 55f,
+            _ => ShadowDistance,
+        };
+
+        public static int CascadesFor(KaliteSeviyesi k) => k switch
+        {
+            KaliteSeviyesi.Dusuk => 1,
+            KaliteSeviyesi.Orta => 2,
+            _ => ShadowCascades,
+        };
+
+        public static bool SoftShadowsFor(KaliteSeviyesi k) => k >= KaliteSeviyesi.Orta;
+
+        /// <summary>Sürü canavarları gölge düşürsün mü (bosslar her zaman düşürür).</summary>
+        public static bool EnemyShadowsFor(KaliteSeviyesi k) => k != KaliteSeviyesi.Dusuk;
+
+        /// <summary>Mermi, bıçak ve kıvılcımların küçük nokta ışıkları.</summary>
+        public static bool SmallLightsFor(KaliteSeviyesi k) => k != KaliteSeviyesi.Dusuk;
+
+        /// <summary>Mesh LOD eşiği: büyüdükçe modeller daha erken sadeleşir.</summary>
+        public static float MeshLodThresholdFor(KaliteSeviyesi k) => k switch
+        {
+            KaliteSeviyesi.Dusuk => 3f,
+            KaliteSeviyesi.Orta => 2f,
+            KaliteSeviyesi.Yuksek => 1.5f,
+            _ => 1f,
+        };
+
+        /// <summary>Çalışma anında geçerli olan seçimler (kalite uygulanınca güncellenir).</summary>
+        public static bool EnemyShadows = true, SmallLights = true;
+
+        /// <summary>İlk açılışta donanıma göre önerilen kalite (ekran belleği MB, işlemci çekirdeği, ekran kartı adı).</summary>
+        public static KaliteSeviyesi Recommended(int vramMb, int cores, string gpu)
+        {
+            string g = (gpu ?? "").ToLowerInvariant();
+            bool integrated = (g.Contains("intel") && !g.Contains("arc")) || g.Contains("vega 8") || g.Contains("radeon graphics") || g.Contains("uhd") || g.Contains("iris");
+            if (vramMb < 2000 || cores <= 2 || integrated) return KaliteSeviyesi.Dusuk;
+            if (vramMb < 4000 || cores <= 4) return KaliteSeviyesi.Orta;
+            if (vramMb < 7000) return KaliteSeviyesi.Yuksek;
+            return KaliteSeviyesi.Ultra;
+        }
 
         public static string Name(KaliteSeviyesi k) => k switch
         {

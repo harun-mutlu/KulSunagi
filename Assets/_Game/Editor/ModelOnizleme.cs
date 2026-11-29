@@ -154,6 +154,72 @@ namespace KulSunagi.Editor
             finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
 
+        /// <summary>Kahraman pozları: sahnedeki oyuncunun modelleri; satır = kahraman, sütun = Idle / koşu / atış (silah kolu).</summary>
+        public static float PozYaw = 35f;
+        public static string KahramanPoz()
+        {
+            var pc = Object.FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
+            var arr = new SerializedObject(pc).FindProperty("models");
+            var pozlar = new (string ad, float hiz, bool atis)[] { ("Durus", 0f, false), ("Kosu", 1f, false), ("Atis", 1f, true) };
+            var dir = Path.Combine(Path.GetTempPath(), "kul_poz");
+            Directory.CreateDirectory(dir);
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < arr.arraySize; i++)
+            {
+                var srcGo = (GameObject)arr.GetArrayElementAtIndex(i).objectReferenceValue;
+                for (int j = 0; j < pozlar.Length; j++)
+                {
+                    var scene = EditorSceneManager.NewPreviewScene();
+                    try
+                    {
+                        var light = new GameObject("Isik").AddComponent<Light>();
+                        light.type = LightType.Directional; light.intensity = 1.8f;
+                        light.transform.rotation = Quaternion.Euler(40f, 160f, 0f);
+                        SceneManager_Move(light.gameObject, scene);
+                        var go = Object.Instantiate(srcGo);
+                        go.SetActive(true);
+                        SceneManager_Move(go, scene);
+                        go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                        var (ad, hiz, atis) = pozlar[j];
+                        SahneKurucu.OyuncuPozu(go.GetComponent<Animator>(), hiz, atis);
+                        var sk = go.GetComponent<SilahKolu>();
+                        if (sk)
+                        {
+                            var so2 = new SerializedObject(sk);
+                            var g2 = (Transform)so2.FindProperty("grip").objectReferenceValue; var t2 = (Transform)so2.FindProperty("tip").objectReferenceValue;
+                            var h2 = (Transform)so2.FindProperty("hand").objectReferenceValue;
+                            sb.Append($"[{ad} el {(h2 ? h2.name : "yok")} {(g2 && g2.root == go.transform ? "klon" : "DIS")} once {(g2 && t2 ? (t2.position - g2.position).normalized.ToString("F2") : "-")} ");
+                            sk.Uygula(atis ? 1f : 0f);
+                            sb.Append($"sonra {(g2 && t2 ? (t2.position - g2.position).normalized.ToString("F2") : "-")}] ");
+                        }
+                        var cam = new GameObject("Kamera").AddComponent<Camera>();
+                        SceneManager_Move(cam.gameObject, scene);
+                        cam.scene = scene;
+                        cam.clearFlags = CameraClearFlags.SolidColor;
+                        cam.backgroundColor = new Color(0.55f, 0.6f, 0.68f);
+                        cam.fieldOfView = 30f;
+                        cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+                        var center = new Vector3(0f, 1.4f, 0f);
+                        float dist = 3.6f / Mathf.Tan(15f * Mathf.Deg2Rad) * 0.5f * 1.1f;
+                        cam.transform.position = center + Quaternion.Euler(10f, PozYaw, 0f) * go.transform.forward * dist;
+                        cam.transform.LookAt(center);
+                        var tip = go.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == "SilahUcu");
+                        if (tip) sb.Append($"{srcGo.name}/{ad}: uç yerel {go.transform.InverseTransformPoint(tip.position)} | ");
+                        var rt = new RenderTexture(500, 600, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+                        cam.targetTexture = rt; cam.Render();
+                        var prev = RenderTexture.active; RenderTexture.active = rt;
+                        var tex = new Texture2D(500, 600, TextureFormat.RGB24, false);
+                        tex.ReadPixels(new Rect(0, 0, 500, 600), 0, 0);
+                        RenderTexture.active = prev;
+                        File.WriteAllBytes(Path.Combine(dir, $"p{i}{j}.png"), tex.EncodeToPNG());
+                        cam.targetTexture = null; Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
+                    }
+                    finally { EditorSceneManager.ClosePreviewScene(scene); }
+                }
+            }
+            return dir + " || " + sb;
+        }
+
         static void SceneManager_Move(GameObject go, UnityEngine.SceneManagement.Scene scene) =>
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, scene);
     }

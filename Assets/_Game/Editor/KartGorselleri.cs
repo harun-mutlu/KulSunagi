@@ -21,12 +21,15 @@ namespace KulSunagi.Editor
         {
             Directory.CreateDirectory(UiDir);
             Directory.CreateDirectory(IconDir);
-            config.cardFill = Sprite("kart_dolgu", 128, 32, RoundedRect(128, 30, 0f));
-            config.cardBorder = Sprite("kart_kenar", 128, 32, RoundedRect(128, 30, 5f));
-            config.cardGlow = Sprite("kart_parilti", 192, 72, Glow(192, 48, 30));
-            config.circleSoft = Sprite("daire_yumusak", 256, 0, Radial(256));
-            config.shineBand = Sprite("isik_bandi", 128, 0, Band(128));
-            config.pip = Sprite("nokta", 32, 0, RoundedRect(32, 16, 0f));
+            // Arayüz sprite'ları Kat kadar büyük üretilir, piksel/birim de aynı oranda artar:
+            // 1080p'de boyut aynı kalır, 1440p/4K'da büyütülünce kenarlar bulanıklaşmaz.
+            const int K = UiKat;
+            config.cardFill = Sprite("kart_dolgu", 128 * K, 32 * K, RoundedRect(128 * K, 30 * K, 0f));
+            config.cardBorder = Sprite("kart_kenar", 128 * K, 32 * K, RoundedRect(128 * K, 30 * K, 5f * K));
+            config.cardGlow = Sprite("kart_parilti", 192 * K, 72 * K, Glow(192 * K, 48 * K, 30 * K));
+            config.circleSoft = Sprite("daire_yumusak", 256 * K, 0, Radial(256 * K));
+            config.shineBand = Sprite("isik_bandi", 128 * K, 0, Band(128 * K));
+            config.pip = Sprite("nokta", 32 * K, 0, RoundedRect(32 * K, 16 * K, 0f));
 
             IkonMalzemeleri();
             config.skillIcons = new[]
@@ -61,7 +64,14 @@ namespace KulSunagi.Editor
                 Esya("devavcisi", "axe_2handed", "barbarian", new Vector3(0f, 180f, 35f)),
                 Ikon("yaylanma", $"{Icons}/Ikon_Cizme.fbx", new Vector3(-25f, 200f, 0f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonMavi.mat")),
                 Ikon("uzunatlayis", $"{Icons}/Ikon_Cizme.fbx", new Vector3(0f, 250f, -25f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonYesil.mat")),
-                Ikon("ofkeatesi", $"{Icons}/Ikon_Simsek.fbx", new Vector3(0f, -20f, 15f), AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonKirmizi.mat")),
+                Ikon("ofkeatesi", $"{Icons}/Ikon_Alev.obj", new Vector3(0f, 0f, 0f), prep: go =>
+                {
+                    // Alt meshler: 0 dış alev (kırmızı), 1 çekirdek (altın)
+                    var dis = AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonKirmizi.mat");
+                    var ic = AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/IkonAltin.mat");
+                    foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                        r.sharedMaterials = r.sharedMaterials.Length > 1 ? new[] { dis, ic } : new[] { r.name.Contains("Altin") ? ic : dis };
+                }),
             };
             config.healIcon = Ikon("iksir", $"{Icons}/Ikon_Iksir.fbx", new Vector3(0f, 20f, 0f));
             var p = config.passiveIcons;
@@ -163,21 +173,21 @@ namespace KulSunagi.Editor
             Ikon("portre_" + name.ToLowerInvariant(), fbx, new Vector3(0f, 165f, 0f), mat, go =>
             {
                 SahneKurucu.GizliParcalariKapat(go, hide);
-                var idle = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == "Idle");
+                // Humanoid kahramanların kendi klibi yok: UAL kütüphanesinin bekleme klibi
+                var idle = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == "Idle")
+                           ?? AssetDatabase.LoadAllAssetsAtPath("Assets/_Game/Art/Characters/UAL1_Standard.fbx").OfType<AnimationClip>().FirstOrDefault(c => c.name == "Idle_Loop");
                 if (idle != null) idle.SampleAnimation(go, 0.4f);
             }, zoom: 0.62f, lift: 0.55f);
 
         static Sprite Ikon(string name, string fbx, Vector3 euler, Material mat = null, System.Action<GameObject> prep = null, float zoom = 0.92f, float lift = 0f)
         {
-            const int size = 256;
+            const int size = 512;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
             if (prefab == null) { Debug.LogWarning("İkon modeli yok: " + fbx); return null; }
-            var key = new Color(1f, 0f, 1f, 1f);
             var pru = new PreviewRenderUtility();
             try
             {
                 pru.camera.clearFlags = CameraClearFlags.SolidColor;
-                pru.camera.backgroundColor = key;
                 pru.camera.fieldOfView = 22f;
                 pru.camera.nearClipPlane = 0.05f;
                 pru.camera.farClipPlane = 100f;
@@ -201,36 +211,27 @@ namespace KulSunagi.Editor
                 float dist = radius / Mathf.Sin(pru.camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * zoom;
                 b.center += Vector3.up * b.extents.y * lift;
 
-                pru.BeginStaticPreview(new Rect(0, 0, size, size));
                 pru.camera.transform.position = b.center + new Vector3(0f, 0.15f, -1f).normalized * dist;
                 pru.camera.transform.LookAt(b.center);
-                pru.camera.Render();
-                var tex = pru.EndStaticPreview();
 
-                // Arka planı (macenta) şeffaf yap, kenarlardaki renk taşmasını temizle
-                var src = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
-                var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-                Graphics.Blit(tex, rt);
-                var prev = RenderTexture.active;
-                RenderTexture.active = rt;
-                src.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
-                RenderTexture.active = prev;
-                RenderTexture.ReleaseTemporary(rt);
-                var px = src.GetPixels();
+                // Siyah ve beyaz zeminde iki kez çek: aradaki fark gerçek saydamlığı verir
+                // (renk anahtarı mor/pembe nesneleri aşındırıyordu).
+                var siyah = Cek(pru, size, Color.black);
+                var beyaz = Cek(pru, size, Color.white);
+                var px = new Color[siyah.Length];
                 for (int i = 0; i < px.Length; i++)
                 {
-                    var c = px[i];
-                    float keyness = Mathf.Clamp01(Mathf.Min(c.r, c.b) - c.g); // macentaya ne kadar yakın
-                    float a = Mathf.Clamp01(1f - Mathf.InverseLerp(0.35f, 0.9f, keyness));
-                    if (a <= 0.001f) { px[i] = new Color(0, 0, 0, 0); continue; }
-                    var col = new Color((c.r - key.r * (1f - a)) / a, (c.g - key.g * (1f - a)) / a, (c.b - key.b * (1f - a)) / a, a);
-                    px[i] = new Color(Mathf.Clamp01(col.r), Mathf.Clamp01(col.g), Mathf.Clamp01(col.b), a);
+                    var k = siyah[i]; var w = beyaz[i];
+                    float a = Mathf.Clamp01(1f - ((w.r - k.r) + (w.g - k.g) + (w.b - k.b)) / 3f);
+                    px[i] = a < 0.004f ? new Color(0, 0, 0, 0) : new Color(Mathf.Clamp01(k.r / a), Mathf.Clamp01(k.g / a), Mathf.Clamp01(k.b / a), a);
                 }
+                px = DisHat(px, size, 5f, new Color(0.05f, 0.04f, 0.06f));
+                var src = new Texture2D(size, size, TextureFormat.RGBA32, false);
                 src.SetPixels(px);
                 var path = $"{IconDir}/ikon_{name}.png";
                 File.WriteAllBytes(path, src.EncodeToPNG());
                 Object.DestroyImmediate(src);
-                return Ice(path, 0);
+                return Ice(path, 0, mip: true);
             }
             finally
             {
@@ -247,17 +248,76 @@ namespace KulSunagi.Editor
             tex.SetPixels(px);
             File.WriteAllBytes(path, tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
-            return Ice(path, border);
+            return Ice(path, border, ppu: 100f * UiKat);
         }
 
-        static Sprite Ice(string path, int border)
+        /// <summary>Önizleme kamerasını verilen zemin rengiyle çekip pikselleri döndürür.</summary>
+        static Color[] Cek(PreviewRenderUtility pru, int size, Color zemin)
+        {
+            pru.camera.backgroundColor = zemin;
+            pru.BeginStaticPreview(new Rect(0, 0, size, size));
+            pru.camera.Render();
+            var tex = pru.EndStaticPreview();
+            var src = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
+            var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(tex, rt);
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            src.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            var px = src.GetPixels();
+            Object.DestroyImmediate(src);
+            if (px.Length != size * size) System.Array.Resize(ref px, size * size);
+            return px;
+        }
+
+        /// <summary>Saydam kenarın çevresine yumuşak koyu dış hat ekler (kart üstünde okunurluk).</summary>
+        static Color[] DisHat(Color[] px, int size, float kalinlik, Color renk)
+        {
+            int r = Mathf.CeilToInt(kalinlik);
+            var halo = new float[px.Length];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float best = 0f;
+                    for (int dy = -r; dy <= r; dy++)
+                    {
+                        int yy = y + dy; if (yy < 0 || yy >= size) continue;
+                        for (int dx = -r; dx <= r; dx++)
+                        {
+                            int xx = x + dx; if (xx < 0 || xx >= size) continue;
+                            float d = Mathf.Sqrt(dx * dx + dy * dy);
+                            if (d > kalinlik + 1f) continue;
+                            float w = px[yy * size + xx].a * Mathf.Clamp01(kalinlik + 1f - d);
+                            if (w > best) best = w;
+                        }
+                    }
+                    halo[y * size + x] = best;
+                }
+            var o = new Color[px.Length];
+            for (int i = 0; i < px.Length; i++)
+            {
+                var c = px[i];
+                float ha = halo[i] * 0.85f;
+                float a = c.a + ha * (1f - c.a);
+                o[i] = a < 0.004f ? new Color(0, 0, 0, 0) : new Color((c.r * c.a + renk.r * ha * (1f - c.a)) / a, (c.g * c.a + renk.g * ha * (1f - c.a)) / a, (c.b * c.a + renk.b * ha * (1f - c.a)) / a, a);
+            }
+            return o;
+        }
+
+        /// <summary>Prosedürel arayüz sprite'larının çözünürlük katı (4K'da 2 kat büyütmeye pay bırakır).</summary>
+        public const int UiKat = 4;
+
+        static Sprite Ice(string path, int border, bool mip = false, float ppu = 100f)
         {
             AssetDatabase.ImportAsset(path);
             var imp = (TextureImporter)AssetImporter.GetAtPath(path);
             imp.textureType = TextureImporterType.Sprite;
             imp.spriteImportMode = SpriteImportMode.Single;
             imp.alphaIsTransparency = true;
-            imp.mipmapEnabled = false;
+            imp.mipmapEnabled = mip || ppu > 100f;
+            imp.spritePixelsPerUnit = ppu;
             imp.wrapMode = TextureWrapMode.Clamp;
             imp.spriteBorder = new Vector4(border, border, border, border);
             imp.SaveAndReimport();

@@ -27,7 +27,7 @@ namespace KulSunagi
             var center = run.Player.transform.position;
             float radius = ShockStats.Radius(level, run.Stats.AreaMul);
             float damage = ShockStats.Damage(level) * RunManager.Instance.Stats.SkillDamageMul(SkillId.Halka);
-            enemies.Within(center, radius, targets);
+            enemies.WithinAyniKat(center, radius, targets);
             foreach (var e in targets)
             {
                 var d = e.transform.position - center;
@@ -43,6 +43,7 @@ namespace KulSunagi
                 fx.Ring(center + Vector3.up * 0.1f, radius * 0.65f, Color.white, 0.28f, 0.3f);
                 fx.SparkCircle(center + Vector3.up * 0.4f, radius * 0.9f, Cyan, 28);
                 fx.LightFlash(center + Vector3.up * 1.5f, Cyan, 6f, radius * 1.6f, 0.3f);
+                fx.Glow(center + Vector3.up * 0.8f, Cyan, radius * 1.1f, 0.25f);
             }
             FollowCamera.Shake(0.12f);
             GameAudio.Play("shock", 0.6f, 0.06f, 0.1f);

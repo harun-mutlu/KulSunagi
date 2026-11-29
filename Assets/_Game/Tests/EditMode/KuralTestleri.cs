@@ -245,8 +245,8 @@ namespace KulSunagi.Tests
         [Test]
         public void KartMetinleriSeviyeyiGosterir()
         {
-            Assert.AreEqual("Skill · seviye 2 → 3", UpgradeOption.ForSkill(SkillId.Kivilcim, 2).LevelText);
-            Assert.AreEqual("Yeni skill!", UpgradeOption.ForSkill(SkillId.Bicak, 0).LevelText);
+            Assert.AreEqual("Silah, seviye 2 → 3", UpgradeOption.ForSkill(SkillId.Kivilcim, 2).LevelText);
+            Assert.AreEqual("Yeni silah", UpgradeOption.ForSkill(SkillId.Bicak, 0).LevelText);
             Assert.AreEqual("Dönen Bıçaklar", UpgradeOption.ForSkill(SkillId.Bicak, 0).Title);
             Assert.AreEqual("Yeni pasif", UpgradeOption.ForPassive(PassiveId.Miknatis, 0).LevelText);
             Assert.AreEqual("Mıknatıs", UpgradeOption.ForPassive(PassiveId.Miknatis, 0).Title);
@@ -280,7 +280,7 @@ namespace KulSunagi.Tests
         {
             Assert.AreEqual(4, UpgradeOption.ForSkill(SkillId.Halka, 2, Rarity.Destansi).TargetLevel);
             Assert.AreEqual(SkillInfo.MaxLevel, UpgradeOption.ForSkill(SkillId.Halka, 5, Rarity.Efsanevi).TargetLevel);
-            Assert.AreEqual("Skill · seviye 2 → 4", UpgradeOption.ForSkill(SkillId.Halka, 2, Rarity.Destansi).LevelText);
+            Assert.AreEqual("Silah, seviye 2 → 4", UpgradeOption.ForSkill(SkillId.Halka, 2, Rarity.Destansi).LevelText);
         }
 
         [Test]

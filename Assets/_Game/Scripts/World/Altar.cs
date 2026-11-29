@@ -144,7 +144,9 @@ namespace KulSunagi
         Vector3 RingPos(float t)
         {
             float a = t * Mathf.PI * 2f + Mathf.PI / 2f;
-            return transform.position + new Vector3(Mathf.Cos(a) * Radius, 0.08f, Mathf.Sin(a) * Radius);
+            // Her nokta arazinin kendi yüksekliğine oturur (eğimde çemberin bir yanı toprağa gömülmesin)
+            float x = transform.position.x + Mathf.Cos(a) * Radius, z = transform.position.z + Mathf.Sin(a) * Radius;
+            return new Vector3(x, Zemin.Yukseklik(x, z) + 0.12f, z);
         }
 
         void ApplyTint(float strength)

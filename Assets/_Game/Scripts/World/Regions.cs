@@ -49,8 +49,8 @@ namespace KulSunagi
 
         public static string Tagline(RegionId r) => r switch
         {
-            RegionId.DonmusMezarlik => "Ayaz kemiklere işledi: düşmanlar yavaş ama daha dayanıklı",
-            RegionId.LavSunagi => "Toprak kaynıyor: kızaran halkalardan uzak dur",
+            RegionId.DonmusMezarlik => "Ayaz kemiklere işledi. Düşmanlar yavaş ama daha dayanıklı",
+            RegionId.LavSunagi => "Toprak kaynıyor, kızaran halkalardan uzak dur",
             _ => "Kül yağıyor, ölüler uyanıyor",
         };
 

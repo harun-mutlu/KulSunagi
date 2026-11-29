@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace KulSunagi
@@ -50,7 +50,7 @@ namespace KulSunagi
             if (cooldown > 0f) return;
 
             var s = run.Stats;
-            var origin = run.Player.transform.position + Vector3.up * 1.1f;
+            var origin = run.Player.CastOrigin;
             enemies.FindNearest(origin, 1, ChainStats.Range, cand);
             if (cand.Count == 0) return;
             cooldown = ChainStats.Cooldown(level, s.CooldownMul);
@@ -69,7 +69,7 @@ namespace KulSunagi
                 var cp = current.transform.position + Vector3.up * 1f;
                 path.Add(cp);
                 enemies.Damage(current, damage * ChainStats.Falloff(h), Vector3.zero, SkillId.Zincir);
-                if (fx) { fx.Sparks(cp, Hot, 7); fx.Burst(cp, Ember, 5); }
+                if (fx) { fx.Sparks(cp, Hot, 7); fx.Burst(cp, Ember, 5); fx.Glow(cp, Hot, 1.6f, 0.16f); fx.Embers(cp, Ember, 3, 0.3f); }
                 current = NextTarget(enemies, cp, hopRange);
             }
             Draw();
@@ -120,7 +120,8 @@ namespace KulSunagi
             var go = new GameObject("KorZinciri");
             go.transform.SetParent(root);
             var line = go.AddComponent<LineRenderer>();
-            line.sharedMaterial = RunManager.Instance.Config.trailMaterial;
+            line.sharedMaterial = EfektKiti.Iz(Hot, 2.2f, 0.8f, 6f, 4f, 0f);
+            line.textureMode = LineTextureMode.Stretch;
             line.useWorldSpace = true;
             line.numCapVertices = 2;
             line.numCornerVertices = 2;

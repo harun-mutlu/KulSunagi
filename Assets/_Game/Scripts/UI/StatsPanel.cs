@@ -116,7 +116,7 @@ namespace KulSunagi
             int free = SkillInfo.MaxWeapons - run.Skills.Count;
             if (free > 0)
             {
-                var t = UiFactory.Text("Bos", col, $"{free} silah yuvası boş — seviye atlayınca yeni silahlar çıkabilir.", 18, TextAnchor.UpperLeft,
+                var t = UiFactory.Text("Bos", col, $"{free} silah yuvası boş. Seviye atladıkça yeni silahlar çıkabilir.", 18, TextAnchor.UpperLeft,
                     new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, y - 60), new Vector2(0, y - 6), FontStyle.Italic);
                 t.color = Muted;
             }

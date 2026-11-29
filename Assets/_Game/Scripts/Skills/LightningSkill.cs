@@ -54,7 +54,7 @@ namespace KulSunagi
             cooldown -= dt;
             if (cooldown > 0f) return;
 
-            enemies.Within(run.Player.transform.position, LightningStats.Range, candidates);
+            enemies.WithinAyniKat(run.Player.transform.position, LightningStats.Range, candidates);
             if (candidates.Count == 0) return;
             cooldown = LightningStats.Cooldown(level, run.Stats.CooldownMul);
 
@@ -90,6 +90,8 @@ namespace KulSunagi
                 fx.LightFlash(pos + Vector3.up * 2f, Pale, 9f, 10f, 0.22f);
                 fx.Sparks(pos + Vector3.up * 0.3f, Pale, 18);
                 fx.Ring(pos + Vector3.up * 0.1f, radius * 1.3f, Pale, 0.3f, 0.2f);
+                fx.Glow(pos + Vector3.up * 0.6f, Pale, 3.5f, 0.18f);
+                fx.Scorch(pos, Mathf.Max(0.8f, radius * 0.8f), new Color(0.05f, 0.05f, 0.07f, 0.7f), Pale * 2.5f, 2.5f);
             }
         }
 
@@ -109,7 +111,8 @@ namespace KulSunagi
             var go = new GameObject("Simsek");
             go.transform.SetParent(root);
             var line = go.AddComponent<LineRenderer>();
-            line.sharedMaterial = RunManager.Instance.Config.trailMaterial;
+            line.sharedMaterial = EfektKiti.Iz(Color.white, 3f, 0.5f, 8f, 3f, 0f);
+            line.textureMode = LineTextureMode.Stretch;
             line.positionCount = Points;
             line.useWorldSpace = true;
             line.numCapVertices = 2;

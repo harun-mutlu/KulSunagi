@@ -50,7 +50,7 @@ namespace KulSunagi
         /// <summary>Bağ yolunun ekranda görünen adı ("&lt;Keyboard&gt;/leftShift" → "Sol Shift").</summary>
         public static string TusAdi(string path)
         {
-            if (string.IsNullOrEmpty(path)) return "—";
+            if (string.IsNullOrEmpty(path)) return "Yok";
             int slash = path.LastIndexOf('/');
             string key = slash >= 0 ? path.Substring(slash + 1) : path;
             if (ozelAd.TryGetValue(key, out var s)) return s;

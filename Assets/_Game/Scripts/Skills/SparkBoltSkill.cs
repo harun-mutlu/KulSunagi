@@ -12,7 +12,7 @@ namespace KulSunagi
         {
             public Transform t;
             public Vector3 velocity;
-            public float life, damage;
+            public float life, damage, h;
             public int pierce;
             public TrailRenderer trail;
             public readonly HashSet<Enemy> hits = new HashSet<Enemy>();
@@ -38,7 +38,7 @@ namespace KulSunagi
             if (level > 0) cooldown -= dt;
             if (level > 0 && cooldown <= 0f)
             {
-                var origin = run.Player.transform.position + Vector3.up * 1.5f;
+                var origin = run.Player.CastOrigin;
                 enemies.FindNearest(origin, SparkBoltStats.Count(level) + run.Stats.ExtraProjectiles + run.Stats.EvoCount(SkillId.Kivilcim), SparkBoltStats.Range, targets);
                 if (targets.Count > 0)
                 {
@@ -53,10 +53,12 @@ namespace KulSunagi
             {
                 var b = live[i];
                 var bp = b.t.position + b.velocity * dt;
-                bp.y = Zemin.Yukseklik(bp.x, bp.z) + 1.5f;
+                b.h = Mathf.Lerp(b.h, 1.5f, 1f - Mathf.Exp(-8f * dt));
+                // Yükseklik tutar: yokuşu çıkar, uçurumdan süzülür, duvara çarpınca söner
+                bp.y = Tirmanma.MermiYuksekligi(b.t.position.y, Zemin.Yukseklik(bp.x, bp.z), b.h, SparkBoltStats.Speed * dt, out bool carpti);
                 b.t.position = bp;
                 b.life -= dt;
-                bool dead = b.life <= 0f;
+                bool dead = b.life <= 0f || carpti;
                 if (!dead)
                 {
                     var p = b.t.position;
@@ -67,10 +69,10 @@ namespace KulSunagi
                         if (e.index < 0 || b.hits.Contains(e)) continue;
                         var ep = e.transform.position;
                         float dx = ep.x - p.x, dz = ep.z - p.z;
-                        if (dx * dx + dz * dz > hitR * hitR) continue;
+                        if (dx * dx + dz * dz > hitR * hitR || !Tirmanma.Vurur(p.y, ep.y)) continue;
                         b.hits.Add(e);
                         enemies.Damage(e, b.damage, b.velocity * 0.15f, SkillId.Kivilcim);
-                        if (Effects.Instance) Effects.Instance.Sparks(p, new Color(1f, 0.6f, 0.2f), 8);
+                        if (Effects.Instance) { Effects.Instance.Sparks(p, new Color(1f, 0.6f, 0.2f), 8); Effects.Instance.Glow(p, new Color(1f, 0.55f, 0.15f), 1.5f, 0.14f); }
                         if (--b.pierce <= 0) { dead = true; break; }
                     }
                 }
@@ -96,6 +98,7 @@ namespace KulSunagi
             if (b.trail) b.trail.Clear();
             b.velocity = dir * SparkBoltStats.Speed;
             b.life = SparkBoltStats.Lifetime;
+            b.h = origin.y - Zemin.Yukseklik(origin.x, origin.z);
             b.damage = SparkBoltStats.Damage(level) * RunManager.Instance.Stats.SkillDamageMul(SkillId.Kivilcim);
             b.pierce = SparkBoltStats.Pierce(level) + RunManager.Instance.Stats.EvoPierce(SkillId.Kivilcim);
             b.hits.Clear();
@@ -113,10 +116,11 @@ namespace KulSunagi
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
             var trail = go.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = config.trailMaterial;
-            trail.time = 0.22f;
-            trail.minVertexDistance = 0.1f;
-            trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.45f, 1f, 0f);
+            trail.sharedMaterial = EfektKiti.Iz(new Color(1f, 0.9f, 0.6f), 2.5f, 0.7f, 5f, 5f);
+            trail.textureMode = LineTextureMode.Stretch;
+            trail.time = 0.28f;
+            trail.minVertexDistance = 0.08f;
+            trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.55f, 1f, 0f);
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.85f, 0.4f), 0f), new GradientColorKey(new Color(1f, 0.3f, 0.05f), 1f) },
                       new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
@@ -128,6 +132,7 @@ namespace KulSunagi
             light.range = 4f;
             light.intensity = 2f;
             light.shadows = LightShadows.None;
+            go.AddComponent<KucukIsik>();
             return new Bolt { t = go.transform, trail = trail };
         }
     }

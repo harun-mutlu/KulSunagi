@@ -117,7 +117,7 @@ namespace KulSunagi
             foreach (var e in hits)
                 if (e.index >= 0) enemies.Damage(e, t.damage, Vector3.zero, SkillId.Kasirga);
             var fx = Effects.Instance;
-            if (fx && Random.value < 0.6f) fx.Burst(t.pos + Vector3.up * 0.3f, new Color(0.4f, 0.36f, 0.33f), 3);
+            if (fx && Random.value < 0.6f) { fx.Burst(t.pos + Vector3.up * 0.3f, new Color(0.4f, 0.36f, 0.33f), 3); fx.Smoke(t.pos + Vector3.up * 0.3f, new Color(0.3f, 0.27f, 0.25f, 0.6f), 1, 1.4f, 0.6f); }
         }
 
         void Draw(Twister t, float dt)
@@ -141,13 +141,14 @@ namespace KulSunagi
             var go = new GameObject("KulKasirgasi");
             go.transform.SetParent(root);
             var line = go.AddComponent<LineRenderer>();
-            line.sharedMaterial = RunManager.Instance.Config.trailMaterial;
+            line.sharedMaterial = EfektKiti.Iz(Ember * 0.5f, 1f, 0.9f, 4f, 2f, 0f);
+            line.textureMode = LineTextureMode.Stretch;
             line.useWorldSpace = true;
             line.positionCount = Points;
             line.numCapVertices = 2;
             line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(1f, 1.2f));
             var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Ember, 0f), new GradientColorKey(Ash, 0.45f), new GradientColorKey(Ash * 0.7f, 1f) },
+            g.SetKeys(new[] { new GradientColorKey(Ember, 0f), new GradientColorKey(Ash * 0.45f, 0.45f), new GradientColorKey(Ash * 0.25f, 1f) },
                       new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.9f, 1f) });
             line.colorGradient = g;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

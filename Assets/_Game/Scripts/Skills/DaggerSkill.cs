@@ -13,7 +13,7 @@ namespace KulSunagi
         {
             public Transform t;
             public Vector3 velocity;
-            public float life, damage;
+            public float life, damage, h;
             public int pierce;
             public Enemy target;
             public TrailRenderer trail;
@@ -43,7 +43,7 @@ namespace KulSunagi
                 if (cooldown <= 0f)
                 {
                     var pt = run.Player.transform;
-                    var origin = pt.position + Vector3.up * 1.2f;
+                    var origin = run.Player.CastOrigin;
                     int count = DaggerStats.Count(level) + run.Stats.ExtraProjectiles + run.Stats.EvoCount(SkillId.Hancer);
                     // Her hançer ayrı bir düşmana kilitlenir; menzilde düşman yoksa atmaz, bekler (boşa atış yok)
                     enemies.FindNearest(origin, count, DaggerStats.Range, targets);
@@ -73,10 +73,11 @@ namespace KulSunagi
                 var d = live[i];
                 Steer(d, dt, enemies);
                 var dp = d.t.position + d.velocity * dt;
-                dp.y = Zemin.Yukseklik(dp.x, dp.z) + 1.2f;
+                d.h = Mathf.Lerp(d.h, 1.2f, 1f - Mathf.Exp(-8f * dt));
+                dp.y = Tirmanma.MermiYuksekligi(d.t.position.y, Zemin.Yukseklik(dp.x, dp.z), d.h, DaggerStats.Speed * dt, out bool carpti);
                 d.t.position = dp;
                 d.life -= dt;
-                bool dead = d.life <= 0f;
+                bool dead = d.life <= 0f || carpti;
                 if (!dead)
                 {
                     var p = d.t.position;
@@ -87,10 +88,10 @@ namespace KulSunagi
                         if (e.index < 0 || d.hits.Contains(e)) continue;
                         var ep = e.transform.position;
                         float dx = ep.x - p.x, dz = ep.z - p.z, r = hitR + e.radius;
-                        if (dx * dx + dz * dz > r * r) continue;
+                        if (dx * dx + dz * dz > r * r || !Tirmanma.Vurur(p.y, ep.y)) continue;
                         d.hits.Add(e);
                         enemies.Damage(e, d.damage, d.velocity.normalized * 2.5f, SkillId.Hancer);
-                        if (Effects.Instance) Effects.Instance.Sparks(p, Spark, 4);
+                        if (Effects.Instance) { Effects.Instance.Sparks(p, Spark, 4); Effects.Instance.Glow(p, Spark, 0.8f, 0.1f); }
                         if (--d.pierce <= 0) { dead = true; break; }
                     }
                 }
@@ -117,7 +118,9 @@ namespace KulSunagi
                 {
                     if (e.index < 0 || d.hits.Contains(e)) continue;
                     var to = e.transform.position - p;
+                    float dy = to.y;
                     to.y = 0f;
+                    if (!Tirmanma.Hedeflenir(p.y - d.h, p.y + dy, to.magnitude)) continue;
                     // Önündekileri tercih et: arkada kalanlar için geri dönmek zaman kaybı
                     float score = to.sqrMagnitude * (Vector3.Dot(to, d.velocity) < 0f ? 4f : 1f);
                     if (score < best) { best = score; d.target = e; }
@@ -140,6 +143,7 @@ namespace KulSunagi
             if (d.trail) d.trail.Clear();
             d.velocity = dir * DaggerStats.Speed;
             d.life = DaggerStats.Lifetime;
+            d.h = origin.y - Zemin.Yukseklik(origin.x, origin.z);
             d.damage = DaggerStats.Damage(level) * RunManager.Instance.Stats.SkillDamageMul(SkillId.Hancer);
             d.pierce = DaggerStats.Pierce(level) + RunManager.Instance.Stats.EvoPierce(SkillId.Hancer);
             d.hits.Clear();
@@ -157,10 +161,11 @@ namespace KulSunagi
             r.sharedMaterials = config.daggerMaterials;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var trail = go.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = config.trailMaterial;
-            trail.time = 0.12f;
-            trail.minVertexDistance = 0.1f;
-            trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.25f, 1f, 0f);
+            trail.sharedMaterial = EfektKiti.Iz(new Color(0.9f, 1f, 0.9f), 2f, 0.6f, 5f, 5f);
+            trail.textureMode = LineTextureMode.Stretch;
+            trail.time = 0.18f;
+            trail.minVertexDistance = 0.08f;
+            trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.35f, 1f, 0f);
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(new Color(0.9f, 1f, 0.9f), 0f), new GradientColorKey(new Color(0.4f, 0.9f, 0.5f), 1f) },
                       new[] { new GradientAlphaKey(0.7f, 0f), new GradientAlphaKey(0f, 1f) });

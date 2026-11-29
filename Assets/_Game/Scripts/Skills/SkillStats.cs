@@ -204,22 +204,22 @@ namespace KulSunagi
         {
             string s = $"Hasar {Damage(id, from):0} → {Damage(id, to):0}";
             string a = CountText(id, from), b = CountText(id, to);
-            if (a != null && a != b) s += $"  ·  {a} → {b}";
+            if (a != null && a != b) s += $", {a} → {b}";
             return s;
         }
 
         public static string Description(SkillId id) => id switch
         {
             SkillId.Kivilcim => "En yakın düşmanlara delip geçen ateş okları atar.",
-            SkillId.Bicak => "Etrafında dönen kılıçlar; her seviye bir tane daha.",
-            SkillId.Halka => "Genişleyen enerji dalgası; yakındakileri savurur.",
-            SkillId.Balta => "Hedefe uçup geri dönen balta; iki yönde de keser.",
-            SkillId.Hancer => "Düşmanlara kilitlenip peşlerinden giden hançerler.",
-            SkillId.Alev => "Yürüdüğün yere yanan kor bırakır; üstündekiler yanar.",
-            SkillId.Buz => "Sıradaki herkesi delen buz ışını; vurduklarını yavaşlatır.",
-            SkillId.Meteor => "Düşman kümelerine gökten kor taşları düşer; alan hasarı verir.",
-            SkillId.Kasirga => "Düşmanlara sürüklenen kül hortumları; yakındakileri içine çekip öğütür.",
-            SkillId.Zincir => "Düşmandan düşmana seken kor zinciri; her sekmede bir sonrakini yakar.",
+            SkillId.Bicak => "Etrafında kılıçlar döner. Her seviyede bir tane daha eklenir.",
+            SkillId.Halka => "Genişleyen bir dalga yakındaki düşmanları geri savurur.",
+            SkillId.Balta => "Hedefe uçup geri dönen balta. Gidişte de dönüşte de keser.",
+            SkillId.Hancer => "Hançerler bir düşmana kilitlenir ve peşini bırakmaz.",
+            SkillId.Alev => "Yürüdüğün yerde kor bırakır, üstüne basan yanar.",
+            SkillId.Buz => "Önündeki herkesi delip geçen buz mızrağı. Vurduğunu yavaşlatır.",
+            SkillId.Meteor => "Kalabalık düşman gruplarının üstüne gökten kor taşları yağar.",
+            SkillId.Kasirga => "Kül hortumları düşmanlara doğru ilerler, yakındakileri içine çekip öğütür.",
+            SkillId.Zincir => "Kor zinciri düşmandan düşmana sekip her birini yakar.",
             _ => "Yakındaki düşmanlara gökten yıldırım düşürür.",
         };
     }
