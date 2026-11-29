@@ -6,7 +6,7 @@ namespace KulSunagi
     /// <summary>Kayıp Ruh'un verdiği lütuf.</summary>
     public enum RuhLutfu { Miknatis, Hiz, Sifa }
 
-    /// <summary>Kayıp Ruh kuralları (Küllü Orman): arada beliren, oyuncudan kaçan ruh; yakalanınca lütuf verir.</summary>
+    /// <summary>Kayıp Ruh kuralları (her bölge): arada beliren, oyuncudan kaçan ruh; yakalanınca lütuf verir.</summary>
     public static class KayipRuhRules
     {
         public const float FirstDelay = 25f, IntervalMin = 40f, IntervalMax = 55f;
@@ -16,6 +16,9 @@ namespace KulSunagi
         public const float FleeSpeed = 3.6f, WanderSpeed = 1.6f, FleeRange = 7.5f;
         public const float CatchRadius = 1.5f;
         public const float SpeedBoost = 1.3f, SpeedBoostTime = 10f, HealFraction = 0.3f;
+
+        /// <summary>Ruh her bölgede belirir (eskiden yalnız Küllü Orman).</summary>
+        public static bool Bolgede(RegionId r) => true;
 
         public static RuhLutfu Pick(float roll) => (RuhLutfu)Mathf.Clamp((int)(roll * 3f), 0, 2);
 
@@ -37,7 +40,7 @@ namespace KulSunagi
         };
     }
 
-    /// <summary>Küllü Orman'ın Kayıp Ruhu. RegionDirector o bölgedeyken her kare çağırır.</summary>
+    /// <summary>Kayıp Ruh. RegionDirector her bölgede her kare çağırır.</summary>
     public sealed class KayipRuh
     {
         public static event Action Appeared;

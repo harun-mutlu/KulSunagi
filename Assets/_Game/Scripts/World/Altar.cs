@@ -28,7 +28,10 @@ namespace KulSunagi
     /// </summary>
     public sealed class Altar : MonoBehaviour
     {
-        public enum AltarType { Guc, Hazine, Sinav }
+        public enum AltarType { Guc, Hazine, Sinav, Miknatis }
+
+        /// <summary>Uyanma sırasına (ve meydan okuma yuvasına) giren sunak mı. Mıknatıs sunakları bölge başında birlikte uyanır.</summary>
+        public static bool SirayaGirer(AltarType t) => t != AltarType.Miknatis;
 
         /// <summary>Meydan okuma başladı (elit sayısı), bitti (kazandı mı).</summary>
         public static event Action<int> TrialStarted;
@@ -74,12 +77,14 @@ namespace KulSunagi
         {
             AltarType.Hazine => new Color(1f, 0.75f, 0.3f),
             AltarType.Sinav => new Color(1f, 0.3f, 0.25f),
+            AltarType.Miknatis => new Color(0.35f, 1f, 0.55f),
             _ => new Color(0.75f, 0.4f, 1f),
         };
         public string Title => type switch
         {
             AltarType.Hazine => "Hazine Sunağı",
             AltarType.Sinav => "Meydan Okuma Sunağı",
+            AltarType.Miknatis => "Mıknatıs Sunağı",
             _ => "Güç Sunağı",
         };
         public int TrialRemaining => trialLeftCount;
@@ -109,8 +114,16 @@ namespace KulSunagi
         void ScheduleWake(float regionStart)
         {
             awake = false;
-            int slot = SlotOf(All.IndexOf(this), All.Count);
             if (!baseSet) { baseType = type; baseSet = true; }
+            // Sıra yalnız ödül sunakları arasında: mıknatıs sunakları meydan okuma yuvasını kaydırmasın
+            int index = 0, count = 0;
+            foreach (var a in All)
+            {
+                if (!SirayaGirer(a.baseSet ? a.baseType : a.type)) continue;
+                if (a == this) index = count;
+                count++;
+            }
+            int slot = SirayaGirer(baseType) ? SlotOf(index, count) : 0;
             type = TrialRules.BecomesTrial(baseType, slot) ? AltarType.Sinav : baseType;
             wakeAt = regionStart + WakeDelay(slot);
             if (block != null) ApplyTint(0.18f);
@@ -251,6 +264,7 @@ namespace KulSunagi
             GameAudio.Play("sparkle", 0.6f, 0.03f);
             if (type == AltarType.Sinav) StartTrial(run);
             else if (type == AltarType.Hazine) run.QueueReward(ChoiceSource.Treasure, run.RollItem());
+            else if (type == AltarType.Miknatis) { if (GemManager.Instance) GemManager.Instance.AttractAll(); }
             else run.QueueReward(ChoiceSource.Altar, run.RollBoons());
         }
 

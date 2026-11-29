@@ -90,6 +90,12 @@ namespace KulSunagi.Editor
                 Sunak(world, sunaklar[i], i % 4 == 3 ? Altar.AltarType.Hazine : Altar.AltarType.Guc);
                 occupied.Add((sunaklar[i], 7f));   // sunak düzlüğü boş kalır
             }
+            // 2b') Mıknatıs sunakları: düz zeminde, dolunca bütün kristalleri çeker
+            foreach (var p in Zemin.MiknatisYerleri())
+            {
+                Sunak(world, p, Altar.AltarType.Miknatis);
+                occupied.Add((p, 7f));
+            }
 
             // 2c) Büyük kaya kütleleri (çap 6–14 m, merkezden ≥ 30 m): oyuncu ve düşman etrafından dolanır
             for (int i = 0; i < N(12); i++)
@@ -257,7 +263,7 @@ namespace KulSunagi.Editor
         static void Sunak(Transform world, Vector2 p, Altar.AltarType type)
         {
             var go = Koy(world, "Sunak", p, 1.1f, 6f, collider: false, force: true, zeminKontrol: false);
-            go.name = type == Altar.AltarType.Hazine ? "Sunak_Hazine" : "Sunak_Guc";
+            go.name = "Sunak_" + type;
             var col = go.AddComponent<CapsuleCollider>();
             col.radius = 0.9f;
             col.height = 2f;
@@ -269,7 +275,7 @@ namespace KulSunagi.Editor
             l.transform.SetParent(go.transform, false);
             l.transform.localPosition = new Vector3(0f, 3f, 0f);
             l.type = LightType.Point;
-            l.color = type == Altar.AltarType.Hazine ? new Color(1f, 0.75f, 0.3f) : new Color(0.75f, 0.4f, 1f);
+            l.color = type == Altar.AltarType.Hazine ? new Color(1f, 0.75f, 0.3f) : type == Altar.AltarType.Miknatis ? new Color(0.35f, 1f, 0.55f) : new Color(0.75f, 0.4f, 1f);
             l.range = 10f;
             l.intensity = 4f;
             l.shadows = LightShadows.None;

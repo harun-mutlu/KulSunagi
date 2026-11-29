@@ -15,7 +15,10 @@ namespace KulSunagi.Editor
         /// <summary>Geliştirici derlemesi (profiler açık): Build/Gelistirme/KulSunagi.exe.</summary>
         public static string DerleGelistirici() => Baslat(true);
 
-        static bool gelistirici;
+        /// <summary>Installer için sıkıştırmasız derleme: Build/Paket. Installer LZMA2 ile sıkıştırır; LZ4 verisi yeniden sıkışmaz.</summary>
+        public static string DerlePaket() { paket = true; return Baslat(false); }
+
+        static bool gelistirici, paket;
 
         static string Baslat(bool dev)
         {
@@ -33,11 +36,13 @@ namespace KulSunagi.Editor
             var opt = new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
-                locationPathName = gelistirici ? Path.Combine(Klasor, "Gelistirme", "KulSunagi.exe") : Path.Combine(Klasor, "KulSunagi.exe"),
+                locationPathName = gelistirici ? Path.Combine(Klasor, "Gelistirme", "KulSunagi.exe")
+                    : paket ? Path.Combine(Klasor, "Paket", "KulSunagi.exe") : Path.Combine(Klasor, "KulSunagi.exe"),
                 target = BuildTarget.StandaloneWindows64,
                 // LZ4HC: diskte küçük, açılışta hızlı açılır
-                options = gelistirici ? BuildOptions.Development : BuildOptions.CompressWithLz4HC,
+                options = gelistirici ? BuildOptions.Development : paket ? BuildOptions.None : BuildOptions.CompressWithLz4HC,
             };
+            paket = false;
             string sonuc;
             try
             {

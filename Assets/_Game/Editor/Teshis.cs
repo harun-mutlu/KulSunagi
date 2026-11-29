@@ -602,6 +602,20 @@ namespace KulSunagi.Editor
             return $"{a.Title} ({a.transform.position.x:0},{a.transform.position.z:0}) yanına gidildi. Toplam sunak: {Altar.All.Count}";
         }
 
+        /// <summary>Play: kullanılmamış ilk mıknatıs sunağının ortasına ışınlar (dolması için orada durulur).</summary>
+        public static string MiknatisSunaginaGit()
+        {
+            if (RunManager.Instance == null) return "Play modunda değil.";
+            var a = Altar.All.FirstOrDefault(x => x.type == Altar.AltarType.Miknatis && !x.Used);
+            if (a == null) return "Mıknatıs sunağı kalmadı.";
+            Isinla(a.transform.position + Vector3.back * 1f);
+            return $"{a.Title} ({a.transform.position.x:0},{a.transform.position.z:0}) uyanık {a.IsAwake}, uyanmaya {a.WakeIn:0} sn";
+        }
+
+        /// <summary>Play: mıknatıs sunaklarının durumu.</summary>
+        public static string MiknatisDurumu() => string.Join(" | ", Altar.All.Where(x => x.type == Altar.AltarType.Miknatis)
+            .Select(x => $"({x.transform.position.x:0},{x.transform.position.z:0}) uyanık {x.IsAwake} kullanıldı {x.Used} dolum {x.Charge:0.00}"));
+
         public static string SunakYakini()
         {
             if (RunManager.Instance == null) return "Play modunda değil.";

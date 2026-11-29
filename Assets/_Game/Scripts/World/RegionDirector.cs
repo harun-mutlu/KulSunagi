@@ -595,7 +595,7 @@ namespace KulSunagi
             if (portal != null) UpdatePortal(run, dt);
             UpdateBloodMoon();
             if (Current == RegionId.LavSunagi) UpdateLava(run, dt);
-            if (Current == RegionId.KulluOrman) spirit.Tick(run, dt);
+            if (KayipRuhRules.Bolgede(Current)) spirit.Tick(run, dt);
             if (Current == RegionId.DonmusMezarlik) wind.Tick(run, dt);
             else if (run.Player.ExternalPush != Vector3.zero) run.Player.ExternalPush = Vector3.zero;
         }

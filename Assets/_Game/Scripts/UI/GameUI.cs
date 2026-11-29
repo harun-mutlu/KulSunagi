@@ -367,13 +367,15 @@ namespace KulSunagi
                     bossTimeText.color = left < 30f ? Color.Lerp(new Color(1f, 0.4f, 0.35f), Color.white, Mathf.PingPong(Time.unscaledTime * 2f, 1f)) : new Color(0.85f, 0.75f, 1f);
                 }
             }
-            int altarsLeft = 0, altarsAll = Altar.All.Count;
+            int altarsLeft = 0, altarsAll = 0;
             Altar near = null, sleeping = null;
             var pp = run.Player.transform.position;
             foreach (var a in Altar.All)
             {
+                bool odul = Altar.SirayaGirer(a.type);
+                if (odul) altarsAll++;
                 if (a.Used) continue;
-                altarsLeft++;
+                if (odul) altarsLeft++;
                 var ap = a.transform.position;
                 if (!a.IsAwake && (new Vector2(ap.x - pp.x, ap.z - pp.z)).sqrMagnitude < Altar.Radius * Altar.Radius) { sleeping = a; continue; }
                 if ((new Vector2(ap.x - pp.x, ap.z - pp.z)).sqrMagnitude < Altar.Radius * Altar.Radius) near = a;

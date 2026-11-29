@@ -198,6 +198,57 @@ namespace KulSunagi
             return p;
         }
 
+        public const int MiknatisSayisi = 3;
+
+        /// <summary>
+        /// Mıknatıs sunaklarının yerleri (XZ): üç yöne yayılmış, tepelerin etkisi dışında düz zeminde, öbür sunaklardan uzak.
+        /// Arama sabit adımlarla yapılır, rastgelelik yok: dünya kurucu her seferinde aynı yeri bulur.
+        /// </summary>
+        public static Vector2[] MiknatisYerleri()
+        {
+            var sunak = SunakYerleri(0);
+            var aday = new System.Collections.Generic.List<Vector2>();
+            for (float x = -OynanisYaricapi; x <= OynanisYaricapi; x += 6f)
+                for (float z = -OynanisYaricapi; z <= OynanisYaricapi; z += 6f)
+                {
+                    var q = new Vector2(x, z);
+                    float d = q.magnitude;
+                    if (d < 50f || d > OynanisYaricapi - 25f || Egim(x, z) > 6f || !TepeDisinda(q, 8f)) continue;
+                    bool uzak = true;
+                    for (int i = 0; uzak && i < sunak.Length; i++) uzak = (q - sunak[i]).magnitude > 40f;
+                    if (uzak) aday.Add(q);
+                }
+            // En uzak nokta seçimi: her yeni sunak, öbür sunaklara (tepe sunakları + seçilenler) en uzak aday
+            var secilen = new System.Collections.Generic.List<Vector2>();
+            for (int k = 0; k < MiknatisSayisi && aday.Count > 0; k++)
+            {
+                Vector2 eniyi = aday[0]; float enUzak = -1f;
+                foreach (var q in aday)
+                {
+                    float m = float.MaxValue;
+                    foreach (var s in sunak) m = Mathf.Min(m, (q - s).magnitude);
+                    foreach (var s in secilen) m = Mathf.Min(m, (q - s).magnitude);
+                    // Merkeze yakın olanı biraz öne al: haritanın en ucuna gitmek zorunda kalınmasın
+                    m -= q.magnitude * 0.15f;
+                    if (m > enUzak) { enUzak = m; eniyi = q; }
+                }
+                secilen.Add(eniyi);
+            }
+            return secilen.ToArray();
+        }
+
+        /// <summary>Nokta ve çevresi (pay m) tepelerin etkisi dışında, düz arazide mi.</summary>
+        public static bool TepeDisinda(Vector2 q, float pay)
+        {
+            if (TepeKatkisi(q.x, q.y) > 0f) return false;
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI * 0.25f;
+                if (TepeKatkisi(q.x + Mathf.Cos(a) * pay, q.y + Mathf.Sin(a) * pay) > 0f) return false;
+            }
+            return true;
+        }
+
         /// <summary>Noktayı zemine indirir/kaldırır: (x, yükseklik + lift, z).</summary>
         public static Vector3 Yere(Vector3 p, float lift = 0f) => new Vector3(p.x, Yukseklik(p.x, p.z) + lift, p.z);
 
