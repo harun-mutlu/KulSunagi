@@ -119,6 +119,8 @@ MonoBehaviour:
   daggerMesh: {fileID: -5829020448511087073, guid: 1a5377eecaaf77449a63762d58f25af6, type: 3}
   daggerMaterials:
   - {fileID: 2100000, guid: ad4d101add82fdd4397c166d4d4a0f45, type: 2}
+  tuccarModel: {fileID: 919132149155446097, guid: 9d489fcef3078a440a4f5003f535edfb, type: 3}
+  tuccarMaterial: {fileID: 2100000, guid: fb752dd2877a8c841a4c05fab66bf905, type: 2}
   bladeMesh: {fileID: 6171978757605983809, guid: de47963f1d3deb3489fc6908bd1f4d9d, type: 3}
   bladeMaterials:
   - {fileID: 2100000, guid: 4e6f11de15ba77b41aedc789d6a798e4, type: 2}

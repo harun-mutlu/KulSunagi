@@ -10,16 +10,14 @@ namespace KulSunagi.Tests
         static Dictionary<SkillId, int> One(SkillId id, int level) => new Dictionary<SkillId, int> { [id] = level };
 
         [Test]
-        public void EnUstSeviyedeEsPasifOlmadanEvrimKartiIlkSiradaCikar()
+        public void EnUstSeviyedeBileSeviyeKartindaEvrimCikmaz()
         {
             var s = new PlayerStats();
             for (int seed = 0; seed < 10; seed++)
             {
                 var picks = UpgradePicker.Pick(One(SkillId.Balta, SkillInfo.MaxLevel), s, new Random(seed));
                 Assert.AreEqual(3, picks.Count);
-                Assert.AreEqual(UpgradeKind.Evolution, picks[0].Kind);
-                Assert.AreEqual(SkillId.Balta, picks[0].Skill);
-                Assert.AreEqual(1, picks.Count(p => p.Kind == UpgradeKind.Evolution));
+                Assert.IsFalse(picks.Any(p => p.Kind == UpgradeKind.Evolution));
             }
         }
 
@@ -41,7 +39,7 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void HavuzBosEvrimVarsaCanYerineEvrimGelir()
+        public void HavuzBosEvrimHazirOlsaBileCanGelir()
         {
             var s = new PlayerStats();
             foreach (PassiveId id in Enum.GetValues(typeof(PassiveId))) for (int i = 0; i < PlayerStats.PassiveMaxLevel; i++) s.Apply(id);
@@ -49,8 +47,7 @@ namespace KulSunagi.Tests
             foreach (var id in all.Keys) if (id != SkillId.Halka) s.Evolve(id);
             var picks = UpgradePicker.Pick(all, s, new Random(2));
             Assert.AreEqual(1, picks.Count);
-            Assert.AreEqual(UpgradeKind.Evolution, picks[0].Kind);
-            Assert.AreEqual(SkillId.Halka, picks[0].Skill);
+            Assert.AreEqual(UpgradeKind.Heal, picks[0].Kind);
         }
 
         [Test]

@@ -81,7 +81,7 @@ namespace KulSunagi
 
                 if (d < CollectDistance)
                 {
-                    run.AddXp(g.value);
+                    run.AddXp(run.Stats.GemDoubleChance > 0f && Random.value < run.Stats.GemDoubleChance ? g.value * 2 : g.value);
                 GameAudio.Play("gem", 0.22f, 0.15f, 0.03f, 1.2f);
                     g.t.gameObject.SetActive(false);
                     live.RemoveAt(i);

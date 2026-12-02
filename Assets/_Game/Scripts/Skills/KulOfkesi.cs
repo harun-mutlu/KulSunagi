@@ -84,7 +84,7 @@ namespace KulSunagi
         void Update()
         {
             var run = RunManager.Instance;
-            bool want = act.WasPressedThisFrame() || BotTrigger;
+            bool want = act.WasPressedThisFrame() || BotTrigger || (run != null && run.Stats.IsEvolved(PassiveId.OfkeAtesi));
             BotTrigger = false;
             if (!want || run == null || !run.Started || run.IsOver || run.IsChoosing || Time.timeScale <= 0f || !Ready) return;
             Unleash(run);

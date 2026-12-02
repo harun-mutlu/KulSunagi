@@ -496,11 +496,24 @@ namespace KulSunagi
                 YerlesMk.End();
 
                 if (e.kind != EnemyKind.Exploder && d < e.radius + 0.6f && (playerLow || e.kind == EnemyKind.Bug) && Tirmanma.AyniKatta(p.y, player.y) && EnemyRules.ContactHits(e.kind, airborne) && run.Elapsed >= e.nextContact && run.DamagePlayer(e.damage * EnemyRules.ContactMul(e.kind, e.charge)))
-
+                {
                     e.nextContact = run.Elapsed + EnemyRules.ContactCooldown(e.kind, e.champion);
+                    // Diken Zırh: vuran düşman aldığın hasarın 5 katını yer (döngü bitince işlenir)
+                    if (run.Stats.IsEvolved(PassiveId.Zirh) && run.LastDealt > 0f) thorns.Add((e, run.LastDealt * PasifEvrimInfo.DikenKat));
+                }
             }
 
             HareketMk.End();
+
+            for (int i = 0; i < thorns.Count; i++)
+            {
+                var (te, td) = thorns[i];
+                if (te.index < 0) continue;
+                var away = te.pos - player; away.y = 0f;
+                // Silah çarpanları ikinci kez binmesin diye hasar çarpanı geri bölünür
+                Damage(te, td / Mathf.Max(0.01f, run.Stats.DamageMul), away.sqrMagnitude > 0.01f ? away.normalized * 4f : Vector3.zero);
+            }
+            thorns.Clear();
 
             // Kor Hortlağı patlamaları
             for (int i = 0; i < pendingBlasts.Count; i++)
@@ -715,6 +728,8 @@ namespace KulSunagi
             return RunConfig.ClampToArena(new Vector3(center.x, 0f, center.z) + toCenter.normalized * distance, margin);
         }
 
+        readonly List<(Enemy, float)> thorns = new List<(Enemy, float)>();
+
         public void Damage(Enemy e, float amount, Vector3 knock, SkillId? source = null)
         {
             if (e.index < 0) return;
@@ -731,8 +746,10 @@ namespace KulSunagi
             if (stats.BigGameDamage > 0f && EnemyRules.IsBigGame(e.kind, e.champion)) dmg *= 1f + stats.BigGameDamage;
             if (stats.PostDashDamage > 0f && run.Player.DashedWithin(PlayerStats.PostDashWindow)) dmg *= 1f + stats.PostDashDamage;
             if (stats.BloodMoonDamage > 0f && KanAyi.Active) dmg *= 1f + stats.BloodMoonDamage;
+            if (stats.AirDamage > 0f && run.Player.HeightAboveGround > PasifEvrimInfo.SuzulmeYukseklik) dmg *= 1f + stats.AirDamage;
+            if (stats.DoubleHitChance > 0f && Random.value < stats.DoubleHitChance) dmg *= 2f;
             bool crit = stats.CritChance > 0f && Random.value < stats.CritChance;
-            if (crit) dmg *= 2f;
+            if (crit) dmg *= stats.CritMul;
             dmg *= EliteAffixRules.DamageTakenMul(e.affix);
             if (source.HasValue) run.RecordDamage(source.Value, Mathf.Min(dmg, Mathf.Max(e.hp, 0f)));
             run.Leech(Mathf.Min(dmg, Mathf.Max(e.hp, 0f)));

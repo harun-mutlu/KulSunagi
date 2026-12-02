@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace KulSunagi
 {
     /// <summary>Oyuncunun değiştirebildiği eylemler (Ayarlar → Kontroller).</summary>
-    public enum Eylem { Ileri, Geri, Sol, Sag, Zipla, Atil, KulOfkesi, KameraSola, KameraSaga, Karakter, Duraklat }
+    public enum Eylem { Ileri, Geri, Sol, Sag, Zipla, Atil, KulOfkesi, KameraSola, KameraSaga, Karakter, Duraklat, Etkilesim }
 
     /// <summary>
     /// Bütün oyun tuşları tek yerde. Her eylemin bir klavye/fare tuşu vardır (değiştirilebilir, PlayerPrefs'te saklanır);
@@ -21,13 +21,13 @@ namespace KulSunagi
         {
             "<Keyboard>/w", "<Keyboard>/s", "<Keyboard>/a", "<Keyboard>/d",
             "<Keyboard>/space", "<Keyboard>/leftShift", "<Keyboard>/f",
-            "<Keyboard>/q", "<Keyboard>/e", "<Keyboard>/tab", "<Keyboard>/p",
+            "<Keyboard>/q", "<Keyboard>/e", "<Keyboard>/tab", "<Keyboard>/p", "<Keyboard>/r",
         };
 
         static readonly string[] ad =
         {
             "İleri", "Geri", "Sol", "Sağ", "Zıpla", "Atıl", "Kül Öfkesi",
-            "Kamerayı sola çevir", "Kamerayı sağa çevir", "Karakter paneli", "Duraklat",
+            "Kamerayı sola çevir", "Kamerayı sağa çevir", "Karakter paneli", "Duraklat", "Etkileşim",
         };
 
         static readonly Dictionary<string, string> ozelAd = new Dictionary<string, string>
@@ -120,6 +120,7 @@ namespace KulSunagi
             Tek(Eylem.KulOfkesi, "<Gamepad>/buttonNorth");
             Tek(Eylem.Karakter, "<Gamepad>/select");
             Tek(Eylem.Duraklat, "<Keyboard>/escape", "<Gamepad>/start");
+            Tek(Eylem.Etkilesim, "<Gamepad>/buttonWest");
         }
 
         static void Tek(Eylem e, params string[] extra)

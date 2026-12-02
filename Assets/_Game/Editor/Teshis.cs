@@ -1948,5 +1948,103 @@ namespace KulSunagi.Editor
             sb.AppendLine($"prefab Animator: controller={(anim.runtimeAnimatorController ? anim.runtimeAnimatorController.name : "YOK")} avatar={(anim.avatar ? anim.avatar.name : "YOK")} obj={anim.gameObject.name}");
             return sb.ToString();
         }
+        // ---------- Evrim Tüccarı ----------
+
+        /// <summary>Tüccar modelini kurar: Legacy animasyon, döngülü Idle, URP Lit malzeme ve RunConfig alanları.</summary>
+        public static string TuccarKur()
+        {
+            const string fbx = "Assets/_Game/Art/Characters/Tuccar_Pug.fbx";
+            const string tex = "Assets/_Game/Art/Characters/pug_texture.png";
+            const string matPath = "Assets/_Game/Data/Materials/Canavar/Tuccar_Pug.mat";
+            var imp = (ModelImporter)AssetImporter.GetAtPath(fbx);
+            if (imp == null) return "FBX yok: " + fbx;
+            imp.animationType = ModelImporterAnimationType.Legacy;
+            imp.importAnimation = true;
+            imp.materialImportMode = ModelImporterMaterialImportMode.None;
+            imp.SaveAndReimport();
+            var clips = imp.defaultClipAnimations;
+            foreach (var c in clips)
+            {
+                bool loop = c.name.EndsWith("Idle") || c.name.Contains("Idle_2") || c.name.EndsWith("Walk") || c.name.EndsWith("Run");
+                c.loopTime = loop;
+                c.wrapMode = loop ? WrapMode.Loop : WrapMode.Once;
+            }
+            imp.clipAnimations = clips;
+            imp.SaveAndReimport();
+
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            var t = AssetDatabase.LoadAssetAtPath<Texture2D>(tex);
+            mat.SetTexture("_BaseMap", t);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Smoothness", 0.15f);
+            EditorUtility.SetDirty(mat);
+
+            var cfg = AssetDatabase.LoadAssetAtPath<RunConfig>("Assets/_Game/Data/KosuAyarlari.asset");
+            if (cfg == null) return "KosuAyarlari.asset yok";
+            cfg.tuccarModel = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            cfg.tuccarMaterial = mat;
+            EditorUtility.SetDirty(cfg);
+            AssetDatabase.SaveAssets();
+            var names = string.Join(", ", clips.Select(c => c.name));
+            return $"Tüccar kuruldu. Klipler: {names}. Doku: {(t ? t.name : "YOK")}";
+        }
+
+        /// <summary>Tüccarı oyuncunun önüne çağırır.</summary>
+        public static string TuccarCagir()
+        {
+            if (EvrimTuccari.Instance == null) return "Play modunda değil.";
+            EvrimTuccari.Instance.Cagir();
+            var anim = Object.FindFirstObjectByType<EvrimTuccari>() != null ? GameObject.Find("EvrimTuccari")?.GetComponentInChildren<Animation>() : null;
+            return $"Tüccar geldi, {EvrimTuccari.Instance.Kalan:0} sn kalacak. Animasyon: {(anim != null ? (anim.isPlaying ? "oynuyor" : "durgun") : "yok")}";
+        }
+
+        /// <summary>5.000 öldürme ekler: 1 evrim hakkı.</summary>
+        public static string EvrimHakkiVer()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var f = typeof(RunManager).GetField("<Kills>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
+            f.SetValue(run, run.Kills + EvrimKurallari.HakBasinaOldurme - 1);
+            run.AddKill();
+            return $"Evrim hakkı: {run.EvrimHakki}";
+        }
+
+        /// <summary>Tüccar penceresini açar (yakında olmasa da).</summary>
+        public static string TuccarPenceresi()
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            if (ui == null || RunManager.Instance == null) return "Play modunda değil.";
+            var p = (TuccarPaneli)typeof(GameUI).GetField("tuccar", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
+            p.Open();
+            RunManager.Instance.SetPaused(true);
+            return "Tüccar penceresi açık.";
+        }
+
+        /// <summary>Açık tüccar penceresindeki ilk Evrimleştir düğmesine basar.</summary>
+        public static string TuccarIlkKart()
+        {
+            var b = Object.FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None).FirstOrDefault(x => x.name == "Evrimlestir" && x.gameObject.activeInHierarchy);
+            if (b == null) return "Evrimleştir düğmesi yok.";
+            b.onClick.Invoke();
+            var run = RunManager.Instance;
+            return $"Basıldı. Hak: {run.EvrimHakki}, evrimleşen silah: {run.Stats.EvolvedCount}, pasif: {run.Stats.EvolvedPassiveCount}";
+        }
+
+        /// <summary>Başlangıç silahını ve Güç pasifini en üst seviyeye çıkarır (tüccarda evrime hazır olsunlar).</summary>
+        public static string EvrimHazirlaTuccar()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+            var id = CharacterInfo.StartSkill(run.Character);
+            skills[id] = SkillInfo.MaxLevel;
+            while (!run.Stats.Levels.TryGetValue(PassiveId.Guc, out var lv) || lv < PlayerStats.PassiveMaxLevel) run.Stats.Apply(PassiveId.Guc);
+            return $"{SkillInfo.Title(id)} ve Güç en üst seviyede.";
+        }
     }
 }

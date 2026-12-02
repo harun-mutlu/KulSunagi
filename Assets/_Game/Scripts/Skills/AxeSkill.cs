@@ -23,6 +23,7 @@ namespace KulSunagi
         readonly List<Enemy> targets = new List<Enemy>(8);
         readonly List<Enemy> nearby = new List<Enemy>(32);
         float cooldown = 0.4f;
+        int yenileme;
         Transform root;
 
         void Awake() => root = new GameObject("Baltalar").transform;
@@ -39,6 +40,7 @@ namespace KulSunagi
             if (level > 0)
             {
                 cooldown -= dt;
+                if (ZamanBukucu.Yeni(ref yenileme)) cooldown = Mathf.Min(cooldown, 0f);
                 if (cooldown <= 0f)
                 {
                     int count = AxeStats.Count(level) + run.Stats.ExtraProjectiles + run.Stats.EvoCount(SkillId.Balta);

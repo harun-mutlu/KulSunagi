@@ -23,6 +23,7 @@ namespace KulSunagi
         readonly List<Enemy> targets = new List<Enemy>(8);
         readonly List<Enemy> nearby = new List<Enemy>(32);
         float cooldown;
+        int yenileme;
         Transform root;
 
         void Awake() => root = new GameObject("KivilcimOklari").transform;
@@ -36,6 +37,7 @@ namespace KulSunagi
 
             int level = run.LevelOf(SkillId.Kivilcim);
             if (level > 0) cooldown -= dt;
+            if (ZamanBukucu.Yeni(ref yenileme)) cooldown = Mathf.Min(cooldown, 0f);
             if (level > 0 && cooldown <= 0f)
             {
                 var origin = run.Player.CastOrigin;

@@ -129,6 +129,8 @@ namespace KulSunagi
             var rd = RegionDirector.Instance;
             if (rd != null && rd.PortalOpen) Place(rd.PortalPosition, RegionInfo.Palette(rd.NextRegion).accent * pulse + new Color(0, 0, 0, 1f), 20f);
             if (rd != null && rd.Spirit.Active) Place(rd.Spirit.Position, new Color(0.6f, 0.95f, 1f) * pulse + new Color(0, 0, 0, 1f), 14f);
+            var tc = EvrimTuccari.Instance;
+            if (tc != null && tc.Burada) Place(tc.Konum, new Color(1f, 1f, 1f, 1f) * pulse + new Color(0, 0, 0, 1f), 18f, NoktaKatmani.Sekil.Elmas);
             int e = 0;
             var enemies = EnemyManager.Instance;
             if (enemies != null)
@@ -151,7 +153,7 @@ namespace KulSunagi
                 }
             }
             // İşaretler düşman noktalarının üstünde kalsın
-            foreach (var n in isaretler) dots.Ekle(n.p, n.boy, n.renk);
+            foreach (var n in isaretler) dots.Ekle(n.p, n.boy, n.renk, n.sekil);
             dots.Bitir();
         }
 

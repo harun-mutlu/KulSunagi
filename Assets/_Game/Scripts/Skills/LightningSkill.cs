@@ -22,6 +22,7 @@ namespace KulSunagi
         readonly List<Enemy> candidates = new List<Enemy>(128);
         readonly List<Enemy> hit = new List<Enemy>(16);
         float cooldown = 0.3f;
+        int yenileme;
         Transform root;
 
         void Awake() => root = new GameObject("Yildirimlar").transform;
@@ -52,6 +53,7 @@ namespace KulSunagi
             int level = run.LevelOf(SkillId.Yildirim);
             if (level == 0) return;
             cooldown -= dt;
+            if (ZamanBukucu.Yeni(ref yenileme)) cooldown = Mathf.Min(cooldown, 0f);
             if (cooldown > 0f) return;
 
             enemies.WithinAyniKat(run.Player.transform.position, LightningStats.Range, candidates);

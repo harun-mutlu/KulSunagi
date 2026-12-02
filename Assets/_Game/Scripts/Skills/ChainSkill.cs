@@ -23,6 +23,7 @@ namespace KulSunagi
         readonly HashSet<Enemy> struck = new HashSet<Enemy>();
         readonly List<Vector3> path = new List<Vector3>(16);
         float cooldown = 1f;
+        int yenileme;
         Transform root;
 
         void Awake() => root = new GameObject("KorZincirleri").transform;
@@ -47,6 +48,7 @@ namespace KulSunagi
             int level = run.LevelOf(SkillId.Zincir);
             if (level == 0) return;
             cooldown -= dt;
+            if (ZamanBukucu.Yeni(ref yenileme)) cooldown = Mathf.Min(cooldown, 0f);
             if (cooldown > 0f) return;
 
             var s = run.Stats;

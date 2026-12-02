@@ -221,14 +221,8 @@ namespace KulSunagi
                 (pool[i], pool[j]) = (pool[j], pool[i]);
             }
 
-            // Evrime hazır silahlar: en üst seviye + henüz evrimleşmemiş
-            var evo = new List<SkillId>();
-            foreach (var kv in skills)
-                if (EvolutionInfo.CanEvolve(kv.Value, stats.IsEvolved(kv.Key))
-                    && (banned == null || !banned.Contains("E:" + kv.Key))) evo.Add(kv.Key);
-
-
-            if (pool.Count == 0) return evo.Count > 0 ? new List<UpgradeOption> { UpgradeOption.ForEvolution(evo[rng.Next(evo.Count)]) } : new List<UpgradeOption> { UpgradeOption.Heal() };
+            // Evrimler seviye kartlarında çıkmaz; yalnız Evrim Tüccarı'ndan alınır
+            if (pool.Count == 0) return new List<UpgradeOption> { UpgradeOption.Heal() };
             if (pool.Count > count) pool.RemoveRange(count, pool.Count - count);
 
             for (int i = 0; i < pool.Count; i++)
@@ -236,12 +230,6 @@ namespace KulSunagi
                 var o = pool[i];
                 var r = RarityInfo.Roll(rng, luck);
                 pool[i] = o.Kind == UpgradeKind.Skill ? UpgradeOption.ForSkill(o.Skill, o.CurrentLevel, r) : UpgradeOption.ForPassive(o.Passive, o.CurrentLevel, r);
-            }
-            // Evrim hazırsa ilk kart her zaman evrimdir
-            if (evo.Count > 0)
-            {
-                var e = UpgradeOption.ForEvolution(evo[rng.Next(evo.Count)]);
-                if (pool.Count >= count) pool[0] = e; else pool.Insert(0, e);
             }
             return pool;
         }

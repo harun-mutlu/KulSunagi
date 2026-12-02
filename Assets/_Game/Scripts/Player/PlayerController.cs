@@ -72,6 +72,11 @@ namespace KulSunagi
         public bool IsDashing => dashTimer > 0f;
         float lastDashAt = -100f;
         /// <summary>Son atılma bu kadar saniye içinde mi başladı? (Atılmayla geçilen boss saldırıları.)</summary>
+        /// <summary>Oyuncu bu karede hareket ediyor mu (Rüzgâr Adımı).</summary>
+        public bool Moving { get; private set; }
+        /// <summary>Yere iniş (havada kalınan süre).</summary>
+        public event System.Action<float> Landed;
+
         public bool DashedWithin(float seconds) => Time.time - lastDashAt <= seconds;
 
         /// <summary>Oto Oyuncu (bot) girişi: doluysa klavye yerine bu dünya yönü kullanılır.</summary>
@@ -142,6 +147,7 @@ namespace KulSunagi
                 right = Vector3.Cross(Vector3.up, fwd);
             }
             Vector3 dir = Vector3.ClampMagnitude(right * input.x + fwd * input.y, 1f);
+            Moving = dir.sqrMagnitude > 0.04f;
             if (BotWorldDir.HasValue) { var b = BotWorldDir.Value; b.y = 0f; dir = Vector3.ClampMagnitude(b, 1f); }
 
             float speed = run != null ? run.MoveSpeedNow : 7f;
@@ -189,7 +195,7 @@ namespace KulSunagi
                 if (fx) fx.Ring(transform.position + Vector3.up * 0.1f, 1.4f, new Color(0.75f, 0.9f, 1f), 0.3f, 0.3f);
                 GameAudio.Play("dash", 0.4f, 0.1f);
             }
-            vy -= Gravity * dt;
+            vy -= Gravity * (vy < 0f && stats != null ? stats.FallGravityMul : 1f) * dt;
             // Uzun Atlayış: havadayken daha hızlı ilerle
             if (airTime > 0.08f && stats != null) speed *= stats.AirSpeedMul;
 
@@ -205,6 +211,7 @@ namespace KulSunagi
             }
 
             // Yere değme kare kare titreyebilir; kısa havada kalmaları animasyona yansıtma.
+            if (cc.isGrounded && airTime > 0.15f) Landed?.Invoke(airTime);
             airTime = cc.isGrounded ? 0f : airTime + dt;
             if (anim)
             {

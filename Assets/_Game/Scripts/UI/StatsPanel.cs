@@ -204,7 +204,8 @@ namespace KulSunagi
                 var row = UiFactory.Rect("Satir", col, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 70), new Vector2(0, y));
                 UiFactory.Sprite("Zemin", row, cfg.cardFill, Slot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
                 UiFactory.Sprite("Ikon", row, cfg.PassiveIcon(kv.Key), Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, -28), new Vector2(66, 28));
-                UiFactory.Title("Ad", row, UpgradeOption.PassiveTitle(kv.Key), 21, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(78, 0), new Vector2(-10, -8));
+                var ad = UiFactory.Title("Ad", row, s.IsEvolved(kv.Key) ? PasifEvrimInfo.Title(kv.Key) : UpgradeOption.PassiveTitle(kv.Key), 21, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(78, 0), new Vector2(-10, -8));
+                if (s.IsEvolved(kv.Key)) ad.color = new Color(1f, 0.55f, 0.95f);
                 Pips(row, cfg.pip, kv.Value, PlayerStats.PassiveMaxLevel, new Color(0.45f, 0.75f, 1f), 80f, -38f);
                 float total = s.PassiveTotals.TryGetValue(kv.Key, out var t) ? t : 0f;
                 UiFactory.Text("Etki", row, UpgradeOption.FormatPassive(kv.Key, total), 17, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-14, 0), FontStyle.Normal).color = new Color(0.6f, 0.95f, 0.65f);

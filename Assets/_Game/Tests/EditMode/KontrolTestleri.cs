@@ -14,7 +14,8 @@ namespace KulSunagi.Tests
             Assert.AreEqual("<Keyboard>/q", Kontroller.Varsayilan(Eylem.KameraSola));
             Assert.AreEqual("<Keyboard>/tab", Kontroller.Varsayilan(Eylem.Karakter));
             Assert.AreEqual("<Keyboard>/p", Kontroller.Varsayilan(Eylem.Duraklat));
-            Assert.AreEqual(11, Kontroller.Hepsi.Length);
+            Assert.AreEqual("<Keyboard>/r", Kontroller.Varsayilan(Eylem.Etkilesim));
+            Assert.AreEqual(12, Kontroller.Hepsi.Length);
         }
 
         [Test]
@@ -43,8 +44,8 @@ namespace KulSunagi.Tests
         public void BosTusaAtamaCakismasiz()
         {
             var map = Kontroller.VarsayilanHarita();
-            Assert.IsNull(Kontroller.Ata(map, Eylem.KulOfkesi, "<Keyboard>/r"));
-            Assert.AreEqual("<Keyboard>/r", map[(int)Eylem.KulOfkesi]);
+            Assert.IsNull(Kontroller.Ata(map, Eylem.KulOfkesi, "<Keyboard>/g"));
+            Assert.AreEqual("<Keyboard>/g", map[(int)Eylem.KulOfkesi]);
             Assert.AreEqual("<Keyboard>/space", map[(int)Eylem.Zipla]);
         }
 

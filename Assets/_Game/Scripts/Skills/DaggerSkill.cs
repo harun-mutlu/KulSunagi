@@ -25,6 +25,7 @@ namespace KulSunagi
         readonly List<Enemy> targets = new List<Enemy>(16);
         readonly List<Enemy> nearby = new List<Enemy>(32);
         float cooldown = 0.3f;
+        int yenileme;
         Transform root;
 
         void Awake() => root = new GameObject("Hancerler").transform;
@@ -40,6 +41,7 @@ namespace KulSunagi
             if (level > 0)
             {
                 cooldown -= dt;
+                if (ZamanBukucu.Yeni(ref yenileme)) cooldown = Mathf.Min(cooldown, 0f);
                 if (cooldown <= 0f)
                 {
                     var pt = run.Player.transform;

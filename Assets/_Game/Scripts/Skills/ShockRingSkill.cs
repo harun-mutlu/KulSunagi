@@ -10,6 +10,7 @@ namespace KulSunagi
 
         readonly List<Enemy> targets = new List<Enemy>(64);
         float cooldown = 0.5f;
+        int yenileme;
 
         void Update()
         {
@@ -21,6 +22,8 @@ namespace KulSunagi
             if (level == 0) return;
 
             cooldown -= dt;
+
+            if (ZamanBukucu.Yeni(ref yenileme)) cooldown = Mathf.Min(cooldown, 0f);
             if (cooldown > 0f) return;
             cooldown = ShockStats.Cooldown(level, run.Stats.CooldownMul) * run.Stats.EvoCooldown(SkillId.Halka);
 

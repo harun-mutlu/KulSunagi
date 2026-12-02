@@ -82,7 +82,8 @@ namespace KulSunagi
         // HUD metinleri yalnız değerleri değişince yeniden yazılır (her kare dize üretip canvas'ı kirletmesin)
         long hpKey = -1, xpKey = -1, timeKey = -1, modeKey = -1, killKey = -1, dangerKey = -1, altarKey = -1;
         bool eliteWarned;
-        InputAction tab;
+        InputAction tab, etkilesim;
+        TuccarPaneli tuccar;
         float hudShown;
         CanvasGroup bannerGroup, choiceGroup;
         GameObject choicePanel, pausePanel, endPanel, revivePanel;
@@ -110,6 +111,7 @@ namespace KulSunagi
             foreach (var t in new[] { timeText, levelText, bannerText, bossName, endTitle, bossTimeText }) t.font = UiFactory.TitleFont;
             minimap = new Minimap(hud, cfg);
             stats = new StatsPanel(canvasRoot);
+            tuccar = new TuccarPaneli(canvasRoot, hud);
             select = new CharacterSelectUI(canvasRoot, this);
             fpsText = UiFactory.Text("Fps", canvasRoot, "", 21, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-240, -30), new Vector2(-24, -4));
             // Sağ üst köşe, öldürülen sayısının üstü; açık yeşil + siyah kontur her zeminde okunur
@@ -128,9 +130,10 @@ namespace KulSunagi
             settings.Closed += () =>
             {
                 var r = RunManager.Instance;
-                if (r != null && r.IsPaused && !r.IsOver && !stats.IsOpen) pausePanel.SetActive(true);
+                if (r != null && r.IsPaused && !r.IsOver && !stats.IsOpen && !tuccar.IsOpen) pausePanel.SetActive(true);
             };
             tab = Kontroller.Al(Eylem.Karakter);
+            etkilesim = Kontroller.Al(Eylem.Etkilesim);
             pick1 = Key("<Keyboard>/1", "<Keyboard>/numpad1");
             pick2 = Key("<Keyboard>/2", "<Keyboard>/numpad2");
             pick3 = Key("<Keyboard>/3", "<Keyboard>/numpad3");
@@ -189,6 +192,15 @@ namespace KulSunagi
             Altar.TrialStarted += OnTrialStart;
             Altar.TrialEnded += OnTrialEnd;
             KayipRuh.Appeared += OnSpiritAppear;
+            EvrimTuccari.Geldi += OnMerchantCame;
+            EvrimTuccari.Gitti += OnMerchantLeft;
+            run.EvolutionRightEarned += () => { Banner("EVRİM HAKKI KAZANDIN", EvoColor, 1.5f, pulse: true); GameAudio.Play("sparkle", 0.7f, 0f); };
+            run.PassiveEvolved += id =>
+            {
+                Banner($"EVRİM!  {PasifEvrimInfo.Title(id)}", EvoColor, 1.8f, pulse: true);
+                GameAudio.Play("altar", 1f, 0f, 0.2f, 0.7f);
+                GameAudio.Play("sparkle", 0.8f, 0f);
+            };
             KayipRuh.Caught += OnSpiritCaught;
             KayipRuh.Escaped += OnSpiritEscaped;
             KanAyi.Warned += OnBloodWarn;
@@ -205,6 +217,7 @@ namespace KulSunagi
             run.ChoiceStarting += src =>
             {
                 if (stats.IsOpen) stats.Close();
+                if (tuccar.IsOpen) tuccar.Close();
                 var col = src == ChoiceSource.Altar ? AltarPurple : Gold;
                 var fx = Effects.Instance;
                 var p = run.Player.transform.position;
@@ -223,7 +236,8 @@ namespace KulSunagi
             run.PauseChanged += p =>
             {
                 if (!p && stats.IsOpen) stats.Close();
-                pausePanel.SetActive(p && !stats.IsOpen);
+                if (!p && tuccar.IsOpen) tuccar.Close();
+                pausePanel.SetActive(p && !stats.IsOpen && !tuccar.IsOpen);
             };
             run.RunStarted += () =>
             {
@@ -297,6 +311,8 @@ namespace KulSunagi
             Altar.TrialStarted -= OnTrialStart;
             Altar.TrialEnded -= OnTrialEnd;
             KayipRuh.Appeared -= OnSpiritAppear;
+            EvrimTuccari.Geldi -= OnMerchantCame;
+            EvrimTuccari.Gitti -= OnMerchantLeft;
             KayipRuh.Caught -= OnSpiritCaught;
             KayipRuh.Escaped -= OnSpiritEscaped;
             KanAyi.Warned -= OnBloodWarn;
@@ -325,6 +341,7 @@ namespace KulSunagi
             minimap.SetVisible(GameSettings.Minimap);
             if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput) select.Update();
             stats.Update();
+            tuccar.Update();
             hudShown = Mathf.MoveTowards(hudShown, run.Started ? 1f : 0f, udt * 2.5f);
             hudGroup.alpha = hudShown;
             if (!run.Started || settings.BlocksInput) return;
@@ -333,6 +350,12 @@ namespace KulSunagi
             {
                 if (stats.IsOpen) run.SetPaused(false);
                 else if (!run.IsPaused) { stats.Open(); run.SetPaused(true); }
+            }
+            if (etkilesim.WasPressedThisFrame() && !run.IsOver && !run.IsChoosing && !run.IntroActive && !stats.IsOpen)
+            {
+                var tc = EvrimTuccari.Instance;
+                if (tuccar.IsOpen) run.SetPaused(false);
+                else if (!run.IsPaused && tc != null && tc.Yakinda) { tuccar.Open(); run.SetPaused(true); }
             }
 
             if (run.CanChoose)
@@ -645,6 +668,12 @@ namespace KulSunagi
         static float EaseOutCubic(float t) => 1f - Mathf.Pow(1f - t, 3f);
 
         static readonly Color SpiritCol = new Color(0.6f, 0.95f, 1f);
+        void OnMerchantCame() => Banner("EVRİM TÜCCARI GELDİ", Color.white, 1.5f);
+        void OnMerchantLeft()
+        {
+            if (tuccar.IsOpen) RunManager.Instance.SetPaused(false);
+            Banner("EVRİM TÜCCARI GİTTİ", new Color(0.7f, 0.72f, 0.78f), 1.1f);
+        }
         void OnSpiritAppear() => Banner("BİR KAYIP RUH BELİRDİ, YAKALA!", SpiritCol, 1.4f);
         void OnSpiritCaught(RuhLutfu l) => Banner($"{KayipRuhRules.Name(l).ToUpperInvariant()}: {KayipRuhRules.Description(l)}", SpiritCol, 1.6f);
         static readonly Color BloodCol = new Color(1f, 0.32f, 0.28f);
@@ -817,7 +846,7 @@ namespace KulSunagi
             var run = RunManager.Instance;
             bool levelUp = run.CurrentSource == ChoiceSource.LevelUp;
             bool showBan = levelUp && ChoiceRules.ShowButtons(run.BanishesOwned);
-            bool showRe = levelUp && ChoiceRules.ShowButtons(run.RerollsOwned);
+            bool showRe = levelUp && ChoiceRules.ShowButtons(run.RerollsShown);
 
             bool canRe = run.CanReroll && busySwap == 0;
             for (int i = 0; i < cards.Count; i++)
@@ -830,10 +859,10 @@ namespace KulSunagi
             }
             rerollButton.gameObject.SetActive(showRe);
             rerollButton.interactable = canRe;
-            rerollGroup.alpha = run.RerollsLeft > 0 ? 1f : 0.3f;
+            rerollGroup.alpha = run.RerollsAvailable > 0 ? 1f : 0.3f;
             rightsNote.gameObject.SetActive(showBan || showRe);
-            rightsNote.text = showBan && showRe ? ChoiceRules.RightsNote(run.BanishesLeft, run.RerollsLeft)
-                : showBan ? $"Eleme hakkı: {run.BanishesLeft}" : $"Yeniden seçme: {run.RerollsLeft}";
+            rightsNote.text = showBan && showRe ? ChoiceRules.RightsNote(run.BanishesLeft, run.RerollsAvailable)
+                : showBan ? $"Eleme hakkı: {run.BanishesLeft}" : $"Yeniden seçme: {run.RerollsAvailable}";
         }
 
         IEnumerator CardIn(Card c)
@@ -966,6 +995,7 @@ namespace KulSunagi
         {
             var run = RunManager.Instance;
             if (stats.IsOpen) stats.Close();
+            if (tuccar.IsOpen) tuccar.Close();
             pausePanel.SetActive(false);
             bantlar.Temizle();
             bannerRt.gameObject.SetActive(false);

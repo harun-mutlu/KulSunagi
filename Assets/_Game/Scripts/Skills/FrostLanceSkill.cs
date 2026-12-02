@@ -21,6 +21,7 @@ namespace KulSunagi
         readonly List<Enemy> targets = new List<Enemy>(8);
         readonly List<Enemy> cand = new List<Enemy>(64);
         float cooldown = 0.6f;
+        int yenileme;
         Transform root;
 
         void Awake() => root = new GameObject("BuzMizraklari").transform;
@@ -50,6 +51,7 @@ namespace KulSunagi
             int level = run.LevelOf(SkillId.Buz);
             if (level == 0) return;
             cooldown -= dt;
+            if (ZamanBukucu.Yeni(ref yenileme)) cooldown = Mathf.Min(cooldown, 0f);
             if (cooldown > 0f) return;
 
             var s = run.Stats;

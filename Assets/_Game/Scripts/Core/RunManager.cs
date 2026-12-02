@@ -81,7 +81,13 @@ namespace KulSunagi
         /// <summary>Yeniden Seç: üç kart yenilendi.</summary>
         public event Action<IReadOnlyList<UpgradeOption>> ChoiceRerolled;
 
-        public bool CanReroll => currentChoices != null && ChoiceRules.Usable(CurrentSource, RerollsLeft);
+        public bool CanReroll => currentChoices != null && (ChoiceRules.Usable(CurrentSource, RerollsLeft) || (freeReroll && CurrentSource == ChoiceSource.LevelUp));
+        /// <summary>Talih Kuşu: her seviye ekranında 1 ücretsiz yeniden seçme.</summary>
+        bool freeReroll;
+        /// <summary>Düğmenin görünmesi için sayılan hak (Talih Kuşu evrimi dahil).</summary>
+        public int RerollsShown => RerollsOwned + (Stats.IsEvolved(PassiveId.Talih) ? 1 : 0);
+        /// <summary>Şu an kullanılabilecek yeniden seçme (ücretsiz dahil).</summary>
+        public int RerollsAvailable => RerollsLeft + (freeReroll ? 1 : 0);
         public bool CanBanish => currentChoices != null && ChoiceRules.Usable(CurrentSource, BanishesLeft);
         /// <summary>Bu yuvadaki kart elenebilir mi (Can İksiri havuzda değil, elenmez).</summary>
         public bool CanBanishAt(int i) => CanBanish && i >= 0 && i < currentChoices.Count && currentChoices[i].Kind != UpgradeKind.Heal;
@@ -90,7 +96,7 @@ namespace KulSunagi
         public void Reroll()
         {
             if (!CanReroll) return;
-            RerollsLeft--;
+            if (freeReroll && CurrentSource == ChoiceSource.LevelUp) freeReroll = false; else RerollsLeft--;
             currentChoices = UpgradePicker.Pick(skills, Stats, rng, luck: Stats.Luck, banned: banned);
             ChoiceRerolled?.Invoke(currentChoices);
         }
@@ -156,6 +162,41 @@ namespace KulSunagi
         public event Action<SkillId, int> SkillLeveled;
         public event Action<ItemId> ItemGained;
         public event Action<SkillId> SkillEvolved;
+        public event Action<PassiveId> PassiveEvolved;
+        /// <summary>Yeni evrim hakkı kazanıldı (5.000 öldürmede bir).</summary>
+        public event Action EvolutionRightEarned;
+
+        int evrimKullanilan;
+        /// <summary>Kullanılmamış evrim hakkı: her 5.000 öldürme 1 hak.</summary>
+        public int EvrimHakki => EvrimKurallari.Kazanilan(Kills) - evrimKullanilan;
+
+        /// <summary>Tüccarda silah evrimi: hak düşer.</summary>
+        public bool Evrimlestir(SkillId id)
+        {
+            if (EvrimHakki <= 0 || !EvrimKurallari.HazirSilahlar(skills, Stats).Contains(id)) return false;
+            evrimKullanilan++;
+            Stats.Evolve(id);
+            SkillEvolved?.Invoke(id);
+            return true;
+        }
+
+        /// <summary>Tüccarda pasif evrimi: hak düşer.</summary>
+        public bool Evrimlestir(PassiveId id)
+        {
+            if (EvrimHakki <= 0 || !EvrimKurallari.HazirPasifler(Stats).Contains(id)) return false;
+            if (!Stats.Evolve(id)) return false;
+            evrimKullanilan++;
+            if (id == PassiveId.Dayaniklilik) { PlayerHealth.SetMax(Stats.MaxHealth, fill: false); PlayerHealth.Heal(PasifEvrimInfo.DevYurekCan); }
+            PassiveEvolved?.Invoke(id);
+            return true;
+        }
+
+        /// <summary>Vampir evrimi: tam candayken taşan can çalma bu kalkana dolar.</summary>
+        public float VampirKalkani { get; private set; }
+        /// <summary>Oyuncuya en son işlenen vuruş (Diken Zırh geri yansıtır).</summary>
+        public float LastDealt { get; private set; }
+        int devYurekBolge = -1;
+        float nextBlackHole, nextTimeBend;
         public event Action Revived;
         /// <summary>Oyuncu düştü, dirilme hakkı var: oyun durur, ekranda "Diril / Pes et" sorulur.</summary>
         public event Action RevivePrompt;
@@ -171,7 +212,48 @@ namespace KulSunagi
 
         float leechPool;
         /// <summary>Kan Emici: verilen hasarın payı havuza girer, havuz saniyede en çok LeechCap kadar can doldurur.</summary>
-        public void Leech(float dealt) { if (Stats.LifeSteal > 0f) leechPool = PlayerStats.LeechPool(leechPool, dealt, Stats.LifeSteal); }
+        public void Leech(float dealt) { if (Stats.LifeSteal > 0f) leechPool = PlayerStats.LeechPool(leechPool, dealt, Stats.LifeSteal * Stats.LifeStealMul); }
+
+        /// <summary>Süreli pasif evrimleri: Kara Delik çekimi, Zaman Bükücü yenilemesi.</summary>
+        void PassiveEvolutionTick()
+        {
+            if (Stats.IsEvolved(PassiveId.Miknatis) && Elapsed >= nextBlackHole)
+            {
+                nextBlackHole = Elapsed + 0.5f;
+                if (GemManager.Instance) GemManager.Instance.AttractAll();
+            }
+            if (Stats.IsEvolved(PassiveId.SeriEl) && Elapsed >= nextTimeBend)
+            {
+                if (nextTimeBend > 0f)
+                {
+                    ZamanBukucu.Yenile();
+                    var fx = Effects.Instance;
+                    if (fx) fx.Ring(player.transform.position + Vector3.up * 0.15f, 2.5f, new Color(0.7f, 0.85f, 1f), 0.35f, 0.4f);
+                }
+                nextTimeBend = Elapsed + PasifEvrimInfo.ZamanBukucuAralik;
+            }
+        }
+
+        /// <summary>Göğe Sıçrayış: yüksekten inişte çevreye şok dalgası.</summary>
+        void OnPlayerLanded(float airTime)
+        {
+            if (!Stats.IsEvolved(PassiveId.Yaylanma) || airTime < PasifEvrimInfo.SicrayisEnAzHava || EnemyManager.Instance == null) return;
+            var c = player.transform.position;
+            float r = PasifEvrimInfo.SicrayisYaricap * Stats.AreaMul;
+            float dmg = PasifEvrimInfo.SicrayisHasari(Xp.Level) * Stats.DamageMul;
+            EnemyManager.Instance.Within(c, r, frostBuffer);
+            foreach (var e in frostBuffer)
+                if (e.index >= 0)
+                {
+                    var away = e.pos - c; away.y = 0f;
+                    EnemyManager.Instance.Damage(e, dmg, away.sqrMagnitude > 0.01f ? away.normalized * 6f : Vector3.zero, null);
+                }
+            var fx = Effects.Instance;
+            var col = new Color(1f, 0.85f, 0.45f);
+            if (fx) { fx.Ring(c + Vector3.up * 0.1f, r, col, 0.4f, 0.45f); fx.SparkCircle(c + Vector3.up * 0.3f, r * 0.6f, col, 24); }
+            FollowCamera.Shake(0.15f);
+            GameAudio.Play("dash", 0.5f, 0.1f, 0.1f, 0.7f);
+        }
 
         void Awake()
         {
@@ -188,6 +270,7 @@ namespace KulSunagi
             if (!GetComponent<ChainSkill>()) gameObject.AddComponent<ChainSkill>();
             if (!GetComponent<GorselYoneticisi>()) gameObject.AddComponent<GorselYoneticisi>();
             if (!GetComponent<KulOfkesi>()) gameObject.AddComponent<KulOfkesi>();
+            if (!GetComponent<EvrimTuccari>()) gameObject.AddComponent<EvrimTuccari>();
             PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
             pauseAction = Kontroller.Al(Eylem.Duraklat); // P (değişebilir) + Esc + gamepad Start
         }
@@ -204,6 +287,7 @@ namespace KulSunagi
         void Start()
         {
             var boss = BossDirector.Instance;
+            if (player != null) player.Landed += OnPlayerLanded;
             if (boss != null) boss.BossDefeated += () => { if (ModeRules.BossEndsRun(Mode, boss.Defeated)) StartCoroutine(VictoryRoutine()); };
         }
 
@@ -261,13 +345,17 @@ namespace KulSunagi
                     default: End(false); return;
                 }
             }
-            if (Stats.Regen > 0f) PlayerHealth.Heal(Stats.Regen * dt);
+            if (Stats.Regen > 0f) PlayerHealth.Heal(Stats.Regen * Stats.RegenMul(PlayerHealth.Fraction) * dt);
             if (leechPool > 0f)
             {
                 float h = Mathf.Min(leechPool, PlayerStats.LeechCap * dt);
+                float missing = PlayerHealth.Max - PlayerHealth.Current;
                 PlayerHealth.Heal(h);
+                if (h > missing && Stats.IsEvolved(PassiveId.KanEmici))
+                    VampirKalkani = Mathf.Min(PasifEvrimInfo.VampirKalkanEnFazla, VampirKalkani + h - Mathf.Max(0f, missing));
                 leechPool -= h;
             }
+            PassiveEvolutionTick();
             if (levelUpBusy || victoryPending) return;
             if (pendingLevels > 0)
             {
@@ -337,6 +425,7 @@ namespace KulSunagi
         public void AddKill()
         {
             Kills++;
+            if (Kills % EvrimKurallari.HakBasinaOldurme == 0) EvolutionRightEarned?.Invoke();
             if (Stats.KillHealChance > 0f && UnityEngine.Random.value < Stats.KillHealChance) PlayerHealth.Heal(2f);
             if (Stats.BloodMoonDamage > 0f && KanAyi.Active) PlayerHealth.Heal(PlayerStats.BloodMoonKillHeal);
         }
@@ -379,8 +468,30 @@ namespace KulSunagi
                 ShieldBlocked?.Invoke();
                 return true;
             }
-            float dealt = amount * (1f - Stats.Armor);
+            float dealt = amount * (1f - Stats.Armor) * Stats.IncomingMul(player.Moving);
+            if (VampirKalkani > 0f)
+            {
+                float soak = Mathf.Min(VampirKalkani, dealt);
+                VampirKalkani -= soak;
+                dealt -= soak;
+                if (dealt <= 0f) { ShieldBlocked?.Invoke(); return true; }
+            }
+            // Dev Yürek: bölge başına bir kez ölümcül darbede %30 canla kalır
+            int bolge = RegionDirector.Instance != null ? RegionDirector.Instance.PortalsTaken : 0;
+            if (dealt >= PlayerHealth.Current && Stats.IsEvolved(PassiveId.Dayaniklilik) && devYurekBolge != bolge && PlayerHealth.Current > 0f)
+            {
+                devYurekBolge = bolge;
+                PlayerHealth.Revive(PasifEvrimInfo.DevYurekKalan, Elapsed + ReviveInvulnerable - PlayerInvulnerability);
+                LastDealt = dealt;
+                var fx = Effects.Instance;
+                var p = player.transform.position;
+                if (fx) { fx.Ring(p + Vector3.up * 0.15f, 5f, new Color(1f, 0.35f, 0.35f), 0.6f, 0.7f); fx.LightFlash(p + Vector3.up * 2f, new Color(1f, 0.4f, 0.4f), 6f, 10f, 0.6f); }
+                FollowCamera.Shake(0.4f);
+                PlayerHit?.Invoke();
+                return true;
+            }
             if (!PlayerHealth.TakeDamage(dealt, Elapsed)) return false;
+            LastDealt = dealt;
             PlayerHit?.Invoke();
             if (EnemyRules.IsHeavyHit(dealt, PlayerHealth.Max)) HeavyHit?.Invoke(dealt);
             FrostHeart();
@@ -420,6 +531,7 @@ namespace KulSunagi
                 yield return null;
             }
             Time.timeScale = 0f;
+            freeReroll = source == ChoiceSource.LevelUp && Stats.IsEvolved(PassiveId.Talih);
             currentChoices = options ?? UpgradePicker.Pick(skills, Stats, rng, luck: Stats.Luck, banned: banned);
 
             ChoiceOpened?.Invoke(currentChoices);

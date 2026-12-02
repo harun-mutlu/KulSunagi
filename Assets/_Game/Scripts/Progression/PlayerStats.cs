@@ -95,7 +95,45 @@ namespace KulSunagi
 
         readonly HashSet<PassiveId> evolvedPassives = new HashSet<PassiveId>();
         public bool IsEvolved(PassiveId id) => evolvedPassives.Contains(id);
-        public void Evolve(PassiveId id) => evolvedPassives.Add(id);
+        /// <summary>Pasifi evrimleştirir ve evrimin kalıcı istatistiklerini uygular (zaten evrimliyse false).</summary>
+        public bool Evolve(PassiveId id)
+        {
+            if (!Havuzda(id) || !evolvedPassives.Add(id)) return false;
+            switch (id)
+            {
+                case PassiveId.Guc: AddDamage(PasifEvrimInfo.YikimHasar); break;
+                case PassiveId.Ceviklik: AddMoveSpeed(PasifEvrimInfo.RuzgarHiz); break;
+                case PassiveId.Genislik: AddArea(PasifEvrimInfo.DevasaAlan); DurationMul += PasifEvrimInfo.DevasaSure; break;
+                case PassiveId.SeriEl: AddCooldown(PasifEvrimInfo.ZamanBukucuBekleme); break;
+                case PassiveId.Dayaniklilik: AddMaxHealth(PasifEvrimInfo.DevYurekCan); break;
+                case PassiveId.Zirh: AddArmor(PasifEvrimInfo.DikenZirh); break;
+                case PassiveId.Bilgelik: AddXp(PasifEvrimInfo.BilgeTecrube); break;
+                case PassiveId.Talih: AddLuck(PasifEvrimInfo.TalihSans); break;
+                case PassiveId.DevAvcisi: BigGameDamage += PasifEvrimInfo.TitanHasar; break;
+                case PassiveId.OfkeAtesi: RageRadiusMul *= 1f + PasifEvrimInfo.CehennemAlan; break;
+            }
+            return true;
+        }
+
+        /// <summary>Vuruşun çift hasar şansı (Yıkım).</summary>
+        public float DoubleHitChance => IsEvolved(PassiveId.Guc) ? PasifEvrimInfo.YikimCiftVurus : 0f;
+        /// <summary>Kritik çarpanı: 2, Ölümcül Bakış'la 3.</summary>
+        public float CritMul => IsEvolved(PassiveId.Keskinlik) ? PasifEvrimInfo.OlumculKritik : 2f;
+        /// <summary>Can çalma çarpanı (Vampir).</summary>
+        public float LifeStealMul => IsEvolved(PassiveId.KanEmici) ? PasifEvrimInfo.VampirCarpan : 1f;
+        /// <summary>Kristalin çift değerde olma şansı (Bilge Ruh).</summary>
+        public float GemDoubleChance => IsEvolved(PassiveId.Bilgelik) ? PasifEvrimInfo.BilgeCiftKristal : 0f;
+        /// <summary>Düşüş yerçekimi çarpanı (Süzülme).</summary>
+        public float FallGravityMul => IsEvolved(PassiveId.UzunAtlayis) ? PasifEvrimInfo.SuzulmeYercekimi : 1f;
+        /// <summary>Havadayken eklenen hasar (Süzülme).</summary>
+        public float AirDamage => IsEvolved(PassiveId.UzunAtlayis) ? PasifEvrimInfo.SuzulmeHavaHasari : 0f;
+
+        /// <summary>Yenilenme çarpanı: Anka Kanı'yla 2 kat, can eşiğin altındayken 4 kat.</summary>
+        public float RegenMul(float healthFraction) => !IsEvolved(PassiveId.Yenilenme) ? 1f
+            : healthFraction < PasifEvrimInfo.AnkaEsik ? PasifEvrimInfo.AnkaDusukCarpan : PasifEvrimInfo.AnkaCarpan;
+
+        /// <summary>Alınan hasar çarpanı: Rüzgâr Adımı hareket ederken azaltır.</summary>
+        public float IncomingMul(bool moving) => moving && IsEvolved(PassiveId.Ceviklik) ? PasifEvrimInfo.RuzgarHareketHasari : 1f;
         public int EvolvedPassiveCount => evolvedPassives.Count;
 
         /// <summary>Kart havuzundaki pasifler (Atılganlık kaldırıldı: atılma artık haklarla sınırlı).</summary>

@@ -44,6 +44,9 @@ namespace KulSunagi
         public Material[] axeMaterials;
         public Mesh daggerMesh;
         public Material[] daggerMaterials;
+        /// <summary>Evrim Tüccarı modeli (Legacy animasyonlu) ve malzemesi.</summary>
+        public GameObject tuccarModel;
+        public Material tuccarMaterial;
 
         public Sprite SkillIcon(SkillId id) => skillIcons != null && (int)id < skillIcons.Length ? skillIcons[(int)id] : null;
         public Sprite PassiveIcon(PassiveId id) => passiveIcons != null && (int)id < passiveIcons.Length ? passiveIcons[(int)id] : null;
