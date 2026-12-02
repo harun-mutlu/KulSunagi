@@ -114,12 +114,13 @@ namespace KulSunagi.Tests
     public class ModTests
     {
         [Test]
-        public void BolumOnBesDakikaTekBoss()
+        public void BolumBosslariBesDakikaArayla()
         {
             Assert.AreEqual(900f, ModeRules.BossTime(RunMode.Bolum, 0));
             Assert.AreEqual(300f, ModeRules.MiniBossTime(RunMode.Bolum, 0));
             Assert.AreEqual(600f, ModeRules.MiniBossTime(RunMode.Bolum, 1));
-            Assert.IsTrue(float.IsPositiveInfinity(ModeRules.BossTime(RunMode.Bolum, 1)));
+            Assert.AreEqual(1200f, ModeRules.BossTime(RunMode.Bolum, 1), "ejderha Lord'dan 5 dk sonra");
+            Assert.IsTrue(float.IsPositiveInfinity(ModeRules.BossTime(RunMode.Bolum, 2)));
             Assert.IsTrue(float.IsPositiveInfinity(ModeRules.MiniBossTime(RunMode.Bolum, 2)));
             Assert.IsTrue(ModeRules.BossEndsRun(RunMode.Bolum, ModeRules.StageBossCount));
         }

@@ -385,7 +385,7 @@ namespace KulSunagi
             {
                 string mt = run.Mode == RunMode.Sonsuz
                     ? (RunManager.EndlessRecord > 0f ? $"SONSUZ  ·  rekor {Format(Mathf.Max(RunManager.EndlessRecord, run.Elapsed))}" : "SONSUZ")
-                    : $"BÖLÜM  ·  {Format(ModeRules.StageLength)}";
+                    : "BÖLÜM";
                 if (region != null) mt += $"  ·  {RegionInfo.Name(region.Current)}";
                 string zl = ZorlukKurallari.HudLabel(run.Difficulty);
                 if (zl.Length > 0) mt += $"  ·  {zl}";
@@ -399,12 +399,12 @@ namespace KulSunagi
                 else if (bd.HasArrived || bossBar.gameObject.activeSelf) bossTimeText.text = ""; // boss çubuğu adı zaten gösteriyor
                 else
                 {
-                    float left = bd.TimeUntilBoss(run.Elapsed);
+                    // Yalnız sıradaki karşılaşma: bir boss ölmeden sonrakinin sayacı başlamaz
                     string nth = run.Mode == RunMode.Sonsuz && bd.Defeated > 0 ? $" #{bd.Defeated + 1}" : "";
-                    float mini = bd.NextMiniBossTime - run.Elapsed;
-                    bossTimeText.text = mini > 0f && mini < left
-                        ? $"{MiniName()}: {Format(mini)}   ·   {bd.CurrentName}{nth}: {Format(left)}"
-                        : $"{bd.CurrentName}{nth}: {Format(left)}";
+                    bool mini = !float.IsPositiveInfinity(bd.NextMiniBossTime);
+                    float left = mini ? Mathf.Max(0f, bd.NextMiniBossTime - run.Elapsed) : bd.TimeUntilBoss(run.Elapsed);
+                    bossTimeText.text = bd.Mini != null || (!mini && float.IsPositiveInfinity(bd.NextBossTime)) ? ""
+                        : mini ? $"{MiniName()}: {Format(left)}" : $"{bd.CurrentName}{nth}: {Format(left)}";
                     bossTimeText.color = left < 30f ? Color.Lerp(new Color(1f, 0.4f, 0.35f), Color.white, Mathf.PingPong(Time.unscaledTime * 2f, 1f)) : new Color(0.85f, 0.75f, 1f);
                 }
             }

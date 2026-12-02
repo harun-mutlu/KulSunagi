@@ -5,8 +5,8 @@ using UnityEngine;
 namespace KulSunagi
 {
     /// <summary>
-    /// Bosslar ve ara bosslar. Bölüm modunda 5:00 ve 10:00'da ara boss, 15:00'te Kemik Lordu; o düşünce Kül Ejderhası uyanır (ölünce zafer).
-    /// Sonsuz modda her 10 dakikada sırayla Kemik Lordu / Kül Ejderhası, giderek güçlenir; aralarda ara boss.
+    /// Bosslar ve ara bosslar, üst üste gelmez: ilki 5:00'te, her biri öldükten 5 dk sonra sıradaki (bkz. <see cref="BossSirasi"/>).
+    /// Bölüm: ara boss, ara boss, Kemik Lordu, Kül Ejderhası (ölünce zafer). Sonsuz: ara boss ve büyük boss sırayla, giderek güçlenir.
     /// </summary>
     public sealed class BossDirector : MonoBehaviour
     {
@@ -30,7 +30,12 @@ namespace KulSunagi
         Vector3 spawnPos;
         float timer, pulse, slamCd = SlamCooldown, windup = -1f;
         int bossIndex, miniIndex;
-        float followUpAt = float.PositiveInfinity;
+        /// <summary>Sıradaki karşılaşmanın sırası ve zamanı.</summary>
+        int encounter;
+        float nextAt = BossSirasi.IlkGelis;
+        /// <summary>Sahadaki ara boss (yoksa null).</summary>
+        public Enemy Mini { get; private set; }
+        Karsilasma Siradaki => BossSirasi.At(Mode, encounter);
 
         // Ejderha
         DragonAttack attack;
@@ -49,8 +54,8 @@ namespace KulSunagi
 
         static RunMode Mode => RunManager.Instance != null ? RunManager.Instance.Mode : RunMode.Bolum;
         /// <summary>Sıradaki bossun zamanı (kalmadıysa sonsuz). Bölümde ejderha, Kemik Lordu düşünce gelir.</summary>
-        public float NextBossTime => !float.IsPositiveInfinity(followUpAt) ? followUpAt : ModeRules.BossTime(Mode, bossIndex);
-        public float NextMiniBossTime => ModeRules.MiniBossTime(Mode, miniIndex);
+        public float NextBossTime => state != State.Dead && Mini == null && BossSirasi.BuyukBoss(Siradaki) ? nextAt : float.PositiveInfinity;
+        public float NextMiniBossTime => state != State.Dead && Mini == null && Siradaki == Karsilasma.AraBoss ? nextAt : float.PositiveInfinity;
         /// <summary>Kaç boss yenildi.</summary>
         public int Defeated => bossIndex;
         /// <summary>Sıradaki (ya da sahadaki) bossun türü ve adı.</summary>
@@ -95,11 +100,14 @@ namespace KulSunagi
             var fx = Effects.Instance;
             var player = run.Player.transform.position;
 
-            if (state != State.Dead && run.Elapsed >= NextMiniBossTime)
+            if (Mini != null && (Mini.index < 0 || !Mini.champion)) MiniBitti(run);
+            if (run.Elapsed >= NextMiniBossTime)
             {
                 miniIndex++;
                 SpawnMiniBoss(run, enemies, fx, RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman);
             }
+            if (Mini != null) MiniFight(run, fx, player, dt);
+            UpdateMiniHazards(run, fx, player, dt);
 
             UpdateBrood(run, enemies, fx, dt);
             UpdateWebs(run, enemies, dt);
@@ -132,11 +140,14 @@ namespace KulSunagi
                     {
                         state = State.Rising;
                         timer = 0f;
-                        followUpAt = float.PositiveInfinity;
                         Boss = enemies.Spawn(dragon ? EnemyKind.Dragon : EnemyKind.Boss, spawnPos + Vector3.down * 4f);
+                        float size = ModeRules.BossSize(CurrentKind);
+                        Boss.radius *= size;
+                        Boss.sizeMul = size;
+                        Boss.transform.localScale = Boss.baseScale * size;
                         // Boss canı 4. dakikaya göre ayarlıydı: geç gelen boss, o ana kadar güçlenen oyuncuya göre büyür
                         float late = Mathf.Max(1f, SpawnSchedule.BaseHealthMultiplier(run.Elapsed) / SpawnSchedule.BaseHealthMultiplier(240f));
-                        Boss.hp = Boss.maxHp = Boss.maxHp * late * ModeRules.BossHealthScale(bossIndex) * ModeRules.StageBossHealthMul(run.Mode, CurrentKind);
+                        Boss.hp = Boss.maxHp = Boss.maxHp * late * ModeRules.BossHealthScale(bossIndex) * ModeRules.StageBossHealthMul(run.Mode, CurrentKind) * ModeRules.BossHealthBuff(CurrentKind);
                         Boss.damage *= LateDamage(run.Elapsed);
                         slamCd = SlamCooldown;
                         ringCd = DashHazardRules.RingCooldown * 0.6f;
@@ -614,6 +625,10 @@ namespace KulSunagi
             var kind = RegionInfo.MiniBossKind(region);
             var e = enemies.Spawn(kind, pos);
             e.champion = true;
+            Mini = e;
+            chargeCd = MiniAttackRules.ChargeFirst;
+            marksCd = MiniAttackRules.MarksFirst;
+            chargeT = -1f;
             // Can ve hasar türden bağımsız: o anki elitin ölçüsü (denge testleri buna göre)
             var elite = EnemyManager.Types[(int)EnemyKind.Elite];
             e.hp = e.maxHp = elite.hp * SpawnSchedule.HealthMultiplier(run.Elapsed) * RegionInfo.HealthMul(region) * ModeRules.MiniBossHealth;
@@ -636,6 +651,130 @@ namespace KulSunagi
             MiniBossArrived?.Invoke(e);
         }
 
+        /// <summary>Ara boss öldü: 5 dk sonra sıradaki karşılaşma.</summary>
+        public void OnMiniBossKilled(Enemy e) { if (e == Mini && RunManager.Instance != null) MiniBitti(RunManager.Instance); }
+
+        void MiniBitti(RunManager run)
+        {
+            if (Mini != null && Mini.index >= 0 && chargeT >= 0f) Mini.external = false;
+            Mini = null;
+            chargeT = -1f;
+            encounter++;
+            nextAt = BossSirasi.Sonraki(run.Elapsed);
+        }
+
+        // ---------- Ara boss saldırıları: uyarı çizgili hücum ve oyuncunun çevresine inen işaret halkası ----------
+
+        float chargeCd, marksCd, chargeT = -1f, chargeLen, chargeDone;
+        bool chargeHit;
+        Vector3 chargeFrom, chargeDir;
+        LineRenderer chargeLine;
+        readonly List<Vector3> marks = new List<Vector3>();
+        float marksT = -1f;
+
+        void MiniFight(RunManager run, Effects fx, Vector3 player, float dt)
+        {
+            var e = Mini;
+            if (e.index < 0) return;
+            var pf = Flat(player);
+            if (chargeT >= 0f) { MiniCharge(run, fx, pf, dt); return; }
+            chargeCd -= dt;
+            marksCd -= dt;
+            float d = Vector3.Distance(pf, Flat(e.pos));
+            if (chargeCd <= 0f && d > MiniAttackRules.ChargeMinRange && d < MiniAttackRules.ChargeMaxRange && e.stun <= 0f)
+            {
+                chargeCd = MiniAttackRules.ChargeCooldown;
+                chargeT = 0f;
+                chargeHit = false;
+                chargeFrom = Flat(e.pos);
+                chargeDir = (pf - chargeFrom).normalized;
+                chargeLen = d + MiniAttackRules.ChargeOvershoot;
+                chargeDone = 0f;
+                e.stun = MiniAttackRules.ChargeWindup;
+                e.transform.rotation = Quaternion.LookRotation(chargeDir, Vector3.up);
+                e.PlayAttack();
+                GameAudio.Play("boss_warning", 0.45f, 0.05f, 0.3f, 1.2f);
+                return;
+            }
+            if (marksCd <= 0f && marksT < 0f && d < MiniAttackRules.MarksRange)
+            {
+                marksCd = MiniAttackRules.MarksCooldown;
+                marksT = 0f;
+                marks.Clear();
+                float off = UnityEngine.Random.value * Mathf.PI * 2f;
+                for (int i = 0; i < MiniAttackRules.MarkCount; i++)
+                {
+                    float a = off + i * Mathf.PI * 2f / MiniAttackRules.MarkCount;
+                    var m = Zemin.Yere(RunConfig.ClampToArena(pf + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * MiniAttackRules.MarkRingRadius, 1f));
+                    marks.Add(m);
+                    DangerZones.Mark(m, MiniAttackRules.MarkRadius, MiniAttackRules.MarkWindup);
+                    if (fx) fx.Warn(m, MiniAttackRules.MarkRadius, Red, MiniAttackRules.MarkWindup);
+                }
+                e.PlayAttack();
+                GameAudio.Play("boss_warning", 0.4f, 0.05f, 0.3f, 0.9f);
+            }
+        }
+
+        void MiniCharge(RunManager run, Effects fx, Vector3 pf, float dt)
+        {
+            var e = Mini;
+            if (chargeLine == null) chargeLine = FlatLine("HucumCizgisi", 2, false);
+            chargeT += dt;
+            var end = chargeFrom + chargeDir * chargeLen;
+            if (chargeT < MiniAttackRules.ChargeWindup)
+            {
+                // Uyarı: hücum yolu boyunca yanıp sönen kırmızı şerit
+                chargeLine.SetPosition(0, Zemin.Yere(chargeFrom, 0.15f));
+                chargeLine.SetPosition(1, Zemin.Yere(RunConfig.ClampToArena(end, 1f), 0.15f));
+                float blink = 0.35f + 0.65f * Mathf.Abs(Mathf.Sin(chargeT * 14f));
+                var c = Red * blink; c.a = 1f;
+                chargeLine.startColor = chargeLine.endColor = c;
+                chargeLine.widthMultiplier = MiniAttackRules.ChargeWidth;
+                chargeLine.enabled = true;
+                return;
+            }
+            chargeLine.enabled = false;
+            e.external = true;
+            float step = MiniAttackRules.ChargeSpeed * dt;
+            float prev = chargeDone;
+            chargeDone = Mathf.Min(chargeLen, chargeDone + step);
+            var p = Zemin.Yere(RunConfig.ClampToArena(chargeFrom + chargeDir * chargeDone, 2f));
+            e.pos = p;
+            e.transform.position = p;
+            if (!chargeHit && MiniAttackRules.ChargeHits(pf - chargeFrom, chargeDir, prev, chargeDone, e.radius))
+            {
+                chargeHit = true;
+                run.DamagePlayer(e.damage * MiniAttackRules.ChargeDamage);
+            }
+            if (fx && UnityEngine.Random.value < 0.6f) fx.Burst(p + Vector3.up * 0.2f, new Color(0.45f, 0.35f, 0.25f), 3);
+            if (chargeDone >= chargeLen - 0.01f)
+            {
+                chargeT = -1f;
+                e.external = false;
+                e.stun = 0.6f;
+                FollowCamera.Shake(0.2f);
+            }
+        }
+
+        void UpdateMiniHazards(RunManager run, Effects fx, Vector3 player, float dt)
+        {
+            if (marksT < 0f) return;
+            marksT += dt;
+            if (marksT < MiniAttackRules.MarkWindup) return;
+            marksT = -1f;
+            var pf = Flat(player);
+            bool hit = false;
+            float dmg = (Mini != null ? Mini.damage : 20f) * MiniAttackRules.MarkDamage;
+            foreach (var m in marks)
+            {
+                if (!hit && Vector3.Distance(pf, Flat(m)) < MiniAttackRules.MarkRadius) { hit = true; run.DamagePlayer(dmg); }
+                if (fx) { fx.Burst(m + Vector3.up * 0.3f, new Color(0.45f, 0.35f, 0.25f), 12); fx.Ring(m + Vector3.up * 0.1f, MiniAttackRules.MarkRadius, Red, 0.3f, 0.35f); }
+            }
+            marks.Clear();
+            FollowCamera.Shake(0.25f);
+            GameAudio.Play("boss_slam", 0.6f, 0.06f, 0.2f, 1.2f);
+        }
+
         public void OnBossKilled(Enemy e)
         {
             if (e != Boss) return;
@@ -644,6 +783,8 @@ namespace KulSunagi
             LastDefeatedName = CurrentName;
             bool final = ModeRules.IsFinalBoss(run.Mode, bossIndex);
             bossIndex++;
+            encounter++;
+            nextAt = BossSirasi.Sonraki(run.Elapsed);
             Boss = null;
             attackTimer = -1f;
             if (final) state = State.Dead;
@@ -651,7 +792,6 @@ namespace KulSunagi
             {
                 // Ödül olarak iki sandık, sonra sıradaki (daha güçlü) boss için bekleme
                 state = State.Waiting;
-                if (run.Mode == RunMode.Bolum) followUpAt = run.Elapsed + ModeRules.FollowUpDelay;
                 if (ChestManager.Instance)
                 {
                     ChestManager.Instance.Drop(e.transform.position + new Vector3(-2f, 0f, 0f));

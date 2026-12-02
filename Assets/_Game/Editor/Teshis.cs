@@ -905,9 +905,30 @@ namespace KulSunagi.Editor
             if (bd.CurrentKind != BossKind.KulEjderhasi)
                 typeof(BossDirector).GetField("bossIndex", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bd, 1);
             typeof(RunManager).GetProperty("Elapsed").SetValue(run, ModeRules.BossTime(run.Mode, 1) - BossDirector.WarningTime - 1f);
+            Karsilasmaya(bd, BossSirasi.Sira(run.Mode, 1, true), ModeRules.BossTime(run.Mode, 1));
             // Işınlanınca geride kalan elit sayacı her karede elit doğurmasın
             typeof(EnemyManager).GetField("nextElite", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(EnemyManager.Instance, run.Elapsed + 60f);
             return $"sıradaki: {bd.CurrentName}, süre {run.Elapsed}";
+        }
+
+        /// <summary>Boss sırasını k'ıncı karşılaşmaya ve verilen zamana ayarlar (ara boss ölmüş sayılır).</summary>
+        static void Karsilasmaya(BossDirector bd, int k, float at)
+        {
+            if (bd == null || k < 0) return;
+            var f = BindingFlags.NonPublic | BindingFlags.Instance;
+            typeof(BossDirector).GetField("encounter", f).SetValue(bd, k);
+            typeof(BossDirector).GetField("nextAt", f).SetValue(bd, at);
+            typeof(BossDirector).GetProperty("Mini").SetValue(bd, null);
+        }
+
+        /// <summary>Sıradaki ara bossu hemen getirir.</summary>
+        public static string AraBossGetir()
+        {
+            var run = RunManager.Instance; var bd = BossDirector.Instance;
+            if (run == null || bd == null) return "Play modunda değil.";
+            int k = BossSirasi.Sira(run.Mode, 0, false);
+            Karsilasmaya(bd, k, run.Elapsed + 0.5f);
+            return $"ara boss geliyor (sıra {k})";
         }
 
         /// <summary>Boss dışındaki bütün düşmanları öldürür.</summary>
@@ -1134,6 +1155,7 @@ namespace KulSunagi.Editor
             st.AddXp(-st.XpMul);
             run.PlayerHealth.SetMax(st.MaxHealth, fill: true);
             typeof(RunManager).GetProperty("Elapsed").SetValue(run, ModeRules.BossTime(run.Mode, 0) - BossDirector.WarningTime - 1f);
+            Karsilasmaya(BossDirector.Instance, BossSirasi.Sira(run.Mode, 0, true), ModeRules.BossTime(run.Mode, 0));
             typeof(EnemyManager).GetField("nextElite", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(EnemyManager.Instance, run.Elapsed + 600f);
             return $"mod {run.Mode}, süre {run.Elapsed:0}, can {st.MaxHealth:0}, zırh {st.Armor:0.00}, hasar x{st.DamageMul:0.00}";
         }

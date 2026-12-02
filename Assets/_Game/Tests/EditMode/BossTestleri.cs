@@ -23,7 +23,6 @@ namespace KulSunagi.Tests
             Assert.IsTrue(ModeRules.BossEndsRun(RunMode.Bolum, 2), "ejderha düşünce zafer");
             Assert.IsFalse(ModeRules.IsFinalBoss(RunMode.Bolum, 0));
             Assert.IsTrue(ModeRules.IsFinalBoss(RunMode.Bolum, 1));
-            Assert.Greater(ModeRules.FollowUpDelay, 4f, "uyarıdan önce nefes alma payı");
         }
 
         [Test]

@@ -846,6 +846,7 @@ namespace KulSunagi
             }
             if (EnemyRules.IsBoss(e.kind) && BossDirector.Instance) BossDirector.Instance.OnBossKilled(e);
             if (e.champion && RunManager.Instance) RunManager.Instance.AddMiniBossKill();
+            if (e.champion && BossDirector.Instance) BossDirector.Instance.OnMiniBossKilled(e);
             if (e.champion && RegionDirector.Instance) RegionDirector.Instance.OnChampionKilled(pos);
         }
 
