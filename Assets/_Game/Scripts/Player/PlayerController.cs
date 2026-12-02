@@ -11,7 +11,6 @@ namespace KulSunagi
         public const float Gravity = 26f;
         public const float DashDuration = 0.18f;
         public const float DashSpeedMul = 3.2f;
-        public const float DashCooldown = 1.2f;
 
         static readonly int SpeedHash = Animator.StringToHash("Speed");
         static readonly int GroundedHash = Animator.StringToHash("Grounded");
@@ -25,7 +24,7 @@ namespace KulSunagi
         CharacterController cc;
         Animator anim;
         InputAction move, jump, dash;
-        float vy, dashTimer, dashCd, airTime;
+        float vy, dashTimer, airTime;
         int airJumpsUsed;
         Vector3 lastDir = Vector3.forward;
 
@@ -94,10 +93,8 @@ namespace KulSunagi
             transform.position = new Vector3(p.x, Mathf.Max(p.y, g), p.z);
             cc.enabled = true;
         }
-        public float DashCooldownRemaining => Mathf.Max(0f, dashCd);
-        /// <summary>Atılmanın dolma oranı: 0 = yeni kullanıldı, 1 = hazır.</summary>
-        public float DashReadyFraction => dashCdFull <= 0f ? 1f : 1f - Mathf.Clamp01(dashCd / dashCdFull);
-        float dashCdFull;
+        /// <summary>Atılma hakkı varsa 0, yoksa sıradaki hakkın dolmasına kalan süre.</summary>
+        public float DashCooldownRemaining => RunManager.Instance != null ? RunManager.Instance.Atilma.SonrakiHazir : 0f;
         /// <summary>Arazi yüzeyine göre yükseklik (tepede duran oyuncu yerde sayılır).</summary>
         public float HeightAboveGround { get { var p = transform.position; return p.y - Zemin.Yukseklik(p.x, p.z); } }
 
@@ -148,15 +145,14 @@ namespace KulSunagi
             if (BotWorldDir.HasValue) { var b = BotWorldDir.Value; b.y = 0f; dir = Vector3.ClampMagnitude(b, 1f); }
 
             float speed = run != null ? run.MoveSpeedNow : 7f;
-            dashCd -= dt;
+            if (run != null) run.Atilma.Tik(dt, run.Stats.DashCooldownMul);
             bool wantDash = dash.WasPressedThisFrame() || BotDash;
             BotDash = false;
-            if (wantDash && dashCd <= 0f)
+            // Atılırken yeni atılma hak yemez; hak yoksa basış boşa gider
+            if (wantDash && dashTimer <= 0f && (run == null || run.Atilma.Kullan()))
             {
                 dashTimer = DashDuration;
                 lastDashAt = Time.time;
-                dashCd = DashCooldown * (run != null ? run.Stats.DashCooldownMul : 1f);
-                dashCdFull = dashCd;
 
                 if (anim) anim.SetTrigger(DashHash);
                 GameAudio.Play("dash", 0.7f, 0.1f);

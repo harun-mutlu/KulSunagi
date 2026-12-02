@@ -196,7 +196,7 @@ namespace KulSunagi.Tests
         public void KartHavuzuGenisledi()
         {
             var picks = UpgradePicker.Pick(new Dictionary<SkillId, int>(), new PlayerStats(), new System.Random(1), count: 100);
-            Assert.AreEqual(Enum.GetValues(typeof(SkillId)).Length + Enum.GetValues(typeof(PassiveId)).Length, picks.Count);
+            Assert.AreEqual(Enum.GetValues(typeof(SkillId)).Length + Enum.GetValues(typeof(PassiveId)).Cast<PassiveId>().Count(PlayerStats.Havuzda), picks.Count);
             Assert.GreaterOrEqual(picks.Count, 18);
         }
 
@@ -205,6 +205,7 @@ namespace KulSunagi.Tests
         {
             foreach (PassiveId id in Enum.GetValues(typeof(PassiveId)))
             {
+                if (!PlayerStats.Havuzda(id)) continue;
                 var s = new PlayerStats();
                 Assert.IsTrue(s.Apply(id));
                 Assert.IsFalse(string.IsNullOrEmpty(UpgradeOption.ForPassive(id, 0).Description), id.ToString());

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -10,10 +10,9 @@ namespace KulSunagi.Tests
         static Dictionary<SkillId, int> One(SkillId id, int level) => new Dictionary<SkillId, int> { [id] = level };
 
         [Test]
-        public void EnUstSeviyeVeEsPasifleEvrimKartiIlkSiradaCikar()
+        public void EnUstSeviyedeEsPasifOlmadanEvrimKartiIlkSiradaCikar()
         {
             var s = new PlayerStats();
-            s.Apply(EvolutionInfo.Partner(SkillId.Balta));
             for (int seed = 0; seed < 10; seed++)
             {
                 var picks = UpgradePicker.Pick(One(SkillId.Balta, SkillInfo.MaxLevel), s, new Random(seed));
@@ -25,23 +24,17 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void EsPasifYoksaVeyaSeviyeEksikseEvrimYok()
+        public void SeviyeEksikseEvrimYok()
         {
-            var empty = new PlayerStats();
-            var partner = new PlayerStats();
-            partner.Apply(EvolutionInfo.Partner(SkillId.Balta));
+            var s = new PlayerStats();
             for (int seed = 0; seed < 10; seed++)
-            {
-                Assert.IsFalse(UpgradePicker.Pick(One(SkillId.Balta, SkillInfo.MaxLevel), empty, new Random(seed)).Any(p => p.Kind == UpgradeKind.Evolution));
-                Assert.IsFalse(UpgradePicker.Pick(One(SkillId.Balta, SkillInfo.MaxLevel - 1), partner, new Random(seed)).Any(p => p.Kind == UpgradeKind.Evolution));
-            }
+                Assert.IsFalse(UpgradePicker.Pick(One(SkillId.Balta, SkillInfo.MaxLevel - 1), s, new Random(seed)).Any(p => p.Kind == UpgradeKind.Evolution));
         }
 
         [Test]
         public void EvrimBirKezOlur()
         {
             var s = new PlayerStats();
-            s.Apply(EvolutionInfo.Partner(SkillId.Hancer));
             s.Evolve(SkillId.Hancer);
             var picks = UpgradePicker.Pick(One(SkillId.Hancer, SkillInfo.MaxLevel), s, new Random(1));
             Assert.IsFalse(picks.Any(p => p.Kind == UpgradeKind.Evolution));
@@ -86,11 +79,9 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void SonSeviyeKartiEvrimEsiniSoyler()
+        public void KartlardaEsPasifYazmaz()
         {
-            var card = UpgradeOption.ForSkill(SkillId.Balta, SkillInfo.MaxLevel - 1);
-            StringAssert.Contains("Evrim için: Güç", card.Description);
-            StringAssert.DoesNotContain("Evrim", UpgradeOption.ForSkill(SkillId.Balta, 2).Description);
+            StringAssert.DoesNotContain("Evrim için", UpgradeOption.ForSkill(SkillId.Balta, SkillInfo.MaxLevel - 1).Description);
         }
 
         [Test]

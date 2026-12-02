@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace KulSunagi.Tests
@@ -76,10 +76,10 @@ namespace KulSunagi.Tests
         [Test]
         public void SilahBasarimlari()
         {
-            var s = new RunSummary { weapons = 5, maxedWeapons = 3 };
+            var s = new RunSummary { weapons = 3, maxedWeapons = 3 };
             Assert.IsFalse(AchievementInfo.Met(AchievementId.TamCephane, s));
             Assert.IsFalse(AchievementInfo.Met(AchievementId.UstaSilahsor, s));
-            s.weapons = 6;
+            s.weapons = 4;
             s.maxedWeapons = 4;
             Assert.IsTrue(AchievementInfo.Met(AchievementId.TamCephane, s));
             Assert.IsTrue(AchievementInfo.Met(AchievementId.UstaSilahsor, s));

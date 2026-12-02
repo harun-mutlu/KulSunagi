@@ -136,7 +136,7 @@ namespace KulSunagi
                 if (Kind == UpgradeKind.Evolution) return EvolutionInfo.Description(Skill);
                 if (Kind == UpgradeKind.Heal) return "+40 can";
                 if (Kind == UpgradeKind.Item) return ItemInfo.Description(Item);
-                if (Kind == UpgradeKind.Boon) return BoonInfo.Format(Boon, BoonInfo.BaseAmount(Boon) * Multiplier);
+                if (Kind == UpgradeKind.Boon) return BoonInfo.Format(Boon, BoonInfo.BaseAmount(Boon) * (Boon == BoonId.Atilma ? 1f : Multiplier));
                 float a = PlayerStats.BaseAmount(Passive) * Multiplier;
                 return FormatPassive(Passive, a) + (Passive == PassiveId.Dayaniklilik ? ", canı doldurur" : "");
             }
@@ -150,7 +150,6 @@ namespace KulSunagi
                 string main = CurrentLevel == 0 ? SkillInfo.Description(Skill) : SkillInfo.UpgradeLine(Skill, CurrentLevel, TargetLevel);
                 float b = RarityInfo.SkillDamageBonus(Rarity);
                 if (b > 0f) main += $"\n+%{(int)Math.Round(b * 100f)} kalıcı silah hasarı";
-                if (TargetLevel == SkillInfo.MaxLevel) main += $"\nEvrim için: {PassiveTitle(EvolutionInfo.Partner(Skill))}";
                 return main;
             }
         }
@@ -201,7 +200,8 @@ namespace KulSunagi
         public static List<UpgradeOption> Pick(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, int count = 3, float luck = 0f, ISet<string> banned = null)
         {
             var pool = new List<UpgradeOption>();
-            bool slotsFull = skills.Count >= SkillInfo.MaxWeapons;
+            bool slotsFull = skills.Count >= YuvaKurallari.Silah(stats);
+            bool passivesFull = stats.Levels.Count >= YuvaKurallari.Pasif(stats);
             foreach (SkillId id in Enum.GetValues(typeof(SkillId)))
             {
                 int lv = skills.TryGetValue(id, out var l) ? l : 0;
@@ -211,6 +211,7 @@ namespace KulSunagi
             foreach (PassiveId id in Enum.GetValues(typeof(PassiveId)))
             {
                 int lv = stats.LevelOf(id);
+                if (!PlayerStats.Havuzda(id) || (lv == 0 && passivesFull)) continue; // yuvalar dolu: yeni pasif gelmez
                 if (lv < PlayerStats.PassiveMaxLevel && (banned == null || !banned.Contains("P:" + id))) pool.Add(UpgradeOption.ForPassive(id, lv));
             }
 
@@ -220,10 +221,10 @@ namespace KulSunagi
                 (pool[i], pool[j]) = (pool[j], pool[i]);
             }
 
-            // Evrime hazır silahlar: en üst seviye + eşi pasif + henüz evrimleşmemiş
+            // Evrime hazır silahlar: en üst seviye + henüz evrimleşmemiş
             var evo = new List<SkillId>();
             foreach (var kv in skills)
-                if (EvolutionInfo.CanEvolve(kv.Value, stats.LevelOf(EvolutionInfo.Partner(kv.Key)), stats.IsEvolved(kv.Key))
+                if (EvolutionInfo.CanEvolve(kv.Value, stats.IsEvolved(kv.Key))
                     && (banned == null || !banned.Contains("E:" + kv.Key))) evo.Add(kv.Key);
 
 

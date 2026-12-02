@@ -720,6 +720,15 @@ namespace KulSunagi.Editor
             return sb.Append(" sizinti=").Append(hit).ToString();
         }
 
+        /// <summary>Atılma hakkını 3'e çıkarıp birini harcar: göstergede 2 dolu + 1 dolan bölme görünmeli.</summary>
+        public static string AtilmaHaklariGoster()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            run.Atilma.HakEkle(); run.Atilma.HakEkle(); run.Atilma.Kullan();
+            return $"hak={run.Atilma.Hak}/{run.Atilma.EnCok}";
+        }
+
         public static string KartEle1() { RunManager.Instance.Banish(0); return $"Elendi. kalan ele={RunManager.Instance.BanishesLeft}"; }
         public static string DirilKabul() { RunManager.Instance.AcceptRevive(); var r = RunManager.Instance; return $"ölü={r.PlayerHealth.IsDead} can={r.PlayerHealth.Current:0} bekliyor={r.AwaitingRevive} hak={r.RevivesLeft}"; }
 
@@ -947,7 +956,7 @@ namespace KulSunagi.Editor
             return "kalkanlı x3, kor hortlağı x2, okçu x2";
         }
 
-        /// <summary>Başlangıç silahını en üst seviyeye ve eşi pasifi 1'e çıkarıp kart ekranını açar: ilk kart evrim olmalı.</summary>
+        /// <summary>Başlangıç silahını en üst seviyeye çıkarıp kart ekranını açar: ilk kart evrim olmalı.</summary>
         public static string EvrimHazirla()
         {
             var run = RunManager.Instance;
@@ -955,10 +964,8 @@ namespace KulSunagi.Editor
             var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
             var id = CharacterInfo.StartSkill(run.Character);
             skills[id] = SkillInfo.MaxLevel;
-            var partner = EvolutionInfo.Partner(id);
-            if (run.Stats.LevelOf(partner) == 0) run.Stats.Apply(partner);
             run.AddXp(run.Xp.XpToNext - run.Xp.Xp);
-            return $"{SkillInfo.Title(id)} 6. seviye, {partner} verildi, seviye atlatıldı.";
+            return $"{SkillInfo.Title(id)} 6. seviye, seviye atlatıldı.";
         }
 
         /// <summary>Editörün sesini kapatır/açar (Harun başka oyundayken sessiz çalışmak için).</summary>

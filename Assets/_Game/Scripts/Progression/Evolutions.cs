@@ -1,7 +1,7 @@
 ﻿namespace KulSunagi
 {
     /// <summary>
-    /// Silah evrimleri: silah en üst seviyedeyken eşi olan pasiften en az bir seviye varsa,
+    /// Silah evrimleri: silah en üst seviyeye ulaşınca tek başına evrimleşebilir;
     /// seviye kartlarında bir kez "Evrim" kartı çıkar. Evrimleşen silah daha çok hasar verir ve kendine özgü bir güç kazanır.
     /// </summary>
     public static class EvolutionInfo
@@ -9,6 +9,7 @@
         /// <summary>Evrimleşen silahın hasar çarpanı.</summary>
         public const float DamageMul = 1.5f;
 
+        /// <summary>Eski eş pasif eşlemesi: evrim koşulu değil, yalnız test botu kart puanlarken kullanır.</summary>
         public static PassiveId Partner(SkillId id) => id switch
         {
             SkillId.Kivilcim => PassiveId.Keskinlik,
@@ -82,7 +83,6 @@
         /// <summary>Alan çarpanı (Cehennem Yolu lekeleri genişler).</summary>
         public static float AreaMul(SkillId id) => id == SkillId.Alev ? 1.4f : 1f;
 
-        public static bool CanEvolve(int skillLevel, int partnerLevel, bool evolved) =>
-            !evolved && skillLevel >= SkillInfo.MaxLevel && partnerLevel >= 1;
+        public static bool CanEvolve(int skillLevel, bool evolved) => !evolved && skillLevel >= SkillInfo.MaxLevel;
     }
 }

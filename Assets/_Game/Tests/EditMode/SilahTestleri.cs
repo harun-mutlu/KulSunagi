@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -56,13 +56,13 @@ namespace KulSunagi.Tests
         [Test]
         public void YuvalarDolunacaYeniSilahGelmez()
         {
-            var six = Enum.GetValues(typeof(SkillId)).Cast<SkillId>().Take(SkillInfo.MaxWeapons).ToDictionary(id => id, _ => 1);
+            var six = Enum.GetValues(typeof(SkillId)).Cast<SkillId>().Take(YuvaKurallari.Taban).ToDictionary(id => id, _ => 1);
             var stats = new PlayerStats();
             for (int seed = 0; seed < 60; seed++)
                 foreach (var o in UpgradePicker.Pick(six, stats, new Random(seed)))
                     if (o.Kind == UpgradeKind.Skill) Assert.IsTrue(six.ContainsKey(o.Skill), $"yeni silah çıktı: {o.Skill}");
 
-            var five = six.Take(5).ToDictionary(kv => kv.Key, kv => kv.Value);
+            var five = six.Take(YuvaKurallari.Taban - 1).ToDictionary(kv => kv.Key, kv => kv.Value);
             bool newOne = false;
             for (int seed = 0; seed < 200 && !newOne; seed++)
                 newOne = UpgradePicker.Pick(five, stats, new Random(seed)).Any(o => o.Kind == UpgradeKind.Skill && !five.ContainsKey(o.Skill));

@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace KulSunagi
 {
     /// <summary>Güç sunaklarının verdiği kalıcı kutsamalar. Seviye sınırı yoktur; nadirlik miktarı büyütür.</summary>
-    public enum BoonId { Hasar, Can, Hiz, Alan, Bekleme, Kritik, Tecrube, Yenilenme, Zirh, Sans, Miknatis }
+    public enum BoonId { Hasar, Can, Hiz, Alan, Bekleme, Kritik, Tecrube, Yenilenme, Zirh, Sans, Miknatis, Atilma }
 
     public static class BoonInfo
     {
@@ -23,6 +23,7 @@ namespace KulSunagi
             BoonId.Yenilenme => 0.25f,
             BoonId.Zirh => 0.04f,
             BoonId.Sans => 0.10f,
+            BoonId.Atilma => 1f,
             _ => 0.15f,
         };
 
@@ -38,6 +39,7 @@ namespace KulSunagi
             BoonId.Yenilenme => "Yenilenme Kutsaması",
             BoonId.Zirh => "Taş Deri",
             BoonId.Sans => "Kader Kutsaması",
+            BoonId.Atilma => "Atılma Kutsaması",
             _ => "Çekim Kutsaması",
         };
 
@@ -57,21 +59,24 @@ namespace KulSunagi
                 BoonId.Yenilenme => $"Saniyede +{a:0.##} can",
                 BoonId.Zirh => $"Alınan hasar -%{pct}",
                 BoonId.Sans => $"+%{pct} şans",
+                BoonId.Atilma => $"+{(int)Math.Round(a)} atılma hakkı",
                 _ => $"+%{pct} toplama mesafesi",
             };
         }
 
         /// <summary>Birbirinden farklı <paramref name="count"/> kutsama, her birine nadirlik.</summary>
-        public static List<UpgradeOption> Pick(Random rng, float luck = 0f, int count = 3)
+        /// <param name="atilma">Atılma hakkı eklenebilir mi (3 hakta Atılma Kutsaması çıkmaz).</param>
+        public static List<UpgradeOption> Pick(Random rng, float luck = 0f, int count = 3, bool atilma = true)
         {
             var pool = new List<BoonId>(All);
+            if (!atilma) pool.Remove(BoonId.Atilma);
             for (int i = pool.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);
                 (pool[i], pool[j]) = (pool[j], pool[i]);
             }
             var result = new List<UpgradeOption>();
-            for (int i = 0; i < count && i < pool.Count; i++) result.Add(UpgradeOption.ForBoon(pool[i], RarityInfo.Roll(rng, luck)));
+            for (int i = 0; i < count && i < pool.Count; i++) result.Add(UpgradeOption.ForBoon(pool[i], pool[i] == BoonId.Atilma ? Rarity.Siradan : RarityInfo.Roll(rng, luck)));
             return result;
         }
     }

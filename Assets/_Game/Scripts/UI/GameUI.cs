@@ -52,7 +52,11 @@ namespace KulSunagi
         Material hpMat, xpMat;
         static readonly int FillId = Shader.PropertyToID("_Fill"), LagId = Shader.PropertyToID("_Lag");
         Image ofkeFill, ofkeIcon, ofkeBorder;
-        Image dashIcon, dashFill, dashBorder;
+        Image dashIcon, dashBorder;
+        /// <summary>Atılma hakkı bölmeleri (en fazla 3): dolu, dolmakta, boş.</summary>
+        readonly Image[] dashSegs = new Image[AtilmaHaklari.EnFazla];
+        readonly Image[] dashSegBgs = new Image[AtilmaHaklari.EnFazla];
+        int dashSegCount = -1;
         // Yuva animasyonları: hazır olunca "pop" + dışa yayılan çerçeve parlaması
         Image dashFlash, ofkeFlash;
         float dashPopAt = -10f, ofkePopAt = -10f, ofkeBlastAt = -10f;
@@ -437,11 +441,18 @@ namespace KulSunagi
                 Banner("SON DAKİKA: ARTIK SADECE ELİTLER GELİYOR", new Color(0.8f, 0.5f, 1f), 2f);
             }
             dangerText.color = Color.Lerp(new Color(1f, 0.85f, 0.6f), new Color(1f, 0.3f, 0.25f), Mathf.InverseLerp(1f, 5f, hpMul));
-            // Atılma: ikon + altında dolan çubuk (yazı yok)
-            float df = run.Player.DashReadyFraction;
-            bool dashReady = df >= 1f;
-            UiFactory.SetBar(dashFill, df);
-            dashFill.color = dashReady ? new Color(1f, 0.78f, 0.4f) : new Color(0.55f, 0.6f, 0.7f);
+            // Atılma: ikon + altında hak bölmeleri (yazı yok); dolmakta olan bölme soluk dolar
+            var hak = run.Atilma;
+            float df = hak.Hak > 0 ? 1f : hak.DolumOrani;
+            bool dashReady = hak.Hak > 0;
+            LayoutDashSegs(hak.EnCok);
+            for (int i = 0; i < dashSegs.Length; i++)
+            {
+                if (i >= hak.EnCok) continue;
+                bool full = i < hak.Hak, filling = i == hak.Hak;
+                UiFactory.SetBar(dashSegs[i], full ? 1f : filling ? hak.DolumOrani : 0f);
+                dashSegs[i].color = full ? new Color(1f, 0.78f, 0.4f) : new Color(0.55f, 0.6f, 0.7f);
+            }
             dashIcon.color = dashReady ? new Color(1f, 0.9f, 0.7f) : new Color(0.6f, 0.62f, 0.7f, 0.45f);
             if (dashBorder) dashBorder.color = dashReady ? new Color(1f, 0.6f, 0.3f, 0.85f) : new Color(0.5f, 0.5f, 0.55f, 0.5f);
             float ut = Time.unscaledTime;
@@ -781,6 +792,25 @@ namespace KulSunagi
 
         int busySwap;
 
+        /// <summary>Hak bölmelerini çubuğa eşit böler (2 px ara); fazlası gizlenir.</summary>
+        void LayoutDashSegs(int count)
+        {
+            if (count == dashSegCount) return;
+            dashSegCount = count;
+            const float gap = 2f;
+            for (int i = 0; i < dashSegBgs.Length; i++)
+            {
+                var rt = dashSegBgs[i].rectTransform;
+                bool on = i < count;
+                rt.gameObject.SetActive(on);
+                if (!on) continue;
+                rt.anchorMin = new Vector2((float)i / count, 0f);
+                rt.anchorMax = new Vector2((float)(i + 1) / count, 1f);
+                rt.offsetMin = new Vector2(i == 0 ? 0f : gap / 2f, 0f);
+                rt.offsetMax = new Vector2(i == count - 1 ? 0f : -gap / 2f, 0f);
+            }
+        }
+
         /// <summary>Çarpı / yenile düğmeleri ve hak notu: geliştirme yoksa gizli, hak yoksa sönük ve tıklanamaz.</summary>
         void UpdateRights()
         {
@@ -895,7 +925,7 @@ namespace KulSunagi
                 UpgradeKind.Skill or UpgradeKind.Evolution => cfg.skillIcons != null && (int)o.Skill < cfg.skillIcons.Length ? cfg.skillIcons[(int)o.Skill] : null,
                 UpgradeKind.Passive => cfg.passiveIcons != null && (int)o.Passive < cfg.passiveIcons.Length ? cfg.passiveIcons[(int)o.Passive] : null,
                 UpgradeKind.Item => cfg.ItemIcon(o.Item),
-                UpgradeKind.Boon => cfg.BoonIcon(o.Boon),
+                UpgradeKind.Boon => o.Boon == BoonId.Atilma ? UiIcons.Dash : cfg.BoonIcon(o.Boon),
                 _ => cfg.healIcon,
             };
             c.icon.sprite = icon;
@@ -1083,9 +1113,12 @@ namespace KulSunagi
             dashIcon = UiFactory.Sprite("Ikon", dashSlot, UiIcons.Dash, Color.white, Vector2.zero, Vector2.one, new Vector2(9, 9), new Vector2(-9, -9));
             if (rc != null && rc.cardBorder != null)
                 dashBorder = UiFactory.Sprite("Kenar", dashSlot, rc.cardBorder, new Color(1f, 0.6f, 0.3f, 0.85f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
-            var dashBg = UiFactory.Image("AtilmaZemin", root, new Color(0, 0, 0, 0.6f), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-94, 18), new Vector2(-24, 24));
-            dashFill = UiFactory.Image("AtilmaDolgu", dashBg.transform, new Color(1f, 0.78f, 0.4f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            UiFactory.SetBar(dashFill, 1f);
+            var dashBar = UiFactory.Rect("AtilmaHaklari", root, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-94, 18), new Vector2(-24, 24));
+            for (int i = 0; i < dashSegs.Length; i++)
+            {
+                dashSegBgs[i] = UiFactory.Image("HakZemin" + i, dashBar, new Color(0, 0, 0, 0.6f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                dashSegs[i] = UiFactory.Image("HakDolgu", dashSegBgs[i].transform, new Color(1f, 0.78f, 0.4f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            }
             // Kül Öfkesi yuvası: atılmanın üstünde, silah yuvalarıyla aynı boyda (70)
             var ofkeSlot = UiFactory.Rect("Ofke", root, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-94, 132), new Vector2(-24, 202));
             if (rc != null && rc.cardFill != null)

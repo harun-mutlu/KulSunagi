@@ -92,6 +92,14 @@ namespace KulSunagi
         public bool IsEvolved(SkillId id) => evolved.Contains(id);
         public void Evolve(SkillId id) => evolved.Add(id);
         public int EvolvedCount => evolved.Count;
+
+        readonly HashSet<PassiveId> evolvedPassives = new HashSet<PassiveId>();
+        public bool IsEvolved(PassiveId id) => evolvedPassives.Contains(id);
+        public void Evolve(PassiveId id) => evolvedPassives.Add(id);
+        public int EvolvedPassiveCount => evolvedPassives.Count;
+
+        /// <summary>Kart havuzundaki pasifler (Atılganlık kaldırıldı: atılma artık haklarla sınırlı).</summary>
+        public static bool Havuzda(PassiveId id) => id != PassiveId.Atilganlik;
         /// <summary>Evrimin eklediği mermi sayısı (evrimleşmemişse 0).</summary>
         public int EvoCount(SkillId id) => IsEvolved(id) ? EvolutionInfo.CountBonus(id) : 0;
         public int EvoPierce(SkillId id) => IsEvolved(id) ? EvolutionInfo.PierceBonus(id) : 0;
@@ -126,7 +134,6 @@ namespace KulSunagi
             PassiveId.Yenilenme => 0.4f,
             PassiveId.Bilgelik => 0.12f,
             PassiveId.Talih => 0.12f,
-            PassiveId.Atilganlik => 0.12f,
             PassiveId.KanEmici => 0.012f,
             PassiveId.DevAvcisi => 0.12f,
             PassiveId.Yaylanma => 0.15f,
@@ -139,7 +146,7 @@ namespace KulSunagi
         public bool Apply(PassiveId id, float multiplier = 1f)
         {
             int lv = LevelOf(id);
-            if (lv >= PassiveMaxLevel) return false;
+            if (lv >= PassiveMaxLevel || !Havuzda(id)) return false;
             levels[id] = lv + 1;
             float a = BaseAmount(id) * multiplier;
             passiveTotals[id] = (passiveTotals.TryGetValue(id, out var t) ? t : 0f) + a;
@@ -156,7 +163,6 @@ namespace KulSunagi
                 case PassiveId.Yenilenme: AddRegen(a); break;
                 case PassiveId.Bilgelik: AddXp(a); break;
                 case PassiveId.Talih: AddLuck(a); break;
-                case PassiveId.Atilganlik: DashCooldownMul *= 1f - a; break;
                 case PassiveId.KanEmici: LifeSteal += a; break;
                 case PassiveId.DevAvcisi: BigGameDamage += a; break;
                 case PassiveId.Yaylanma: JumpHeightMul += a; break;
@@ -207,7 +213,7 @@ namespace KulSunagi
         /// <summary>Sunak kutsamasını uygular; miktar = temel × nadirlik çarpanı.</summary>
         public float ApplyBoon(BoonId id, float multiplier = 1f)
         {
-            float a = BoonInfo.BaseAmount(id) * multiplier;
+            float a = BoonInfo.BaseAmount(id) * (id == BoonId.Atilma ? 1f : multiplier); // hak sayısı nadirlikle artmaz
             boonTotals[id] = (boonTotals.TryGetValue(id, out var t) ? t : 0f) + a;
             switch (id)
             {

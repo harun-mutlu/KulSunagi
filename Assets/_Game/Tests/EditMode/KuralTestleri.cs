@@ -199,7 +199,7 @@ namespace KulSunagi.Tests
         {
             var s = new PlayerStats();
             foreach (PassiveId id in Enum.GetValues(typeof(PassiveId)))
-                if (id != except) for (int i = 0; i < 5; i++) s.Apply(id);
+                for (int i = 0; i < (id == except ? 1 : 5); i++) s.Apply(id); // istisna elde ama en üstte değil (yuvası dolu)
             foreach (SkillId id in Enum.GetValues(typeof(SkillId))) s.Evolve(id);
             return s;
         }

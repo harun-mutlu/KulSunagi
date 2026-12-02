@@ -228,6 +228,7 @@ namespace KulSunagi
             BanishesLeft = BanishesOwned = KulBank.Shared.Rank(KulUpgrade.Ele);
 
             banned.Clear();
+            Atilma.Sifirla();
             PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
             skills.Clear();
             skills[CharacterInfo.StartSkill(id)] = 1;
@@ -352,7 +353,10 @@ namespace KulSunagi
             return new List<UpgradeOption> { UpgradeOption.ForItem(id.Value, Items.Count(id.Value)) };
         }
 
-        public List<UpgradeOption> RollBoons() => BoonInfo.Pick(rng, Stats.Luck);
+        public List<UpgradeOption> RollBoons() => BoonInfo.Pick(rng, Stats.Luck, atilma: Atilma.HakEklenebilir);
+
+        /// <summary>Atılma hakları: 1 ile başlar, sunak kutsamasıyla en fazla 3.</summary>
+        public AtilmaHaklari Atilma { get; } = new AtilmaHaklari();
 
         float invulnerableUntil = -1f;
         /// <summary>Bu kadar saniye hiçbir hasar işlemez (Kül Öfkesi).</summary>
@@ -453,6 +457,7 @@ namespace KulSunagi
                     break;
                 case UpgradeKind.Boon:
                     float a = Stats.ApplyBoon(c.Boon, c.Multiplier);
+                    if (c.Boon == BoonId.Atilma) Atilma.HakEkle();
                     if (c.Boon == BoonId.Can) { PlayerHealth.SetMax(Stats.MaxHealth, fill: false); PlayerHealth.Heal(a); }
                     break;
             }

@@ -156,7 +156,7 @@ namespace KulSunagi
                 d.color = new Color(0.85f, 0.88f, 0.94f);
                 y -= 110f;
             }
-            int free = SkillInfo.MaxWeapons - run.Skills.Count;
+            int free = YuvaKurallari.Silah(s) - run.Skills.Count;
             if (free > 0)
             {
                 var t = UiFactory.Text("Bos", col, $"{free} silah yuvası boş. Seviye atladıkça yeni silahlar çıkabilir.", 18, TextAnchor.UpperLeft,
@@ -223,7 +223,7 @@ namespace KulSunagi
             foreach (var kv in s.BoonTotals)
             {
                 var row = UiFactory.Rect("Kutsama", col, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 40), new Vector2(0, y));
-                UiFactory.Sprite("Ikon", row, cfg.BoonIcon(kv.Key), Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(6, -18), new Vector2(42, 18));
+                UiFactory.Sprite("Ikon", row, kv.Key == BoonId.Atilma ? UiIcons.Dash : cfg.BoonIcon(kv.Key), Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(6, -18), new Vector2(42, 18));
                 UiFactory.Text("Ad", row, BoonInfo.Title(kv.Key), 18, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(52, 0), Vector2.zero, FontStyle.Bold);
                 UiFactory.Text("Etki", row, BoonInfo.Format(kv.Key, kv.Value), 17, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-10, 0), FontStyle.Normal).color = new Color(0.85f, 0.7f, 1f);
                 UiFactory.Image("Cizgi", row, Line, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 1));

@@ -151,9 +151,6 @@ namespace KulSunagi
     public static class SkillInfo
     {
         public const int MaxLevel = 6;
-        /// <summary>Aynı anda taşınabilecek en çok silah.</summary>
-        public const int MaxWeapons = 6;
-
         public static string Title(SkillId id) => id switch
         {
             SkillId.Kivilcim => "Kıvılcım Oku",
