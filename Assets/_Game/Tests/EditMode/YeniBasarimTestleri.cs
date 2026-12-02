@@ -50,7 +50,7 @@ namespace KulSunagi.Tests
                 KanAyi.Soon(900f);
                 float t = 900f + KanAyiRules.Warning;
                 KanAyi.Tick(t, 0.5f, true);
-                for (int i = 0; i < 70; i++) { t += 0.5f; KanAyi.Tick(t, 0.5f, true); }
+                for (int i = 0; i < (int)(KanAyiRules.Duration * 2f) + 10; i++) { t += 0.5f; KanAyi.Tick(t, 0.5f, true); }
                 Assert.AreEqual(1, KanAyi.Completed);
             }
             finally { KanAyi.Reset(); }

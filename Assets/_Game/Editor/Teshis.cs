@@ -1328,6 +1328,16 @@ namespace KulSunagi.Editor
 
         public static string ZincirHasari() => RunManager.Instance == null ? "Play modunda değil." : $"zincir hasarı {RunManager.Instance.DamageOf(SkillId.Zincir):0}, kıvılcım {RunManager.Instance.DamageOf(SkillId.Kivilcim):0}";
 
+        public static string KanAyiDurum() => KanAyi.Debug;
+        /// <summary>Kan Ayı'nı uyarısız hemen başlatır.</summary>
+        public static string KanAyiBaslat()
+        {
+            if (RunManager.Instance == null) return "Play modunda değil.";
+            var f = BindingFlags.NonPublic | BindingFlags.Static;
+            typeof(KanAyi).GetField("next", f).SetValue(null, RunManager.Instance.Elapsed);
+            typeof(KanAyi).GetField("warned", f).SetValue(null, true);
+            return "başlıyor";
+        }
         public static string KanAyiCagir() { if (RunManager.Instance == null) return "Play modunda değil."; KanAyi.Soon(RunManager.Instance.Elapsed); return KanAyi.Debug; }
         public static string KanAyiDurumu() => KanAyi.Debug + $", yoğunluk {KanAyi.Intensity:0.00}";
 

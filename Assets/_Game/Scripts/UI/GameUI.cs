@@ -339,6 +339,7 @@ namespace KulSunagi
 
             UpdateFps(udt);
             minimap.SetVisible(GameSettings.Minimap);
+            minimap.KanAyiGuncelle(run);
             if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput) select.Update();
             stats.Update();
             tuccar.Update();
@@ -677,7 +678,7 @@ namespace KulSunagi
         void OnSpiritAppear() => Banner("BİR KAYIP RUH BELİRDİ, YAKALA!", SpiritCol, 1.4f);
         void OnSpiritCaught(RuhLutfu l) => Banner($"{KayipRuhRules.Name(l).ToUpperInvariant()}: {KayipRuhRules.Description(l)}", SpiritCol, 1.6f);
         static readonly Color BloodCol = new Color(1f, 0.32f, 0.28f);
-        void OnBloodWarn() => Banner("GÖK KIZARIYOR...", BloodCol, 1.2f);
+        void OnBloodWarn() => Banner($"GÖK KIZARIYOR: {KanAyiRules.Warning:0} SN SONRA KAN AYI", BloodCol, 1.6f);
         void OnBloodStart() => Banner($"KAN AYI DOĞDU: {KanAyiRules.Duration:0} SN BOYUNCA DAHA ÇOK DÜŞMAN, İKİ KAT TECRÜBE", BloodCol, 1.8f, true);
         void OnBloodEnd() => Banner("KAN AYI SÖNDÜ", new Color(0.75f, 0.6f, 0.6f), 1.1f);
         void OnSpiritEscaped() => Banner("KAYIP RUH KAÇTI", new Color(0.6f, 0.65f, 0.7f), 1.1f);

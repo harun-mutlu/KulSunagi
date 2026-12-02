@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace KulSunagi
 {
@@ -6,7 +6,12 @@ namespace KulSunagi
     public static class UiIcons
     {
         const int N = 96;
-        static Sprite cross, refresh, dash, ofke;
+        static Sprite cross, refresh, dash, ofke, halka, disk;
+
+        /// <summary>İnce halka (radyal dolgu için).</summary>
+        public static Sprite Halka => halka ??= Make((x, y) => Mathf.Abs(Vector2.Distance(new Vector2(x, y), new Vector2(48f, 48f)) - 40f) - 5f);
+        /// <summary>Dolu daire.</summary>
+        public static Sprite Disk => disk ??= Make((x, y) => Vector2.Distance(new Vector2(x, y), new Vector2(48f, 48f)) - 40f);
 
         /// <summary>Kül Öfkesi: düzensiz dikenli patlama kenarı, ortasında dolu, biraz döndürülmüş ikinci patlama.</summary>
         public static Sprite Ofke => ofke ??= MakeOfke();

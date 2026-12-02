@@ -8,7 +8,8 @@ namespace KulSunagi
     {
         /// <summary>İlk Kan Ayı'nın zamanı ve sonrakiler arası süre (sn).</summary>
         public const float FirstAt = 240f, Interval = 300f;
-        public const float Warning = 5f, Duration = 30f;
+        /// <summary>Başlamadan 30 sn önce bildirim, 60 sn sürer.</summary>
+        public const float Warning = 30f, Duration = 60f;
         public const float SpawnMul = 1.8f;
         public const int XpMul = 2;
         /// <summary>Renk geçişinin (kararma / açılma) süresi.</summary>
@@ -40,6 +41,8 @@ namespace KulSunagi
         public static int Completed { get; private set; }
         public static bool Active => age >= 0f;
         public static float Left => Active ? KanAyiRules.Duration - age : 0f;
+        /// <summary>Kalan sürenin oranı (1 → 0); HUD'daki güneş halkası.</summary>
+        public static float LeftFraction => Active ? Mathf.Clamp01(Left / KanAyiRules.Duration) : 0f;
         public static float Intensity => Active ? KanAyiRules.Intensity(age) : 0f;
         public static float SpawnMul => Active ? KanAyiRules.SpawnMul : 1f;
         public static string Debug => Active ? $"kan ayı {age:0.0}/{KanAyiRules.Duration:0} sn" : $"kan ayı yok, sıradaki {next:0} sn";
@@ -73,7 +76,8 @@ namespace KulSunagi
                 else if (!normal) End(now);
                 return;
             }
-            if (!normal) { if (now >= next - KanAyiRules.Warning) next = now + KanAyiRules.Interval * 0.5f; return; }
+            // Boss/elit dönemi: uyarı verilmişse de ertelenir, sonra yeniden uyarılır
+            if (!normal) { if (now >= next - KanAyiRules.Warning) { next = now + KanAyiRules.Interval * 0.5f; warned = false; } return; }
             if (!warned && now >= next - KanAyiRules.Warning) { warned = true; Warned?.Invoke(); }
             if (now >= next)
             {

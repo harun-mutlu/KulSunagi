@@ -26,6 +26,22 @@ namespace KulSunagi
         readonly List<Vector3> chests = new List<Vector3>();
         readonly Sprite dot;
         readonly Text north;
+        readonly GameObject kanKok;
+        readonly Image kanHalka, kanGunes;
+
+        /// <summary>Kan Ayı halkası: harita kapalıyken de görünür.</summary>
+        public void KanAyiGuncelle(RunManager run)
+        {
+            bool on = KanAyi.Active && run != null && run.Started && !run.IsOver;
+            if (kanKok.activeSelf != on) kanKok.SetActive(on);
+            if (!on) return;
+            kanHalka.fillAmount = KanAyi.LeftFraction;
+            float k = KanAyi.Intensity;
+            float nabiz = 0.85f + Mathf.Sin(Time.unscaledTime * 3f) * 0.15f;
+            kanGunes.color = new Color(1f, 0.3f, 0.2f, k * nabiz);
+            kanGunes.rectTransform.localScale = Vector3.one * (0.9f + 0.1f * nabiz);
+            kanHalka.color = new Color(1f, 0.22f, 0.18f, Mathf.Max(0.35f, k));
+        }
 
         public void SetVisible(bool v)
         {
@@ -51,6 +67,22 @@ namespace KulSunagi
             inner.raycastTarget = false;
             var border = UiFactory.Sprite("Kenar", root, cfg != null ? cfg.cardBorder : null, new Color(0.85f, 0.65f, 0.35f, 0.0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
             border.raycastTarget = false;
+            // Kan Ayı: haritanın altında kırmızı güneş halkası, süre azaldıkça saat yönünde azalır (yazı yok)
+            var kan = UiFactory.Rect("KanAyi", parent, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24f - Size * 0.5f - 34f, -Size - 160f - 86f), new Vector2(-24f - Size * 0.5f + 34f, -Size - 160f - 18f));
+            kanKok = kan.gameObject;
+            UiFactory.Sprite("Golge", kan, UiIcons.Disk, new Color(0.03f, 0.01f, 0.02f, 0.7f), Vector2.zero, Vector2.one, new Vector2(-6, -6), new Vector2(6, 6)).raycastTarget = false;
+            var zeminHalka = UiFactory.Sprite("Zemin", kan, UiIcons.Halka, new Color(0.25f, 0.04f, 0.04f, 0.6f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            zeminHalka.raycastTarget = false;
+            kanHalka = UiFactory.Sprite("Halka", kan, UiIcons.Halka, new Color(1f, 0.22f, 0.18f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            kanHalka.type = Image.Type.Filled;
+            kanHalka.fillMethod = Image.FillMethod.Radial360;
+            kanHalka.fillOrigin = (int)Image.Origin360.Top;
+            kanHalka.fillClockwise = false;
+            kanHalka.raycastTarget = false;
+            kanGunes = UiFactory.Sprite("Gunes", kan, UiIcons.Disk, new Color(1f, 0.3f, 0.2f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-14, -14), new Vector2(14, 14));
+            kanGunes.raycastTarget = false;
+            kanKok.SetActive(false);
+
             north = UiFactory.Text("K", root, "K", 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-12, -12), new Vector2(12, 12));
             north.color = new Color(1f, 0.85f, 0.5f);
 

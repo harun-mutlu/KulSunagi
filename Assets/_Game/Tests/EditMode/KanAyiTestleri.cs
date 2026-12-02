@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 
 namespace KulSunagi.Tests
 {
@@ -42,7 +42,7 @@ namespace KulSunagi.Tests
                 Assert.AreEqual(1, started);
                 Assert.IsTrue(KanAyi.Active);
                 Assert.AreEqual(KanAyiRules.SpawnMul, KanAyi.SpawnMul);
-                for (int i = 0; i < 70; i++) { t += 0.5f; KanAyi.Tick(t, 0.5f, true); }
+                for (int i = 0; i < (int)(KanAyiRules.Duration * 2f) + 10; i++) { t += 0.5f; KanAyi.Tick(t, 0.5f, true); }
                 Assert.AreEqual(1, ended);
                 Assert.IsFalse(KanAyi.Active);
                 Assert.AreEqual(1f, KanAyi.SpawnMul);
@@ -60,6 +60,45 @@ namespace KulSunagi.Tests
             Assert.IsTrue(KanAyi.Active);
             KanAyi.Tick(501f + KanAyiRules.Warning, 0.5f, false);
             Assert.IsFalse(KanAyi.Active, "boss gelince söner");
+        }
+        [Test]
+        public void AltmisSaniyeSurerOtuzSaniyeOnceUyarir()
+        {
+            Assert.AreEqual(60f, KanAyiRules.Duration);
+            Assert.AreEqual(30f, KanAyiRules.Warning);
+        }
+
+        [Test]
+        public void HalkaKalanSureyleAzalir()
+        {
+            KanAyi.Reset();
+            Assert.AreEqual(0f, KanAyi.LeftFraction);
+            KanAyi.Soon(100f);
+            KanAyi.Tick(100f + KanAyiRules.Warning, 0.5f, true);
+            Assert.AreEqual(1f, KanAyi.LeftFraction, 1e-4f);
+            KanAyi.Tick(100f + KanAyiRules.Warning + 30f, 30f, true);
+            Assert.AreEqual(0.5f, KanAyi.LeftFraction, 1e-4f);
+            KanAyi.Reset();
+        }
+
+        [Test]
+        public void ErtelenenKanAyiYenidenUyarir()
+        {
+            KanAyi.Reset();
+            int warns = 0;
+            void W() => warns++;
+            KanAyi.Warned += W;
+            try
+            {
+                float t = KanAyiRules.FirstAt - KanAyiRules.Warning + 0.5f;
+                KanAyi.Tick(t, 0.5f, true);
+                Assert.AreEqual(1, warns);
+                KanAyi.Tick(t + 1f, 0.5f, false); // boss geldi: ertelendi
+                float next = KanAyi.NextAt;
+                KanAyi.Tick(next - KanAyiRules.Warning + 0.5f, 0.5f, true);
+                Assert.AreEqual(2, warns, "ertelenince yeniden uyarı");
+            }
+            finally { KanAyi.Warned -= W; KanAyi.Reset(); }
         }
     }
 }
