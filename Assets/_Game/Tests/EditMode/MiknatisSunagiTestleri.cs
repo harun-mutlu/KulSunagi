@@ -4,30 +4,27 @@ using UnityEngine;
 
 namespace KulSunagi.Tests
 {
-    /// <summary>Haritada 3 mıknatıs sunağı (düz zeminde, tepelerden ve öbür sunaklardan uzak); Kayıp Ruh her bölgede.</summary>
+    /// <summary>Haritada 1 mıknatıs sunağı (düz zeminde, platolardan ve öbür sunaklardan uzak); Kayıp Ruh her bölgede.</summary>
     public class MiknatisSunagiTestleri
     {
         [Test]
-        public void UcMiknatisSunagiVar()
+        public void BirMiknatisSunagiVar()
         {
-            Assert.AreEqual(3, Zemin.MiknatisYerleri().Length);
-            CollectionAssert.AreEqual(Zemin.MiknatisYerleri(), Zemin.MiknatisYerleri(), "tohumdan bağımsız, hep aynı");
+            Assert.AreEqual(1, Zemin.MiknatisSayisi);
+            Assert.AreEqual(Zemin.MiknatisSayisi, Zemin.MiknatisYerleri().Length);
         }
 
         [Test]
         public void DuzZemindeVeUzakta()
         {
-            var m = Zemin.MiknatisYerleri();
             var s = Zemin.SunakYerleri(1);
-            for (int i = 0; i < m.Length; i++)
+            foreach (var p in Zemin.MiknatisYerleri())
             {
-                var p = m[i];
-                Assert.Less(p.magnitude, RunConfig.ArenaRadius - 20f, $"{i} arena içinde");
-                Assert.Greater(p.magnitude, 40f, $"{i} başlangıç meydanında değil");
-                Assert.Less(Zemin.Egim(p.x, p.y), 8f, $"{i} düzlükte");
-                Assert.IsTrue(Zemin.TepeDisinda(p, 6f), $"{i} tepeye çıkmadan alınır");
-                Assert.IsTrue(s.All(q => Vector2.Distance(p, q) > 35f), $"{i} öbür sunaklara uzak");
-                for (int j = 0; j < i; j++) Assert.Greater(Vector2.Distance(p, m[j]), 50f, $"{i}-{j} birbirine uzak");
+                Assert.Less(p.magnitude, RunConfig.ArenaRadius - 20f, "arena içinde");
+                Assert.Greater(Vector2.Distance(p, Zemin.Baslangic), 40f, "başlangıç meydanında değil");
+                Assert.Less(Zemin.Egim(p.x, p.y), 8f, "düzlükte");
+                Assert.IsTrue(Zemin.PlatoDisinda(p, 6f), "platoya çıkmadan alınır");
+                Assert.IsTrue(s.All(q => Vector2.Distance(p, q) > 35f), "öbür sunaklara uzak");
             }
         }
 
@@ -36,7 +33,7 @@ namespace KulSunagi.Tests
         {
             Assert.IsFalse(Altar.SirayaGirer(Altar.AltarType.Miknatis));
             Assert.IsTrue(Altar.SirayaGirer(Altar.AltarType.Guc));
-            Assert.IsTrue(Altar.SirayaGirer(Altar.AltarType.Hazine));
+            Assert.IsTrue(Altar.SirayaGirer(Altar.AltarType.Silah));
         }
 
         [Test]

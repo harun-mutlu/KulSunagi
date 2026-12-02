@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 namespace KulSunagi
@@ -101,7 +101,7 @@ namespace KulSunagi
                 var c = RunConfig.ClampToArena(p, 8f);
                 son = c;
                 if ((c - p).sqrMagnitude > 0.01f) continue;
-                if (!Zemin.TepeDisinda(new Vector2(p.x, p.z), 4f)) continue;
+                if (!Zemin.PlatoDisinda(new Vector2(p.x, p.z), 4f)) continue;
                 float h = Zemin.Yukseklik(p.x, p.z);
                 bool duz = true;
                 for (int k = 0; k < 4 && duz; k++)

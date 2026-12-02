@@ -223,7 +223,7 @@ namespace KulSunagi
             {
                 if (stats.IsOpen) stats.Close();
                 if (tuccar.IsOpen) tuccar.Close();
-                var col = src == ChoiceSource.Altar ? AltarPurple : Gold;
+                var col = src == ChoiceSource.Altar ? AltarPurple : src == ChoiceSource.Silah ? SilahTuruncu : Gold;
                 var fx = Effects.Instance;
                 var p = run.Player.transform.position;
                 if (fx)
@@ -622,6 +622,7 @@ namespace KulSunagi
         }
 
         static readonly Color AltarPurple = new Color(0.8f, 0.5f, 1f);
+        static readonly Color SilahTuruncu = new Color(1f, 0.62f, 0.28f);
         static readonly Color EvoColor = new Color(1f, 0.32f, 0.5f);
 
         /// <summary>Sol alttaki ikon şeridi: silahlar (seviye rozetli) ve eşyalar (adetli). Ayrıntılar Tab panelinde.</summary>
@@ -762,6 +763,7 @@ namespace KulSunagi
             switch (run.CurrentSource)
             {
                 case ChoiceSource.Altar: choiceTitle.text = "Güç Sunağı"; choiceTitle.color = AltarPurple; choiceSub.text = "Sunağın lütfu: bir kutsama seç"; break;
+                case ChoiceSource.Silah: choiceTitle.text = "Silah Sunağı"; choiceTitle.color = SilahTuruncu; choiceSub.text = "Bir silah kartı seç"; break;
                 case ChoiceSource.Treasure: choiceTitle.text = "Hazine!"; choiceTitle.color = Gold; choiceSub.text = options.Count > 0 && options[0].Kind == UpgradeKind.Boon ? "Eşyaların tamam: bir kutsama buldun" : "Yeni bir eşya buldun"; break;
                 default: choiceTitle.text = $"Seviye {run.Xp.Level}!"; choiceTitle.color = Gold; choiceSub.text = "Bir güçlendirme seç"; break;
             }

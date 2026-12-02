@@ -8,8 +8,6 @@ namespace KulSunagi
     public static class TrialRules
     {
         public const float TimeLimit = 40f;
-        /// <summary>Her bölgede bu sıradaki (uyanma sırası) güç sunağı meydan okumaya döner.</summary>
-        public const int Slot = 2;
         public const float SpawnDistance = 9f;
         /// <summary>Çağrılan elitler normalden zayıf: ilk meydan okuma ~1. dakikada, silahlar henüz zayıfken gelir.</summary>
         public const float HealthMul = 0.55f;
@@ -18,17 +16,16 @@ namespace KulSunagi
         public static int Count(float t) => Mathf.Clamp(2 + (int)(t / 150f), 2, 7);
         public static bool Won(int remaining, float timeLeft) => remaining <= 0 && timeLeft >= 0f;
         public static bool Lost(int remaining, float timeLeft) => remaining > 0 && timeLeft < 0f;
-        /// <summary>Güç sunağı bu sıradaysa meydan okumaya döner.</summary>
-        public static bool BecomesTrial(Altar.AltarType baseType, int slot) => baseType == Altar.AltarType.Guc && slot == Slot;
     }
 
     /// <summary>
     /// Haritadaki sunak: oyuncu halkanın içinde durdukça dolar, dolunca ödül verir ve söner.
-    /// Güç sunağı üç kutsama arasından seçtirir; hazine sunağı bir eşya verir.
+    /// Güç sunağı üç kutsama arasından seçtirir; hazine sunağı bir eşya, silah sunağı üç silah kartı verir.
+    /// Türler haritada sabittir (meydan okuma sunağı artık güç sunağından dönüşmez).
     /// </summary>
     public sealed class Altar : MonoBehaviour
     {
-        public enum AltarType { Guc, Hazine, Sinav, Miknatis }
+        public enum AltarType { Guc, Hazine, Sinav, Miknatis, Silah }
 
         /// <summary>Uyanma sırasına (ve meydan okuma yuvasına) giren sunak mı. Mıknatıs sunakları bölge başında birlikte uyanır.</summary>
         public static bool SirayaGirer(AltarType t) => t != AltarType.Miknatis;
@@ -48,7 +45,14 @@ namespace KulSunagi
         /// <summary>slot'uncu (0'dan) sunağın bölge başından kaç sn sonra uyandığı.</summary>
         public static float WakeDelay(int slot) => FirstWake + Mathf.Max(0, slot) * WakeInterval;
         /// <summary>Haritadaki sırayı karıştırır: art arda uyananlar komşu açılarda olmasın.</summary>
-        public static int SlotOf(int index, int count) => count <= 1 ? 0 : (index * 3) % count;
+        public static int SlotOf(int index, int count)
+        {
+            if (count <= 1) return 0;
+            int k = 3;
+            while (Ebob(k, count) != 1) k++;
+            return (index * k) % count;
+        }
+        static int Ebob(int a, int b) { while (b != 0) (a, b) = (b, a % b); return a; }
         const int RingPoints = 72;
 
         public static readonly List<Altar> All = new List<Altar>();
@@ -78,6 +82,7 @@ namespace KulSunagi
             AltarType.Hazine => new Color(1f, 0.75f, 0.3f),
             AltarType.Sinav => new Color(1f, 0.3f, 0.25f),
             AltarType.Miknatis => new Color(0.35f, 1f, 0.55f),
+            AltarType.Silah => new Color(1f, 0.55f, 0.18f),
             _ => new Color(0.75f, 0.4f, 1f),
         };
         public string Title => type switch
@@ -85,6 +90,7 @@ namespace KulSunagi
             AltarType.Hazine => "Hazine Sunağı",
             AltarType.Sinav => "Meydan Okuma Sunağı",
             AltarType.Miknatis => "Mıknatıs Sunağı",
+            AltarType.Silah => "Silah Sunağı",
             _ => "Güç Sunağı",
         };
         public int TrialRemaining => trialLeftCount;
@@ -124,7 +130,7 @@ namespace KulSunagi
                 count++;
             }
             int slot = SirayaGirer(baseType) ? SlotOf(index, count) : 0;
-            type = TrialRules.BecomesTrial(baseType, slot) ? AltarType.Sinav : baseType;
+            type = baseType;
             wakeAt = regionStart + WakeDelay(slot);
             if (block != null) ApplyTint(0.18f);
         }
@@ -265,6 +271,7 @@ namespace KulSunagi
             if (type == AltarType.Sinav) StartTrial(run);
             else if (type == AltarType.Hazine) run.QueueReward(ChoiceSource.Treasure, run.RollItem());
             else if (type == AltarType.Miknatis) { if (GemManager.Instance) GemManager.Instance.AttractAll(); }
+            else if (type == AltarType.Silah) run.QueueReward(ChoiceSource.Silah, run.RollWeapons());
             else run.QueueReward(ChoiceSource.Altar, run.RollBoons());
         }
 

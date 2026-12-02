@@ -28,6 +28,9 @@ Canavarlar (CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)
 Animasyonlar
   Universal Animation Library (Standard) - Quaternius (quaternius.com) - CC0
 
+Doğa paketi
+  Stylized Nature MegaKit (Standard) - Quaternius (quaternius.com) - CC0: Küllü Orman ağaçları, kayalar, bitkiler, otlar
+
 Çevre modelleri, efektler ve kod - Kül Sunağı ekibi
 
 Müzik ve sesler (CC0, OpenGameArt.org)

@@ -220,6 +220,8 @@ namespace KulSunagi.Editor
             Dunya(null);
             var yeni = GameObject.Find("Dunya");
             if (index >= 0 && yeni != null) yeni.transform.SetSiblingIndex(index);
+            var oyuncu = Object.FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
+            if (oyuncu != null) oyuncu.transform.position = Zemin.BaslangicNoktasi + Vector3.up * 0.05f;
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene, ScenePath);
             int sunak = Object.FindObjectsByType<Altar>(FindObjectsSortMode.None).Length;

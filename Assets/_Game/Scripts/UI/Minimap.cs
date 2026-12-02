@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace KulSunagi
 {
     /// <summary>
-    /// Sağ üstte yuvarlak harita: tüm arena, oyuncu (bakış yönüyle), sunaklar, sandıklar, elitler, boss ve yakındaki düşmanlar.
+    /// Sağ üstte yuvarlak harita: arazi altlığı (HaritaDokusu), oyuncu (bakış yönüyle), sunaklar (taslak renkleri), sandıklar, elitler, boss ve yakındaki düşmanlar.
     /// Harita kameranın baktığı yön yukarı gelecek şekilde döner; böylece ekrandaki yönlerle aynıdır.
     /// </summary>
     public sealed class Minimap
@@ -63,8 +63,13 @@ namespace KulSunagi
             // Arena sınırı halkası (koyu kenar)
             var edge = UiFactory.Sprite("Arena", content, pip, new Color(0.35f, 0.22f, 0.25f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-Radius, -Radius), new Vector2(Radius, Radius));
             edge.raycastTarget = false;
-            var inner = UiFactory.Sprite("ArenaIc", content, pip, new Color(0.12f, 0.09f, 0.12f, 0.9f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-Radius + 3, -Radius + 3), new Vector2(Radius - 3, Radius - 3));
-            inner.raycastTarget = false;
+            // Harita altlığı: plato, rampa, dere, köprü, ağaç ve simgeler (taslaktaki gibi), harita verisinden üretilir
+            var agaclar = new List<Vector3>(); var kulubeler = new List<Vector3>();
+            HaritaDokusu.SahnedenTopla(agaclar, kulubeler);
+            var alt = UiFactory.Rect("ArenaIc", content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-Radius, -Radius), new Vector2(Radius, Radius));
+            var ham = alt.gameObject.AddComponent<RawImage>();
+            ham.texture = HaritaDokusu.Uret(256, RunConfig.ArenaRadius, agaclar, kulubeler);
+            ham.raycastTarget = false;
             var border = UiFactory.Sprite("Kenar", root, cfg != null ? cfg.cardBorder : null, new Color(0.85f, 0.65f, 0.35f, 0.0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
             border.raycastTarget = false;
             // Kan Ayı: haritanın altında kırmızı güneş halkası, süre azaldıkça saat yönünde azalır (yazı yok)
@@ -95,6 +100,7 @@ namespace KulSunagi
             dg.transform.SetParent(content, false);
             dots = dg.AddComponent<NoktaKatmani>();
             dots.sprite = dot;
+            dots.atlas = MinimapIkonlari.Atlas;
             dots.rectTransform.sizeDelta = Vector2.zero;
             foreach (var g in root.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
             // Ayrı tuval: harita her kare değişir, HUD'un geri kalanı yeniden dizilmesin
@@ -113,13 +119,32 @@ namespace KulSunagi
             isaretler.Add(new NoktaKatmani.Nokta { p = p, boy = size, renk = c, sekil = sekil });
         }
 
+        /// <summary>Rozet: koyu kenarlı renkli daire, içinde koyu ikon (harita dönse de dik durur).</summary>
+        void Rozet(Vector3 world, Color c, float size, int ikon)
+        {
+            var p = MapPos(world);
+            isaretler.Add(new NoktaKatmani.Nokta { p = p, boy = size + 4f, renk = new Color(0.02f, 0.02f, 0.03f, Mathf.Min(0.9f, c.a)), sekil = NoktaKatmani.Sekil.Ikon, ikon = MinimapIkonlari.Rozet });
+            isaretler.Add(new NoktaKatmani.Nokta { p = p, boy = size, renk = c, sekil = NoktaKatmani.Sekil.Ikon, ikon = MinimapIkonlari.Rozet });
+            isaretler.Add(new NoktaKatmani.Nokta { p = p, boy = size * 0.74f, renk = new Color(0.07f, 0.05f, 0.05f, Mathf.Max(0.75f, c.a)), sekil = NoktaKatmani.Sekil.Ikon, ikon = (byte)ikon });
+        }
+
+        public static int AltarIkonu(Altar.AltarType t) => t switch
+        {
+            Altar.AltarType.Hazine => MinimapIkonlari.Mucevher,
+            Altar.AltarType.Sinav => MinimapIkonlari.Kafatasi,
+            Altar.AltarType.Miknatis => MinimapIkonlari.Miknatis,
+            Altar.AltarType.Silah => MinimapIkonlari.Kilic,
+            _ => MinimapIkonlari.Simsek,
+        };
+
         /// <summary>Haritada her sunak türünün kendi rengi (sandık altınıyla karışmasın).</summary>
         public static Color AltarColor(Altar.AltarType t) => t switch
         {
-            Altar.AltarType.Hazine => new Color(1f, 0.5f, 0.1f),
-            Altar.AltarType.Sinav => new Color(1f, 0.15f, 0.2f),
-            Altar.AltarType.Miknatis => new Color(0.3f, 1f, 0.45f),
-            _ => new Color(0.72f, 0.42f, 1f),
+            Altar.AltarType.Hazine => new Color(1f, 0.81f, 0.29f),
+            Altar.AltarType.Sinav => new Color(1f, 0.3f, 0.3f),
+            Altar.AltarType.Miknatis => new Color(0.29f, 0.72f, 1f),
+            Altar.AltarType.Silah => new Color(1f, 0.54f, 0.16f),
+            _ => new Color(0.69f, 0.49f, 1f),
         };
 
         public void Update(RunManager run)
@@ -128,6 +153,7 @@ namespace KulSunagi
             float yaw = cam != null ? cam.transform.eulerAngles.y : 0f;
             // Kameranın baktığı yön yukarı: harita -yaw kadar döner
             content.localRotation = Quaternion.Euler(0f, 0f, yaw);
+            dots.donus = yaw;
             var pp = run.Player.transform.position;
             // Oyuncu merkezde değil, arenadaki gerçek yerinde
             Vector2 local = Rotate(MapPos(pp), yaw);
@@ -144,25 +170,19 @@ namespace KulSunagi
             {
                 var c = AltarColor(a.type);
                 bool sonuk = a.Used || !a.IsAwake;
-                if (sonuk) c = new Color(c.r * 0.4f, c.g * 0.4f, c.b * 0.4f, 0.6f);
-                if (a.type == Altar.AltarType.Sinav && !sonuk)
-                {
-                    // Meydan okuma: kırmızı halka (içi koyu)
-                    Place(a.transform.position, c, 17f);
-                    isaretler.Add(new NoktaKatmani.Nokta { p = MapPos(a.transform.position), boy = 8f, renk = new Color(0.05f, 0.03f, 0.04f, 1f) });
-                }
-                else Place(a.transform.position, c, sonuk ? 10f : 15f, NoktaKatmani.Sekil.Elmas);
+                if (sonuk) c = new Color(c.r * 0.62f, c.g * 0.62f, c.b * 0.62f, 0.9f);
+                Rozet(a.transform.position, c, sonuk ? 21f : 25f, AltarIkonu(a.type));
             }
             if (ChestManager.Instance)
             {
                 ChestManager.Instance.WaitingPositions(chests);
-                foreach (var p in chests) Place(p, ChestCol * pulse + new Color(0, 0, 0, 1f), 14f, NoktaKatmani.Sekil.Kare);
+                foreach (var p in chests) Rozet(p, ChestCol * pulse + new Color(0, 0, 0, 1f), 23f, MinimapIkonlari.Sandik);
             }
             var rd = RegionDirector.Instance;
             if (rd != null && rd.PortalOpen) Place(rd.PortalPosition, RegionInfo.Palette(rd.NextRegion).accent * pulse + new Color(0, 0, 0, 1f), 20f);
             if (rd != null && rd.Spirit.Active) Place(rd.Spirit.Position, new Color(0.6f, 0.95f, 1f) * pulse + new Color(0, 0, 0, 1f), 14f);
             var tc = EvrimTuccari.Instance;
-            if (tc != null && tc.Burada) Place(tc.Konum, new Color(1f, 1f, 1f, 1f) * pulse + new Color(0, 0, 0, 1f), 18f, NoktaKatmani.Sekil.Elmas);
+            if (tc != null && tc.Burada) Rozet(tc.Konum, new Color(0.95f, 0.93f, 0.88f) * (0.85f + 0.15f * pulse) + new Color(0, 0, 0, 1f), 26f, MinimapIkonlari.Terazi);
             int e = 0;
             var enemies = EnemyManager.Instance;
             if (enemies != null)
@@ -185,7 +205,7 @@ namespace KulSunagi
                 }
             }
             // İşaretler düşman noktalarının üstünde kalsın
-            foreach (var n in isaretler) dots.Ekle(n.p, n.boy, n.renk, n.sekil);
+            foreach (var n in isaretler) dots.Ekle(n);
             dots.Bitir();
         }
 

@@ -728,7 +728,7 @@ namespace KulSunagi.Editor
             arr.arraySize = models.Length;
             for (int i = 0; i < models.Length; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = models[i];
             so.ApplyModifiedPropertiesWithoutUndo();
-            root.transform.position = new Vector3(0f, 0.05f, 0f);
+            root.transform.position = Zemin.BaslangicNoktasi + Vector3.up * 0.05f;
             return root;
         }
 

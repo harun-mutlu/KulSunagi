@@ -3,83 +3,192 @@ using UnityEngine;
 
 namespace KulSunagi.Tests
 {
-    /// <summary>Arazi yükseklik kaynağı (Görsel Aşama 2).</summary>
+    /// <summary>Küllü Orman arazisi: 310 m alan, platolar ve düz rampalar, kuru dere, sunaklar (Faz 7).</summary>
     public class ZeminTestleri
     {
-        static System.Collections.Generic.IEnumerable<Vector2> Izgara(float radius, float step)
+        static HaritaVerisi H => Zemin.Harita;
+
+        static System.Collections.Generic.IEnumerable<Vector2> Izgara(Vector2 c, float radius, float step)
         {
             for (float x = -radius; x <= radius; x += step)
             for (float z = -radius; z <= radius; z += step)
-                if (x * x + z * z <= radius * radius) yield return new Vector2(x, z);
+                if (x * x + z * z <= radius * radius) yield return c + new Vector2(x, z);
+        }
+
+        static Vector2 Yon(float derece) => new Vector2(Mathf.Cos(derece * Mathf.Deg2Rad), Mathf.Sin(derece * Mathf.Deg2Rad));
+
+        [Test]
+        public void HaritaBuyudu()
+        {
+            Assert.AreEqual(310f, Zemin.OynanisYaricapi);
+            Assert.AreEqual(370f, Zemin.HaritaYarisi);
         }
 
         [Test]
         public void MeydanDuz()
         {
-            foreach (var p in Izgara(Zemin.MeydanYaricapi, 2f))
-                Assert.Less(Mathf.Abs(Zemin.Yukseklik(p.x, p.y)), 0.05f, p.ToString());
+            float h0 = Zemin.Yukseklik(H.baslangic.x, H.baslangic.y);
+            foreach (var p in Izgara(H.baslangic, Zemin.MeydanYaricapi, 2f))
+                Assert.Less(Mathf.Abs(Zemin.Yukseklik(p.x, p.y) - h0), 0.05f, p.ToString());
         }
 
         [Test]
         public void MeydanCevresiYumusak()
         {
             float worst = 0f; Vector2 at = default;
-            foreach (var p in Izgara(30f, 2f))
+            foreach (var p in Izgara(H.baslangic, 40f, 2f))
             {
                 float e = Zemin.Egim(p.x, p.y);
                 if (e > worst) { worst = e; at = p; }
             }
-            Assert.LessOrEqual(worst, 16f, $"en dik {worst:0.0}° @ {at}");
+            Assert.LessOrEqual(worst, 12f, $"en dik {worst:0.0}° @ {at}");
         }
 
         [Test]
-        public void HaritaBuyudu()
+        public void SimgeAlanlariDuz()
         {
-            Assert.AreEqual(220f, Zemin.OynanisYaricapi);
-            Assert.AreEqual(280f, Zemin.HaritaYarisi);
+            foreach (var s in H.simgeler)
+                foreach (var p in Izgara(s.Merkez, s.r + 6f, 2f))
+                    Assert.LessOrEqual(Zemin.Egim(p.x, p.y), 6f, $"{s.ad} @ {p}");
         }
 
         [Test]
-        public void TepelerdeUcurumVar()
+        public void PlatolardaUcurumVar()
         {
-            int ucurumlu = 0;
-            foreach (var t in Zemin.Tepeler)
+            for (int i = 0; i < H.platolar.Length; i++)
             {
-                if (t.taban > 0f) continue;
+                var t = H.platolar[i];
                 float enDik = 0f;
-                for (int i = 0; i < 72; i++)
+                for (int k = 0; k < 72; k++)
                 {
-                    float a = i * Mathf.PI * 2f / 72f;
-                    for (float r = t.r * 0.7f; r < t.r * 1.3f + 4f; r += 0.5f)
+                    float a = k * Mathf.PI * 2f / 72f;
+                    for (float r = t.r * 0.9f; r < t.r * 1.1f + 4f; r += 0.25f)
                         enDik = Mathf.Max(enDik, Zemin.Egim(t.x + Mathf.Cos(a) * r, t.z + Mathf.Sin(a) * r));
                 }
-                if (enDik > 60f) ucurumlu++;
+                Assert.Greater(enDik, 60f, t.ad);
+                Assert.AreEqual(t.h, Zemin.PlatoUstu(i) - Zemin.Taban(t.x, t.z), 0.01f, t.ad);
+                Assert.AreEqual(Zemin.PlatoUstu(i), Zemin.Yukseklik(t.x, t.z), 0.05f, t.ad + " düzlüğü");
             }
-            Assert.AreEqual(8, ucurumlu, "her tepede uçurum");
         }
 
-        /// <summary>1 m ızgarada meydandan taşma: komşuya geçiş eğimi 38°'yi aşmaz (oyuncu eğim sınırı 45°).</summary>
-        /// <summary>
-        /// Merkezden yürüyerek (zıplamadan) varılabilen yerler: 0,25 m ızgara (arazi örnek aralığı), adım başına en çok 40° (oyuncunun eğim sınırı 45°,
-        /// basamağı 0,4 m). İnce ızgara, rampa ucundaki küçük basamakları da yakalar.
-        /// </summary>
-        const float Adim = 0.25f;
-
-        static bool[,] Ulasilabilir(out int n, out float half)
+        [Test]
+        public void HerPlatoyaEnAzUcRampa()
         {
-            half = Zemin.OynanisYaricapi - 4f;
-            n = Mathf.CeilToInt(half * 2f / Adim) + 1;
+            foreach (var t in H.platolar) Assert.GreaterOrEqual(t.rampalar.Length, 3, t.ad);
+        }
+
+        /// <summary>Rampa ekseni boyunca uçtan platonun ortasına: 0,25 m adımlarda en çok 26° (rampa 16,7° + taban dalgası; sarmal ya da U dönüşü yok).</summary>
+        [Test]
+        public void RampalarDuzVeYumusak()
+        {
+            foreach (var t in H.platolar)
+                foreach (float aci in t.rampalar)
+                {
+                    var d = Yon(aci);
+                    float bas = t.r * (1f + Zemin.KenarGurultu) + t.RampaBoyu + 4f;
+                    var onceki = t.Merkez + d * bas;
+                    for (float r = bas - 0.25f; r >= 0f; r -= 0.25f)
+                    {
+                        var q = t.Merkez + d * r;
+                        float rise = Zemin.Yukseklik(q.x, q.y) - Zemin.Yukseklik(onceki.x, onceki.y);
+                        Assert.LessOrEqual(Mathf.Atan2(rise, 0.25f) * Mathf.Rad2Deg, 26f, $"{t.ad} {aci}° rampası r={r:0.0}");
+                        onceki = q;
+                    }
+                }
+        }
+
+        /// <summary>Rampanın ortasında 10 m genişlik boyunca yükseklik aynı (en az 10 m geniş yol).</summary>
+        [Test]
+        public void RampalarEnAzOnMetreGenis()
+        {
+            foreach (var t in H.platolar)
+                foreach (float aci in t.rampalar)
+                {
+                    var d = Yon(aci);
+                    var n = new Vector2(-d.y, d.x);
+                    var orta = t.Merkez + d * (t.r + t.RampaBoyu * 0.5f);
+                    float h = Zemin.Yukseklik(orta.x, orta.y);
+                    Assert.Greater(h - Zemin.Taban(orta.x, orta.y), t.h * 0.3f, $"{t.ad} {aci}° rampası yok");
+                    for (float s = -5f; s <= 5f; s += 0.5f)
+                    {
+                        var q = orta + n * s;
+                        Assert.Less(Mathf.Abs(Zemin.Yukseklik(q.x, q.y) - h), 0.6f, $"{t.ad} {aci}° rampası yan {s}");
+                    }
+                }
+        }
+
+        [Test]
+        public void PlatoVeRampalarDereyeDegmez()
+        {
+            float yari = H.dereGen * 0.5f + 2f;
+            foreach (var t in H.platolar)
+            {
+                for (int k = 0; k < 72; k++)
+                {
+                    float a = k * Mathf.PI * 2f / 72f;
+                    var q = t.Merkez + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (t.r * (1f + Zemin.KenarGurultu) + Zemin.UcurumGen);
+                    Assert.Greater(Zemin.DereUzakligi(q.x, q.y), yari, $"{t.ad} kenarı derede");
+                }
+                foreach (float aci in t.rampalar)
+                {
+                    var d = Yon(aci);
+                    var n = new Vector2(-d.y, d.x);
+                    for (float u = 0f; u <= t.RampaBoyu; u += 1f)
+                        for (float s = -9f; s <= 9f; s += 3f)
+                        {
+                            var q = t.Merkez + d * (t.r + u) + n * s;
+                            Assert.Greater(Zemin.DereUzakligi(q.x, q.y), yari, $"{t.ad} {aci}° rampası derede");
+                        }
+                }
+            }
+        }
+
+        [Test]
+        public void DereYumusakVeKopruAltiDolu()
+        {
+            Assert.Greater(H.dere.Length, 1);
+            float enDik = 0f; Vector2 at = default;
+            for (int i = 1; i < H.dere.Length; i++)
+                for (float t = 0f; t <= 1f; t += 0.05f)
+                {
+                    var c = Vector2.Lerp(H.dere[i - 1], H.dere[i], t);
+                    if (c.magnitude > Zemin.OynanisYaricapi - 35f) continue;
+                    var yon = (H.dere[i] - H.dere[i - 1]).normalized;
+                    var n = new Vector2(-yon.y, yon.x);
+                    for (float s = -10f; s <= 10f; s += 0.5f)
+                    {
+                        var q = c + n * s;
+                        float e = Zemin.Egim(q.x, q.y);
+                        if (e > enDik) { enDik = e; at = q; }
+                    }
+                }
+            Assert.LessOrEqual(enDik, Mathf.Atan(Tirmanma.YolEgimi) * Mathf.Rad2Deg, $"dere kenarından yürüyerek çıkılır ({at})");
+            for (int i = 0; i < H.kopruler.Length; i++)
+            {
+                H.Kopru(i, out var o, out var yon);
+                Assert.AreEqual(Zemin.Taban(o.x, o.y), Zemin.Yukseklik(o.x, o.y), 0.05f, "köprü altı dolu");
+                var yan = o + yon * 12f;
+                Assert.Greater(Zemin.Taban(yan.x, yan.y) - Zemin.Yukseklik(yan.x, yan.y), 1.5f, "köprünün yanında dere derin");
+            }
+        }
+
+        /// <summary>Başlangıçtan yürüyerek (zıplamadan) varılan yerler: 0,5 m ızgara, adım başına en çok 40°.</summary>
+        [Test]
+        public void HerPlatoyaVeSunagaYuruyerekVarilir()
+        {
+            const float adim = 0.5f;
+            float half = Zemin.OynanisYaricapi - 4f;
+            int n = Mathf.CeilToInt(half * 2f / adim) + 1;
             var h = new float[n, n];
             for (int i = 0; i < n; i++)
             for (int j = 0; j < n; j++)
-                h[i, j] = Zemin.Yukseklik(-half + i * Adim, -half + j * Adim);
+                h[i, j] = Zemin.Yukseklik(-half + i * adim, -half + j * adim);
             var seen = new bool[n, n];
             var q = new System.Collections.Generic.Queue<Vector2Int>();
-            int c = n / 2;
-            seen[c, c] = true; q.Enqueue(new Vector2Int(c, c));
-            float max = Mathf.Tan(40f * Mathf.Deg2Rad) * Adim;
+            var b = new Vector2Int(Mathf.RoundToInt((H.baslangic.x + half) / adim), Mathf.RoundToInt((H.baslangic.y + half) / adim));
+            seen[b.x, b.y] = true; q.Enqueue(b);
+            float max = Mathf.Tan(40f * Mathf.Deg2Rad) * adim;
             var dirs = new[] { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1) };
-            float hh = half;
             while (q.Count > 0)
             {
                 var p = q.Dequeue();
@@ -87,103 +196,15 @@ namespace KulSunagi.Tests
                 {
                     var o = p + d;
                     if (o.x < 0 || o.y < 0 || o.x >= n || o.y >= n || seen[o.x, o.y]) continue;
-                    float wx = -hh + o.x * Adim, wz = -hh + o.y * Adim;
-                    if (wx * wx + wz * wz > hh * hh) continue;
-                    if (h[o.x, o.y] - h[p.x, p.y] > max) continue;   // inmek serbest (uçurumdan atlanır)
+                    float wx = -half + o.x * adim, wz = -half + o.y * adim;
+                    if (wx * wx + wz * wz > half * half) continue;
+                    if (h[o.x, o.y] - h[p.x, p.y] > max) continue;
                     seen[o.x, o.y] = true; q.Enqueue(o);
                 }
             }
-            return seen;
-        }
-
-        /// <summary>Tepenin düzlüğünde (sunak çevresinde) varılabilen hücre var mı.</summary>
-        static bool TepeyeVarilir(bool[,] seen, int n, float half, Vector2 p)
-        {
-            int cx = Mathf.RoundToInt((p.x + half) / Adim), cz = Mathf.RoundToInt((p.y + half) / Adim);
-            for (int i = -4; i <= 4; i++)
-            for (int j = -4; j <= 4; j++)
-            {
-                int x = cx + i, z = cz + j;
-                if (x >= 0 && z >= 0 && x < n && z < n && seen[x, z]) return true;
-            }
-            return false;
-        }
-
-        /// <summary>Her rampa yolunun ortası boyunca 0,25 m adımlarda yükselme 38°'yi geçmez (zıplamadan çıkılır, moblar da çıkar).</summary>
-        [Test]
-        public void RampalarZiplamadanCikilir()
-        {
-            for (int i = 0; i < Zemin.Tepeler.Length; i++)
-            {
-                var tp = Zemin.Tepeler[i];
-                if (tp.rampalar == null) continue;
-                foreach (var rp in tp.rampalar)
-                {
-                    float orta = Zemin.UcurumGen + (rp.gen - 1.2f) * 0.5f;
-                    int n = Mathf.CeilToInt(rp.uz * (tp.r + orta) / 0.25f);
-                    Vector2 P(float s)
-                    {
-                        float a = rp.yon > 0f ? rp.bit - rp.uz + s * rp.uz : rp.bit + rp.uz - s * rp.uz;
-                        float R = Zemin.KenarYaricapi(i, a) + orta;
-                        return new Vector2(tp.x + Mathf.Cos(a) * R, tp.z + Mathf.Sin(a) * R);
-                    }
-                    // yolun girişinden 3 m önce başla (zeminden rampaya geçiş de sayılır)
-                    var onceki = P(-3f / (rp.uz * (tp.r + orta)));
-                    for (int k = 0; k <= n; k++)
-                    {
-                        var q = P(k / (float)n);
-                        float rise = Zemin.Yukseklik(q.x, q.y) - Zemin.Yukseklik(onceki.x, onceki.y);
-                        float aci = Mathf.Atan2(rise, (q - onceki).magnitude) * Mathf.Rad2Deg;
-                        Assert.LessOrEqual(aci, 38f, $"tepe {i} rampası s={k / (float)n:0.00} @ {q}");
-                        onceki = q;
-                    }
-                }
-            }
-        }
-
-        /// <summary>Yamaçlı tepelerde yamaç ortasından düzlüğe yürüyüş, 0,25 m adımlarda 38°'yi geçmez.</summary>
-        [Test]
-        public void YamaclarZiplamadanCikilir()
-        {
-            for (int i = 0; i < Zemin.Tepeler.Length; i++)
-            {
-                var tp = Zemin.Tepeler[i];
-                if (!tp.YamacVar) continue;
-                var yon = new Vector2(Mathf.Cos(tp.yamac), Mathf.Sin(tp.yamac));
-                var merkez = new Vector2(tp.x, tp.z);
-                float bas = Zemin.KenarYaricapi(i, tp.yamac) + Zemin.YamacGen - 1f;
-                var onceki = merkez + yon * bas;
-                for (float r = bas - 0.25f; r >= tp.r * 0.5f; r -= 0.25f)
-                {
-                    var q = merkez + yon * r;
-                    float aci = Mathf.Atan2(Zemin.Yukseklik(q.x, q.y) - Zemin.Yukseklik(onceki.x, onceki.y), 0.25f) * Mathf.Rad2Deg;
-                    Assert.LessOrEqual(aci, 38f, $"tepe {i} yamacı r={r:0.0} @ {q}");
-                    onceki = q;
-                }
-            }
-        }
-
-        [Test]
-        public void HerTepeyeYuruyerekCikilir()
-        {
-            var seen = Ulasilabilir(out int n, out float half);
-            var s = Zemin.SunakYerleri(1);
-            for (int i = 0; i < s.Length; i++)
-            {
-                Assert.IsTrue(TepeyeVarilir(seen, n, half, s[i]), $"sunak {i} {s[i]} tepesine zıplamadan yol yok");
-            }
-        }
-
-        [Test]
-        public void TepelerVar()
-        {
-            float lo = float.MaxValue, hi = float.MinValue;
-            foreach (var p in Izgara(Zemin.OynanisYaricapi - 8f, 2f))
-            {
-                float h = Zemin.Yukseklik(p.x, p.y);
-                lo = Mathf.Min(lo, h); hi = Mathf.Max(hi, h);
-            }
-            Assert.GreaterOrEqual(hi - lo, 8f, $"tepe farkı {hi - lo:0.0} m");
+            bool Varilir(Vector2 w) => seen[Mathf.RoundToInt((w.x + half) / adim), Mathf.RoundToInt((w.y + half) / adim)];
+            foreach (var t in H.platolar) Assert.IsTrue(Varilir(t.Merkez), t.ad + " platosuna yol yok");
+            foreach (var s in H.sunaklar) Assert.IsTrue(Varilir(s.Konum), $"{s.tur} sunağı {s.Konum} yol yok");
         }
 
         [Test]
@@ -193,7 +214,7 @@ namespace KulSunagi.Tests
             for (int i = 0; i < 64; i++)
             {
                 float a = i * Mathf.PI * 2f / 64f;
-                Assert.GreaterOrEqual(Zemin.Yukseklik(Mathf.Cos(a) * r, Mathf.Sin(a) * r), 18f, "açı " + i);
+                Assert.GreaterOrEqual(Zemin.Yukseklik(Mathf.Cos(a) * r, Mathf.Sin(a) * r), 15f, "açı " + i);
             }
         }
 
@@ -202,10 +223,7 @@ namespace KulSunagi.Tests
         {
             for (float x = -Zemin.HaritaYarisi; x <= Zemin.HaritaYarisi; x += 4f)
             for (float z = -Zemin.HaritaYarisi; z <= Zemin.HaritaYarisi; z += 4f)
-            {
-                float h = Zemin.Yukseklik(x, z);
-                Assert.That(h, Is.InRange(0f, Zemin.AzamiYukseklik), $"({x},{z})");
-            }
+                Assert.That(Zemin.Yukseklik(x, z), Is.InRange(0f, Zemin.AzamiYukseklik), $"({x},{z})");
         }
 
         [Test]
@@ -221,7 +239,6 @@ namespace KulSunagi.Tests
         public void KarisimAgirliklariToplamBir()
         {
             var w = new float[Zemin.KatmanSayisi];
-            float enDik = -1f; Vector2 dik = default;
             const int res = 64;
             for (int z = 0; z < res; z++)
             for (int x = 0; x < res; x++)
@@ -232,37 +249,45 @@ namespace KulSunagi.Tests
                 float sum = 0f;
                 foreach (var v in w) { Assert.GreaterOrEqual(v, 0f); sum += v; }
                 Assert.AreEqual(1f, sum, 0.01f, $"({wx:0},{wz:0})");
-                float e = Zemin.Egim(wx, wz);
-                if (e > enDik) { enDik = e; dik = new Vector2(wx, wz); }
             }
-            Assert.Greater(enDik, 28f);
+            Zemin.Agirliklar(H.baslangic.x, H.baslangic.y, w);
+            Assert.Less(w[Zemin.KayaKatmani], 0.1f, "meydan kaya değil");
+            // Plato uçurumu kaya
+            var t = H.platolar[0];
+            float enDik = 0f; Vector2 dik = default;
+            for (float r = t.r - 2f; r < t.r + 6f; r += 0.25f)
+            {
+                var q = t.Merkez + Yon(135f) * r;
+                float e = Zemin.Egim(q.x, q.y);
+                if (e > enDik) { enDik = e; dik = q; }
+            }
             Zemin.Agirliklar(dik.x, dik.y, w);
-            Assert.Greater(w[Zemin.KayaKatmani], 0.5f, $"dik ({dik.x:0},{dik.y:0}) {enDik:0}°");
-            // Meydan kaya değil
-            Zemin.Agirliklar(0f, 0f, w);
-            Assert.Less(w[Zemin.KayaKatmani], 0.1f);
+            Assert.Greater(w[Zemin.KayaKatmani], 0.5f, $"uçurum {dik} {enDik:0}°");
         }
 
         [Test]
-        public void SunaklarTepelerde()
+        public void SunaklarTaslaktakiGibi()
         {
-            var s = Zemin.SunakYerleri(20251126);
-            Assert.AreEqual(8, Zemin.SunakSayisi);
+            var s = Zemin.Sunaklar();
             Assert.AreEqual(Zemin.SunakSayisi, s.Length);
-            for (int i = 0; i < s.Length; i++)
+            int Say(Altar.AltarType tur) { int k = 0; foreach (var x in s) if (x.tur == tur) k++; return k; }
+            Assert.AreEqual(3, Say(Altar.AltarType.Sinav));
+            Assert.AreEqual(3, Say(Altar.AltarType.Hazine));
+            Assert.AreEqual(2, Say(Altar.AltarType.Silah));
+            Assert.AreEqual(4, Say(Altar.AltarType.Guc));
+            var hepsi = H.sunaklar;
+            for (int i = 0; i < hepsi.Length; i++)
             {
-                Assert.Less(s[i].magnitude, Zemin.OynanisYaricapi - 20f, "sunak " + i);
-                Assert.GreaterOrEqual(Zemin.Yukseklik(s[i].x, s[i].y), 9f, "sunak tepede değil " + i);
-                // Sunak düzlüğü: 5 m çevresi yürünebilir düzlük
+                var p = hepsi[i].Konum;
+                Assert.Less(p.magnitude, Zemin.OynanisYaricapi - 20f, "sunak " + i);
                 for (int k = 0; k < 16; k++)
                 {
                     float a = k * Mathf.PI / 8f;
-                    Assert.LessOrEqual(Zemin.Egim(s[i].x + Mathf.Cos(a) * 5f, s[i].y + Mathf.Sin(a) * 5f), 14f, $"sunak {i} düzlüğü dik");
+                    Assert.LessOrEqual(Zemin.Egim(p.x + Mathf.Cos(a) * 5f, p.y + Mathf.Sin(a) * 5f), 12f, $"sunak {i} {p} düzlüğü dik");
                 }
-                for (int j = i + 1; j < s.Length; j++)
-                    Assert.GreaterOrEqual((s[i] - s[j]).magnitude, 40f, $"{i}-{j}");
+                for (int j = i + 1; j < hepsi.Length; j++)
+                    Assert.GreaterOrEqual((p - hepsi[j].Konum).magnitude, 40f, $"{i}-{j}");
             }
-            CollectionAssert.AreEqual(s, Zemin.SunakYerleri(20251126));
         }
 
         [Test]
@@ -272,30 +297,14 @@ namespace KulSunagi.Tests
             Assert.AreEqual(Zemin.Yere(p, 1.2f), Zemin.Ustunde(p, 1.2f));
         }
 
-        static Vector2 Tepe()
-        {
-            Vector2 best = default; float bh = -1f;
-            foreach (var p in Izgara(120f, 4f)) { float h = Zemin.Yukseklik(p.x, p.y); if (h > bh) { bh = h; best = p; } }
-            return best;
-        }
-
         [Test]
         public void EfektNoktasiDuzKaydiYukseltir()
         {
-            var t = Tepe();
+            var t = H.platolar[0].Merkez;
             float g = Zemin.Yukseklik(t.x, t.y);
             Assert.Greater(g, 3f);
-            // Düz (y=0) kayıttan gelen nokta + 0.12 → yerden 0.12
             Assert.AreEqual(g + 0.12f, Zemin.EfektNoktasi(new Vector3(t.x, 0.12f, t.y)).y, 1e-4f);
-        }
-
-        [Test]
-        public void EfektNoktasiYerdekiniBozmaz()
-        {
-            var t = Tepe();
-            float g = Zemin.Yukseklik(t.x, t.y);
             Assert.AreEqual(g + 1.5f, Zemin.EfektNoktasi(new Vector3(t.x, g + 1.5f, t.y)).y, 1e-4f);
-            Assert.AreEqual(0.3f, Zemin.EfektNoktasi(new Vector3(0f, 0.3f, 0f)).y, 1e-4f);
         }
     }
 }

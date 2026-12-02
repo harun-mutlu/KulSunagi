@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 namespace KulSunagi
 {
     /// <summary>Kart ekranını açan kaynak: seviye atlama, güç sunağı ya da hazine (sandık / hazine sunağı).</summary>
-    public enum ChoiceSource { LevelUp, Altar, Treasure }
+    public enum ChoiceSource { LevelUp, Altar, Treasure, Silah }
 
     /// <summary>Bir koşunun durumu: kahraman, süre, tecrübe, silahlar, eşyalar, kartlar, can, kazanma/ölüm.</summary>
     [DefaultExecutionOrder(-100)]
@@ -328,6 +328,8 @@ namespace KulSunagi
             kayit.Aldi(CharacterInfo.StartSkill(id), 0f);
             Started = true;
             player.SetCharacter(id);
+            player.Teleport(Zemin.BaslangicNoktasi);
+            if (FollowCamera.Instance) FollowCamera.Instance.SnapToTarget();
             Time.timeScale = 1f;
             RunStarted?.Invoke();
         }
@@ -453,6 +455,13 @@ namespace KulSunagi
         }
 
         public List<UpgradeOption> RollBoons() => BoonInfo.Pick(rng, Stats.Luck, atilma: Atilma.HakEklenebilir);
+
+        /// <summary>Silah sunağı: yalnız silah kartları (yuva boşsa yeni silah, doluysa eldekilere +1); hiçbiri yoksa kutsama.</summary>
+        public List<UpgradeOption> RollWeapons()
+        {
+            var l = UpgradePicker.PickWeapons(skills, Stats, rng, 3, Stats.Luck, banned);
+            return l.Count > 0 ? l : RollBoons();
+        }
 
         /// <summary>Atılma hakları: 1 ile başlar, sunak kutsamasıyla en fazla 3.</summary>
         public AtilmaHaklari Atilma { get; } = new AtilmaHaklari();

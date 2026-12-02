@@ -196,6 +196,37 @@ namespace KulSunagi
         public static UpgradeOption PickOne(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, ISet<string> exclude, float luck = 0f)
             => Pick(skills, stats, rng, 1, luck, exclude)[0];
 
+        /// <summary>
+        /// Silah sunağı kartları: yuva boşsa alınmamış silahlar, yuvalar doluysa (ya da yeni silah kalmadıysa) eldeki silahlara +1 seviye.
+        /// Evrimleşmiş ya da en üst seviyedeki silah gelmez; boş liste dönebilir.
+        /// </summary>
+        public static List<UpgradeOption> PickWeapons(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, int count = 3, float luck = 0f, ISet<string> banned = null)
+        {
+            var yeni = new List<SkillId>();
+            var eldeki = new List<SkillId>();
+            foreach (SkillId id in Enum.GetValues(typeof(SkillId)))
+            {
+                if (banned != null && banned.Contains("S:" + id)) continue;
+                int lv = skills.TryGetValue(id, out var l) ? l : 0;
+                if (lv == 0) yeni.Add(id);
+                else if (lv < SkillInfo.MaxLevel) eldeki.Add(id);
+            }
+            bool yuvaBos = skills.Count < YuvaKurallari.Silah(stats);
+            var pool = yuvaBos && yeni.Count > 0 ? yeni : eldeki;
+            for (int i = pool.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (pool[i], pool[j]) = (pool[j], pool[i]);
+            }
+            var sonuc = new List<UpgradeOption>();
+            for (int i = 0; i < pool.Count && sonuc.Count < count; i++)
+            {
+                var id = pool[i];
+                sonuc.Add(UpgradeOption.ForSkill(id, skills.TryGetValue(id, out var lv) ? lv : 0, RarityInfo.Roll(rng, luck)));
+            }
+            return sonuc;
+        }
+
         /// <param name="banned">Bu koşu elenen kart anahtarları (<see cref="UpgradeOption.Key"/>): hiç gelmez.</param>
         public static List<UpgradeOption> Pick(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, int count = 3, float luck = 0f, ISet<string> banned = null)
         {

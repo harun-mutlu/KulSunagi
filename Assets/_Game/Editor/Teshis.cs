@@ -124,42 +124,40 @@ namespace KulSunagi.Editor
             return $"tepe ({best.x:0},{best.z:0}) yükseklik {bh:0.0} m";
         }
 
-        /// <summary>Play: oyuncuyu i. tepenin uçurumlu kenarının dibine ışınlar (yüzü tepeye dönük kamera).</summary>
-        public static string TepeDibineGit(int i)
+        /// <summary>Play: oyuncuyu i. platonun ilk rampasının dibine koyar (kamera platoya dönük).</summary>
+        public static string RampaDibineGit(int i)
         {
             var run = RunManager.Instance;
             if (run == null) return "Play modunda değil.";
-            var tp = Zemin.Tepeler[Mathf.Clamp(i, 0, Zemin.Tepeler.Length - 1)];
-            float a = tp.YamacVar ? tp.yamac + Mathf.PI : 0.6f;     // yamacın tersi: uçurum tarafı
-            var p = new Vector3(tp.x + Mathf.Cos(a) * (tp.r * 1.35f + 8f), 0f, tp.z + Mathf.Sin(a) * (tp.r * 1.35f + 8f));
+            var ps = Zemin.Harita.platolar;
+            var tp = ps[Mathf.Clamp(i, 0, ps.Length - 1)];
+            float a = tp.rampalar[0] * Mathf.Deg2Rad;
+            float d = tp.r + tp.RampaBoyu + 6f;
+            var p = new Vector3(tp.x + Mathf.Cos(a) * d, 0f, tp.z + Mathf.Sin(a) * d);
             run.Player.Teleport(Zemin.Yere(p, 0.3f));
             float yaw = Mathf.Atan2(-Mathf.Cos(a), -Mathf.Sin(a)) * Mathf.Rad2Deg;
-            if (FollowCamera.Instance) FollowCamera.Instance.SetView(yaw + 180f, 22f, 30f);
-            return $"tepe {i} dibi ({p.x:0},{p.z:0}) yer {Zemin.Yukseklik(p.x, p.z):0.0} m, tepe {tp.taban + tp.h:0} m";
+            if (FollowCamera.Instance) FollowCamera.Instance.SetView(yaw, 30f, 34f);
+            return $"{tp.ad} rampa dibi ({p.x:0},{p.z:0}) yer {Zemin.Yukseklik(p.x, p.z):0.0} m, plato {Zemin.PlatoUstu(Mathf.Clamp(i, 0, ps.Length - 1)):0.0} m";
         }
-        public static string KuleDibineGit() => TepeDibineGit(3);
 
-        /// <summary>Play: oyuncuyu i. tepenin merkezine (düzlüğüne) koyar.</summary>
+        /// <summary>Play: oyuncuyu i. platonun ortasına koyar.</summary>
         public static string TepeUstuneGit(int i)
         {
             var run = RunManager.Instance;
             if (run == null) return "Play modunda değil.";
-            var tp = Zemin.Tepeler[Mathf.Clamp(i, 0, Zemin.Tepeler.Length - 1)];
+            var ps = Zemin.Harita.platolar;
+            var tp = ps[Mathf.Clamp(i, 0, ps.Length - 1)];
             run.Player.Teleport(Zemin.Yere(new Vector3(tp.x, 0f, tp.z), 0.3f));
             if (FollowCamera.Instance) FollowCamera.Instance.SetView(200f, 60f, 34f);
-            return $"tepe {i} üstü y {Zemin.Yukseklik(tp.x, tp.z):0.0}";
+            return $"{tp.ad} üstü y {Zemin.Yukseklik(tp.x, tp.z):0.0}";
         }
         public static string T0() => TepeUstuneGit(0);
         public static string T1() => TepeUstuneGit(1);
         public static string T2() => TepeUstuneGit(2);
         public static string T3() => TepeUstuneGit(3);
-        public static string T4() => TepeUstuneGit(4);
-        public static string T5() => TepeUstuneGit(5);
-        public static string T6() => TepeUstuneGit(6);
-        public static string T7() => TepeUstuneGit(7);
-        public static string T8() => TepeUstuneGit(8);
+        public static string R0() => RampaDibineGit(0);
+        public static string R2() => RampaDibineGit(2);
 
-        /// <summary>Play: kart ekranı açıksa ilk kartı seçer, duraklamadaysa sürdürür (ölçüm sırasında oyun durmasın).</summary>
         public static string KartVarsaSec()
         {
             var run = RunManager.Instance;
@@ -204,103 +202,6 @@ namespace KulSunagi.Editor
             takilanOnceki.Clear();
             foreach (var kv in simdi) takilanOnceki[kv.Key] = kv.Value;
             return $"80 m içinde {toplam} mob, aynı katta {ayni}, yolsuz {yolsuz}, takılı {takili}" + sb;
-        }
-
-        /// <summary>Play: oyuncuyu Kül Kulesi'nin tepesine koyar (yalnız sarmal yoldan çıkılır), kamera uzak.</summary>
-        public static string KuleTepesineGit()
-        {
-            var run = RunManager.Instance;
-            if (run == null) return "Play modunda değil.";
-            var tp = Zemin.Tepeler[3];
-            run.Player.Teleport(Zemin.Yere(new Vector3(tp.x, 0f, tp.z), 0.3f));
-            if (FollowCamera.Instance) FollowCamera.Instance.SetView(200f, 60f, 45f);
-            return $"kule tepesi y {Zemin.Yukseklik(tp.x, tp.z):0.0}";
-        }
-
-        /// <summary>Sahnedeki Terrain ile Zemin.Yukseklik farkı (tepe bölgelerinde).</summary>
-        public static string TepeAraziFarki()
-        {
-            var ter = Object.FindFirstObjectByType<Terrain>();
-            if (ter == null) return "terrain yok";
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < Zemin.Tepeler.Length; i++)
-            {
-                var tp = Zemin.Tepeler[i];
-                float en = 0f; Vector2 nerede = default;
-                for (float x = tp.x - tp.Etki; x <= tp.x + tp.Etki; x += 0.5f)
-                for (float z = tp.z - tp.Etki; z <= tp.z + tp.Etki; z += 0.5f)
-                {
-                    float d = Mathf.Abs(ter.SampleHeight(new Vector3(x, 0f, z)) + ter.transform.position.y - Zemin.Yukseklik(x, z));
-                    if (d > en) { en = d; nerede = new Vector2(x, z); }
-                }
-                sb.Append($"tepe {i}: en çok fark {en:0.00} m @ {nerede} | ");
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>Her rampa boyunca (merkez çizgisi) ve rampa sonundan içeri: 0,25 m adımda en büyük yükselme açısı.</summary>
-        public static string RampaProfili()
-        {
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < Zemin.Tepeler.Length; i++)
-            {
-                var tp = Zemin.Tepeler[i];
-                if (tp.rampalar == null) continue;
-                foreach (var rp in tp.rampalar)
-                {
-                    float rm = Zemin.UcurumGen + rp.gen * 0.5f;
-                    float enAci = 0f, enS = 0f;
-                    float boy = rp.uz * (tp.r + rm); int n = Mathf.CeilToInt(boy / 0.25f);
-                    int ti = i;
-                    float A(float s) => rp.yon > 0f ? rp.bit - rp.uz + s * rp.uz : rp.bit + rp.uz - s * rp.uz;
-                    // r burada kenardan uzaklık: 0 = uçurum kenarı, rm = yol ortası
-                    Vector2 P(float s, float r) { float a = A(s); float R = Zemin.KenarYaricapi(ti, a) + r; return new Vector2(tp.x + Mathf.Cos(a) * R, tp.z + Mathf.Sin(a) * R); }
-                    var onceki = P(0f, rm);
-                    for (int k = 1; k <= n; k++)
-                    {
-                        var q = P(k / (float)n, rm);
-                        float rise = Zemin.Yukseklik(q.x, q.y) - Zemin.Yukseklik(onceki.x, onceki.y);
-                        float aci = Mathf.Atan2(rise, (q - onceki).magnitude) * Mathf.Rad2Deg;
-                        if (aci > enAci) { enAci = aci; enS = k / (float)n; }
-                        onceki = q;
-                    }
-                    // rampa sonundan merkeze: s = 0.9..1 arası birkaç açıdan içeri yürü
-                    float icAci = 0f; Vector2 icYer = default;
-                    for (float s = 0.85f; s <= 1.0001f; s += 0.025f)
-                    {
-                        var p0 = P(s, rm);
-                        for (float r = rm; r > -6f; r -= 0.25f)
-                        {
-                            var a = P(s, r); var b = P(s, r - 0.25f);
-                            float aci = Mathf.Atan2(Zemin.Yukseklik(b.x, b.y) - Zemin.Yukseklik(a.x, a.y), 0.25f) * Mathf.Rad2Deg;
-                            if (aci > icAci) { icAci = aci; icYer = b; }
-                        }
-                    }
-                    sb.Append($"tepe {i}: yol boyu en dik {enAci:0}° (s {enS:0.00}), sondan içeri en dik {icAci:0}° @ {icYer} | ");
-                }
-            }
-            return sb.ToString();
-        }
-
-        public static string RampaKesit3() => RampaKesit(3);
-        public static string RampaKesit2() => RampaKesit(2);
-        public static string RampaKesit1() => RampaKesit(1);
-
-        /// <summary>Rampanın s = 0.9/0.97/1 noktalarında kenardan içeri yükseklik kesiti.</summary>
-        static string RampaKesit(int i)
-        {
-            var tp = Zemin.Tepeler[i]; var rp = tp.rampalar[0];
-            var sb = new System.Text.StringBuilder();
-            foreach (float s in new[] { 0.9f, 0.97f, 1f })
-            {
-                float a = rp.yon > 0f ? rp.bit - rp.uz + s * rp.uz : rp.bit + rp.uz - s * rp.uz;
-                float R = Zemin.KenarYaricapi(i, a);
-                sb.Append($"s{s}: ");
-                for (float r = 9f; r >= -4f; r -= 0.5f)
-                    sb.Append($"{Zemin.Yukseklik(tp.x + Mathf.Cos(a) * (R + r), tp.z + Mathf.Sin(a) * (R + r)):0.0} ");
-                sb.Append(" | ");
-            }
-            return sb.ToString();
         }
 
         public static string ImlecDurumu()
@@ -410,18 +311,66 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>Haritanın yükseltilmiş kuşbakışı karesi (sis geçici kapalı) → scratchpad/gorsel/kusbakisi.png.</summary>
+        /// <summary>Minimap ikon atlasını büyütülmüş PNG olarak yazar (Temp/kul_ikonlar.png).</summary>
+        public static string MinimapIkonOnizle()
+        {
+            var t = MinimapIkonlari.Atlas;
+            int k = 3, w = t.width * k, h = t.height * k;
+            var o = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var c = t.GetPixelBilinear((x + 0.5f) / w, (y + 0.5f) / h);
+                o.SetPixel(x, y, Color.Lerp(new Color(0.85f, 0.6f, 0.25f), new Color(0.07f, 0.05f, 0.05f), c.a));
+            }
+            o.Apply();
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kul_ikonlar.png");
+            System.IO.File.WriteAllBytes(path, o.EncodeToPNG());
+            Object.DestroyImmediate(o);
+            return path;
+        }
+
         public static string KusBakisi() => KusBakisiKaydet(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kul_kusbakisi.png"));
 
         public static string KusBakisiKaydet(string path)
+        {
+            float R = RunConfig.ArenaRadius;
+            return Goruntu(path, new Vector3(0f, R * 0.95f, -R * 1.2f), Quaternion.Euler(40f, 0f, 0f), 1600, 900, 55f);
+        }
+
+        /// <summary>Küllü Orman simgelerine yakın bakış: Kül Ağacı, dikili taşlar, oduncu köyü, köprü, plato rampası (Temp/kul_simge_*.png).</summary>
+        public static string SimgeBakisi()
+        {
+            var H = Zemin.Harita;
+            var l = new System.Collections.Generic.List<string>();
+            void Bak(string ad, Vector2 hedef, float uzak, float yuk, float yaw)
+            {
+                var y = Zemin.Yukseklik(hedef.x, hedef.y);
+                var rot = Quaternion.Euler(0f, yaw, 0f);
+                var pos = new Vector3(hedef.x, y, hedef.y) + rot * new Vector3(0f, yuk, -uzak);
+                var look = Quaternion.LookRotation(new Vector3(hedef.x, y + 3f, hedef.y) - pos);
+                l.Add(Goruntu(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"kul_simge_{ad}.png"), pos, look, 960, 540, 50f));
+            }
+            foreach (var s in H.simgeler) Bak(s.tur.ToString(), s.Merkez, s.r + 22f, 16f, 25f);
+            H.Kopru(0, out var o, out var yon);
+            Bak("Kopru", o, 22f, 9f, Mathf.Atan2(yon.x, yon.y) * Mathf.Rad2Deg + 40f);
+            var t = H.platolar[0];
+            float a = t.rampalar[0] * Mathf.Deg2Rad;
+            var uc = t.Merkez + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (t.r + t.RampaBoyu);
+            Bak("Rampa", uc, 30f, 14f, Mathf.Atan2(-Mathf.Cos(a), -Mathf.Sin(a)) * Mathf.Rad2Deg + 30f);
+            return string.Join(" | ", l);
+        }
+
+        static string Goruntu(string path, Vector3 pos, Quaternion rot, int w, int h, float fov)
         {
             var go = new GameObject("KusBakisiKamera");
             var cam = go.AddComponent<Camera>();
             var main = Camera.main;
             if (main != null) cam.CopyFrom(main);
-            cam.transform.SetPositionAndRotation(new Vector3(0f, 190f, -230f), Quaternion.Euler(38f, 0f, 0f));
-            cam.fieldOfView = 55f;
-            cam.farClipPlane = 900f;
-            var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
+            cam.transform.SetPositionAndRotation(pos, rot);
+            cam.fieldOfView = fov;
+            cam.farClipPlane = 1200f;
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
             cam.targetTexture = rt;
             bool fog = RenderSettings.fog;
             RenderSettings.fog = false;
@@ -430,8 +379,8 @@ namespace KulSunagi.Editor
                 cam.Render();
                 var prev = RenderTexture.active;
                 RenderTexture.active = rt;
-                var tex = new Texture2D(1600, 900, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
+                var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
                 tex.Apply();
                 RenderTexture.active = prev;
                 System.IO.File.WriteAllBytes(path, tex.EncodeToPNG());

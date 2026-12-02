@@ -279,16 +279,16 @@ namespace KulSunagi
                     vel.z = new ParticleSystem.MinMaxCurve(-0.3f, 0.3f);
                     em.rateOverTime = 150f;
                     break;
-                default: // yavaşça düşen kül
+                default: // Küllü Orman: yavaşça düşen gri kül, arada sönmekte olan korlar
                     height = 12f;
                     main.startLifetime = new ParticleSystem.MinMaxCurve(6f, 8f);
-                    main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
                     main.startSpeed = 0f;
-                    main.startColor = new Color(1f, 0.6f, 0.35f, 0.35f);
+                    main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.62f, 0.58f, 0.56f, 0.45f), new Color(1f, 0.55f, 0.25f, 0.5f));
                     vel.x = new ParticleSystem.MinMaxCurve(0.2f, 0.7f);
                     vel.y = new ParticleSystem.MinMaxCurve(-1.4f, -0.9f);
                     vel.z = new ParticleSystem.MinMaxCurve(-0.2f, 0.2f);
-                    em.rateOverTime = 70f;
+                    em.rateOverTime = 110f;
                     break;
             }
             weather.transform.localPosition = Vector3.zero;
@@ -537,7 +537,7 @@ namespace KulSunagi
             if (EnemyManager.Instance) EnemyManager.Instance.DespawnAll();
             if (EnemyProjectiles.Instance) EnemyProjectiles.Instance.Clear();
             foreach (var a in Altar.All) a.ResetForRegion();
-            run.Player.Teleport(Vector3.zero);
+            run.Player.Teleport(Zemin.BaslangicNoktasi);
             if (FollowCamera.Instance) FollowCamera.Instance.SnapToTarget();
             wind.Reset();
             spirit.Reset();

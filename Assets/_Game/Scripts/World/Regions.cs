@@ -138,7 +138,8 @@ namespace KulSunagi
                         fill = new Color(0.45f, 0.4f, 0.75f), fillIntensity = 0.35f,
                         ambientSky = new Color(0.56f, 0.52f, 0.74f), ambientEquator = new Color(0.42f, 0.36f, 0.42f), ambientGround = new Color(0.21f, 0.18f, 0.17f),
                         fog = new Color(0.30f, 0.26f, 0.36f), fogDensity = 0.012f, fogHeight = 1f,
-                        groundTint = Color.white, propTint = Color.white, grassTint = Color.white,
+                        // Küllü Orman: toprak kül grisine çekilir (sıcak güneş altında pembeleşmesin)
+                        groundTint = new Color(0.8f, 0.78f, 0.84f), propTint = Color.white, grassTint = Color.white,
                         colorFilter = Color.white, temperature = 4f, saturation = 10f,
                         accent = new Color(0.65f, 1f, 0.55f),
                         bloomThreshold = 1.1f, bloomIntensity = 0.55f,

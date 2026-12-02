@@ -24,19 +24,21 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void SadeceBirGucSunagiDonusur()
+        public void HaritadaSabitUcMeydanOkuma()
         {
-            Assert.IsTrue(TrialRules.BecomesTrial(Altar.AltarType.Guc, TrialRules.Slot));
-            Assert.IsFalse(TrialRules.BecomesTrial(Altar.AltarType.Hazine, TrialRules.Slot), "hazine sunağı kalır");
-            Assert.IsFalse(TrialRules.BecomesTrial(Altar.AltarType.Guc, TrialRules.Slot + 1));
-            // 8 sunaklı haritada bu sıradaki sunak güç sunağı olmalı (i % 4 == 3 hazine)
-            int found = 0;
-            for (int i = 0; i < 8; i++)
+            int n = 0;
+            foreach (var s in Zemin.Sunaklar()) if (s.tur == Altar.AltarType.Sinav) n++;
+            Assert.AreEqual(3, n);
+        }
+
+        [Test]
+        public void UyanmaSirasiHerSunagaAyriYuva()
+        {
+            foreach (int count in new[] { 8, 12, 13 })
             {
-                var baseType = i % 4 == 3 ? Altar.AltarType.Hazine : Altar.AltarType.Guc;
-                if (TrialRules.BecomesTrial(baseType, Altar.SlotOf(i, 8))) found++;
+                var gor = new System.Collections.Generic.HashSet<int>();
+                for (int i = 0; i < count; i++) Assert.IsTrue(gor.Add(Altar.SlotOf(i, count)), $"{count} sunakta {i} yuvası çakıştı");
             }
-            Assert.AreEqual(1, found);
         }
 
         [Test]
