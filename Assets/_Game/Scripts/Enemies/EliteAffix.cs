@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace KulSunagi
 {
@@ -15,7 +15,7 @@ namespace KulSunagi
         public const float CevikSpeed = 1.6f;
         public const float TasDeriTaken = 0.55f;
         /// <summary>Kor Dolu: ölünce yerinde işaretli bir patlama bırakır.</summary>
-        public const float KorDoluDelay = 1.1f, KorDoluRadius = 4f, KorDoluDamageMul = 1.1f;
+        public const float KorDoluDelay = UyariKurallari.EnAz, KorDoluRadius = 4f, KorDoluDamageMul = 1.1f;
         /// <summary>Çağırıcı: aralıklarla yanına iskelet çağırır.</summary>
         public const float SummonInterval = 6f;
         public const int SummonCount = 3;

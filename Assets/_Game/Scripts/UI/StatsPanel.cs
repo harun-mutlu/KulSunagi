@@ -70,9 +70,52 @@ namespace KulSunagi
                 21, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(152, 6), new Vector2(0, -60), FontStyle.Normal);
             sub.color = Muted;
 
-            BuildWeapons(UiFactory.Box("Silahlar", frame, -585f, -55f, 540f, 780f), run, cfg);
-            BuildPassives(UiFactory.Box("Pasifler", frame, -15f, -55f, 540f, 780f), run, cfg);
-            BuildInventory(UiFactory.Box("Envanter", frame, 575f, -55f, 560f, 780f), run, cfg);
+            var w = Kaydirilir(UiFactory.Box("Silahlar", frame, -585f, -55f, 540f, 780f));
+            Boy(w, BuildWeapons(w, run, cfg));
+            var p = Kaydirilir(UiFactory.Box("Pasifler", frame, -15f, -55f, 540f, 780f));
+            Boy(p, BuildPassives(p, run, cfg));
+            var e = Kaydirilir(UiFactory.Box("Envanter", frame, 575f, -55f, 560f, 780f));
+            Boy(e, BuildInventory(e, run, cfg));
+        }
+
+        /// <summary>Sütunu kaydırılabilir yapar: içerik sütundan uzunsa sağda kaydırma çubuğu belirir, tekerlek çalışır.</summary>
+        static RectTransform Kaydirilir(RectTransform col)
+        {
+            var view = UiFactory.Rect("Gorunum", col, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-16f, 0f));
+            view.gameObject.AddComponent<RectMask2D>();
+            var hit = view.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            hit.raycastTarget = true;
+            var inner = UiFactory.Rect("Liste", view, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            inner.pivot = new Vector2(0.5f, 1f);
+
+            var bar = UiFactory.Image("KaydirmaCubugu", col, new Color(1f, 1f, 1f, 0.06f), new Vector2(1, 0), new Vector2(1, 1), new Vector2(-8f, 0f), Vector2.zero);
+            var area = UiFactory.Rect("Alan", bar.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var handle = UiFactory.Image("Tutamak", area, new Color(1f, 0.78f, 0.3f, 0.65f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            handle.raycastTarget = true;
+            var sb = bar.gameObject.AddComponent<Scrollbar>();
+            sb.direction = Scrollbar.Direction.BottomToTop;
+            sb.handleRect = handle.rectTransform;
+            sb.targetGraphic = handle;
+            bar.raycastTarget = true;
+
+            var sr = view.gameObject.AddComponent<ScrollRect>();
+            sr.content = inner;
+            sr.viewport = view;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 40f;
+            sr.verticalScrollbar = sb;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return inner;
+        }
+
+        /// <summary>İçeriğin boyu: en alttaki öğenin y'si (negatif) kadar.</summary>
+        static void Boy(RectTransform inner, float lowestY)
+        {
+            inner.sizeDelta = new Vector2(0f, Mathf.Max(0f, -lowestY + 10f));
+            inner.anchoredPosition = Vector2.zero;
         }
 
         static Text Header(RectTransform col, string text, float y)
@@ -95,7 +138,7 @@ namespace KulSunagi
 
         // ---------- silahlar ----------
 
-        void BuildWeapons(RectTransform col, RunManager run, RunConfig cfg)
+        float BuildWeapons(RectTransform col, RunManager run, RunConfig cfg)
         {
             Header(col, "SİLAHLAR", 0f);
             float y = -56f;
@@ -119,7 +162,9 @@ namespace KulSunagi
                 var t = UiFactory.Text("Bos", col, $"{free} silah yuvası boş. Seviye atladıkça yeni silahlar çıkabilir.", 18, TextAnchor.UpperLeft,
                     new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, y - 60), new Vector2(0, y - 6), FontStyle.Italic);
                 t.color = Muted;
+                y -= 60f;
             }
+            return y;
         }
 
         static string WeaponLine(SkillId id, int l, PlayerStats s)
@@ -144,7 +189,7 @@ namespace KulSunagi
 
         // ---------- pasifler ve kutsamalar ----------
 
-        void BuildPassives(RectTransform col, RunManager run, RunConfig cfg)
+        float BuildPassives(RectTransform col, RunManager run, RunConfig cfg)
         {
             Header(col, "PASİFLER", 0f);
             float y = -56f;
@@ -173,7 +218,7 @@ namespace KulSunagi
             {
                 UiFactory.Text("Bos", col, "Haritadaki mor sunakların içinde dur: dolunca bir kutsama seçersin.", 18, TextAnchor.UpperLeft,
                     new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, y - 60), new Vector2(0, y), FontStyle.Italic).color = Muted;
-                return;
+                return y - 60f;
             }
             foreach (var kv in s.BoonTotals)
             {
@@ -184,11 +229,12 @@ namespace KulSunagi
                 UiFactory.Image("Cizgi", row, Line, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 1));
                 y -= 44f;
             }
+            return y;
         }
 
         // ---------- envanter ve istatistikler ----------
 
-        void BuildInventory(RectTransform col, RunManager run, RunConfig cfg)
+        float BuildInventory(RectTransform col, RunManager run, RunConfig cfg)
         {
             Header(col, "ENVANTER", 0f);
             const int Cols = 5;
@@ -260,6 +306,7 @@ namespace KulSunagi
                 float y = sy - 54f - (left.Length + line) * 30f;
                 UiFactory.Text("Ozel", col, text, 17, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(2, y - 28), new Vector2(0, y), FontStyle.Normal).color = Gold;
             }
+            return sy - 54f - (left.Length + (extras.Count + 2) / 3) * 30f;
         }
 
         void ShowTip(ItemId? id, RunManager run)

@@ -18,7 +18,7 @@ namespace KulSunagi
         static readonly Color EnemyCol = new Color(0.95f, 0.3f, 0.25f, 0.85f);
         static readonly Color EliteCol = new Color(1f, 0.55f, 0.15f);
         static readonly Color BossCol = new Color(1f, 0.15f, 0.25f);
-        static readonly Color ChestCol = new Color(1f, 0.82f, 0.35f);
+        static readonly Color ChestCol = new Color(1f, 0.88f, 0.25f);
 
         readonly RectTransform root, content, player;
         readonly Image playerDot;
@@ -73,7 +73,22 @@ namespace KulSunagi
 
         readonly List<NoktaKatmani.Nokta> isaretler = new List<NoktaKatmani.Nokta>();
 
-        void Place(Vector3 world, Color c, float size) => isaretler.Add(new NoktaKatmani.Nokta { p = MapPos(world), boy = size, renk = c });
+        void Place(Vector3 world, Color c, float size, NoktaKatmani.Sekil sekil = NoktaKatmani.Sekil.Daire)
+        {
+            // Koyu kenar: işaretler düşman kalabalığından ve birbirinden ayrılsın
+            var p = MapPos(world);
+            isaretler.Add(new NoktaKatmani.Nokta { p = p, boy = size + 5f, renk = new Color(0.02f, 0.02f, 0.03f, Mathf.Min(0.9f, c.a)), sekil = sekil });
+            isaretler.Add(new NoktaKatmani.Nokta { p = p, boy = size, renk = c, sekil = sekil });
+        }
+
+        /// <summary>Haritada her sunak türünün kendi rengi (sandık altınıyla karışmasın).</summary>
+        public static Color AltarColor(Altar.AltarType t) => t switch
+        {
+            Altar.AltarType.Hazine => new Color(1f, 0.5f, 0.1f),
+            Altar.AltarType.Sinav => new Color(1f, 0.15f, 0.2f),
+            Altar.AltarType.Miknatis => new Color(0.3f, 1f, 0.45f),
+            _ => new Color(0.72f, 0.42f, 1f),
+        };
 
         public void Update(RunManager run)
         {
@@ -95,14 +110,21 @@ namespace KulSunagi
             isaretler.Clear();
             foreach (var a in Altar.All)
             {
-                var c = a.Tint;
-                if (a.Used || !a.IsAwake) c = new Color(c.r * 0.4f, c.g * 0.4f, c.b * 0.4f, 0.6f);
-                Place(a.transform.position, c, a.Used || !a.IsAwake ? 9f : 14f);
+                var c = AltarColor(a.type);
+                bool sonuk = a.Used || !a.IsAwake;
+                if (sonuk) c = new Color(c.r * 0.4f, c.g * 0.4f, c.b * 0.4f, 0.6f);
+                if (a.type == Altar.AltarType.Sinav && !sonuk)
+                {
+                    // Meydan okuma: kırmızı halka (içi koyu)
+                    Place(a.transform.position, c, 17f);
+                    isaretler.Add(new NoktaKatmani.Nokta { p = MapPos(a.transform.position), boy = 8f, renk = new Color(0.05f, 0.03f, 0.04f, 1f) });
+                }
+                else Place(a.transform.position, c, sonuk ? 10f : 15f, NoktaKatmani.Sekil.Elmas);
             }
             if (ChestManager.Instance)
             {
                 ChestManager.Instance.WaitingPositions(chests);
-                foreach (var p in chests) Place(p, ChestCol * pulse + new Color(0, 0, 0, 1f), 15f);
+                foreach (var p in chests) Place(p, ChestCol * pulse + new Color(0, 0, 0, 1f), 14f, NoktaKatmani.Sekil.Kare);
             }
             var rd = RegionDirector.Instance;
             if (rd != null && rd.PortalOpen) Place(rd.PortalPosition, RegionInfo.Palette(rd.NextRegion).accent * pulse + new Color(0, 0, 0, 1f), 20f);
@@ -113,7 +135,13 @@ namespace KulSunagi
             {
                 foreach (var en in enemies.Active)
                 {
-                    if (EnemyRules.IsBoss(en.kind)) { Place(en.pos, BossCol, 22f * pulse); continue; }
+                    if (EnemyRules.IsBoss(en.kind) || en.champion)
+                    {
+                        // Boss ve ara boss: büyük, nabız gibi atan kırmızı daire, beyaz halkalı
+                        isaretler.Add(new NoktaKatmani.Nokta { p = MapPos(en.pos), boy = 36f * pulse, renk = new Color(1f, 1f, 1f, 0.85f) });
+                        Place(en.pos, BossCol, 24f * pulse);
+                        continue;
+                    }
                     if (EnemyRules.IsElite(en.kind)) { Place(en.pos, EliteCol, 13f); continue; }
                     if (e >= MaxEnemyDots) continue;
                     var ep = en.pos;

@@ -171,8 +171,9 @@ namespace KulSunagi
                 if (bak)
                 {
                     var m = look.ReadValue<Vector2>();
-                    yaw = KameraKurallari.Yaw(yaw, m.x * mouseSensitivity);
-                    pitch = KameraKurallari.Pitch(pitch, -m.y * mouseSensitivity);
+                    float sens = mouseSensitivity * GameSettings.MouseSens;
+                    yaw = KameraKurallari.Yaw(yaw, m.x * sens);
+                    pitch = KameraKurallari.Pitch(pitch, -m.y * sens);
                 }
                 yaw = KameraKurallari.Yaw(yaw, rotate.ReadValue<float>() * keyRotateSpeed * dt);
                 targetDistance = KameraKurallari.Zoom(targetDistance, zoom.ReadValue<float>());

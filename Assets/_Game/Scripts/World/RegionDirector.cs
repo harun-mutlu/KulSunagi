@@ -18,7 +18,9 @@ namespace KulSunagi
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         const float PortalEnterRadius = 1.9f;
         const float LavaRadius = 2.4f;
-        const float LavaWarn = 1.15f;
+        public const float LavaWarn = UyariKurallari.EnAz + 0.2f;
+        /// <summary>Patlamanın oyuncunun önüne düştüğü mesafe: koşarak içinden geçip çıkabilmeli, önüne dikilmemeli.</summary>
+        public const float LavaLeadMin = 7f, LavaLeadMax = 10f;
 
         public static RegionDirector Instance { get; private set; }
 
@@ -617,7 +619,7 @@ namespace KulSunagi
                 lavaTimer = UnityEngine.Random.Range(3f, 4.5f);
                 var pl = run.Player;
                 var p = pl.transform.position;
-                var lead = p + pl.transform.forward * UnityEngine.Random.Range(2f, 4.5f);
+                var lead = p + pl.transform.forward * UnityEngine.Random.Range(LavaLeadMin, LavaLeadMax);
                 var spots = new[] { lead, p + (Vector3)(Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f) * Vector3.forward * UnityEngine.Random.Range(4f, 8f)) };
                 foreach (var s in spots)
                 {

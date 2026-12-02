@@ -137,6 +137,14 @@ namespace KulSunagi
         /// <summary>Sıradan elitin n'inci (1'den) öldürülüşü sandık düşürür mü: ilki ve sonra her ikincisi.</summary>
         public static bool EliteDropsChest(int n) => n % 2 == 1;
 
+        /// <summary>Ölünce kaç sandık düşer. Ara boss türü ne olursa olsun (ayı, örümcek, akrep) her zaman 2;
+        /// sıradan elit her ikincide 1. eliteKillNo: sıradan elitin kaçıncı öldürülüşü (1'den), elit değilse yok sayılır.</summary>
+        public static int ChestsOnDeath(EnemyKind kind, bool champion, int eliteKillNo)
+        {
+            if (champion) return 2;
+            return IsElite(kind) && EliteDropsChest(eliteKillNo) ? 1 : 0;
+        }
+
         /// <summary>Ağır vuranların iki temas vuruşu arası en az süre (sıradanlar yalnız oyuncu dokunulmazlığıyla sınırlı).</summary>
         public static float ContactCooldown(EnemyKind kind, bool champion) => champion && kind != EnemyKind.Elite ? 1.1f : kind switch
         {
@@ -242,7 +250,7 @@ namespace KulSunagi
         {
             public const float FirstDelay = 3f, Interval = 7f, Range = 20f;
             public const int Count = 5;
-            public const float Radius = 2.4f, Delay = 1.0f, Stagger = 0.15f, Spread = 3.6f, DamageMul = 0.8f;
+            public const float Radius = 2.4f, Delay = UyariKurallari.EnAz, Stagger = 0.15f, Spread = 3.6f, DamageMul = 0.8f;
 
             /// <summary>k'inci patlamanın oyuncuya göre konumu: ilki tam üstünde, gerisi çevresinde halka.</summary>
             public static UnityEngine.Vector3 Offset(int k, float angle)

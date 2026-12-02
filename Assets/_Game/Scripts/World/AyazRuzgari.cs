@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -16,6 +16,9 @@ namespace KulSunagi
         /// <summary>Düşmanlara uygulanan sürüklenme (m/sn) ve üşüme (yavaşlama).</summary>
         public const float EnemyDrift = 2f;
         public const float EnemySlow = 0.25f;
+
+        /// <summary>Rüzgâr çizgisinin dünya yüksekliği: altındaki zeminin ve oyuncunun üstünde (hangisi yüksekse), lift kadar yukarıda.</summary>
+        public static float StreakHeight(float ground, float playerY, float lift) => Mathf.Max(ground, playerY - 0.5f) + lift;
 
         /// <summary>Esintinin gücü 0..1: uyarıda 0, başta ve sonda yumuşak geçiş.</summary>
         public static float Strength(float t)
@@ -136,7 +139,9 @@ namespace KulSunagi
                 if (o.x > Box) o.x -= 2f * Box; else if (o.x < -Box) o.x += 2f * Box;
                 if (o.z > Box) o.z -= 2f * Box; else if (o.z < -Box) o.z += 2f * Box;
                 offs[i] = o;
-                var p = new Vector3(c.x + o.x, o.y, c.z + o.z);
+                // Yükseklik zemine göre: eskiden dünyada sabit 0.4-2.6 m'deydi, oyuncu tepedeyken çizgiler toprağın altında kalıyordu
+                float gx = c.x + o.x, gz = c.z + o.z;
+                var p = new Vector3(gx, AyazRules.StreakHeight(Zemin.Yukseklik(gx, gz), c.y, o.y), gz);
                 line.SetPosition(0, p - Direction * len);
                 line.SetPosition(1, p);
                 var col = new Color(0.8f, 0.92f, 1f) * alpha;

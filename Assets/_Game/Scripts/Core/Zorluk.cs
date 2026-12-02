@@ -57,7 +57,7 @@ namespace KulSunagi
         };
 
         /// <summary>Koşu içi HUD'da gösterilecek ad; Normal'de boş.</summary>
-        public static string HudLabel(Zorluk z) => z == Zorluk.Normal ? "" : Ad(z);
+        public static string HudLabel(Zorluk z) => Ad(z);
 
         /// <summary>Kayıttaki sayı; bozuksa Normal.</summary>
 

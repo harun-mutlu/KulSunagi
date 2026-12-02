@@ -7,6 +7,13 @@ namespace KulSunagi
     /// Önceden işaretlenen tehlikeler (lav, boss vuruşları, akrep kuyruğu, patlayan hortlak, şövalye hücumu).
     /// Oyun mantığını etkilemez; Oto Oyuncu (bot) kaçmak için okur.
     /// </summary>
+    /// <summary>Yerde beliren hasar işaretlerinin ortak kuralı: patlamadan önce kaçmaya yetecek kadar uyarı.</summary>
+    public static class UyariKurallari
+    {
+        /// <summary>En kısa uyarı süresi (sn). Eskiden 1.0-1.15 sn'ydi; koşarken kaçmak neredeyse imkânsızdı.</summary>
+        public const float EnAz = 1.6f;
+    }
+
     public static class DangerZones
     {
         public struct Zone

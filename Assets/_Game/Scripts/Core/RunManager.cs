@@ -83,6 +83,8 @@ namespace KulSunagi
 
         public bool CanReroll => currentChoices != null && ChoiceRules.Usable(CurrentSource, RerollsLeft);
         public bool CanBanish => currentChoices != null && ChoiceRules.Usable(CurrentSource, BanishesLeft);
+        /// <summary>Bu yuvadaki kart elenebilir mi (Can İksiri havuzda değil, elenmez).</summary>
+        public bool CanBanishAt(int i) => CanBanish && i >= 0 && i < currentChoices.Count && currentChoices[i].Kind != UpgradeKind.Heal;
 
         /// <summary>Yeniden Seç: hak düşer, üç kart yeniden çekilir.</summary>
         public void Reroll()

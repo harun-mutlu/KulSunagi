@@ -820,15 +820,12 @@ namespace KulSunagi
                 if (e.kind == EnemyKind.Hound) Effects.Instance.SparkCircle(pos + Vector3.up * 0.3f, 3f, Ember, 18);
                 if (e.kind != EnemyKind.Minion) Effects.Instance.Ring(pos + Vector3.up * 0.1f, 4f + e.radius * 2f, new Color(0.8f, 0.5f, 1f), 0.5f);
             }
-            if (EnemyRules.IsElite(e.kind) && ChestManager.Instance)
+            if (ChestManager.Instance && (e.champion || EnemyRules.IsElite(e.kind)))
             {
-                // Ara boss iki sandık; sıradan elitlerin yalnız her ikincisi (bot testi: bölüm başına 31 eşya birikiyordu)
-                if (e.champion)
-                {
-                    ChestManager.Instance.Drop(pos);
-                    ChestManager.Instance.Drop(pos + new Vector3(2.5f, 0f, 1.5f));
-                }
-                else if (EnemyRules.EliteDropsChest(++eliteKills)) ChestManager.Instance.Drop(pos);
+                // Ara boss (türü ne olursa olsun) iki sandık; sıradan elitlerin yalnız her ikincisi (bot testi: bölüm başına 31 eşya birikiyordu)
+                int chests = EnemyRules.ChestsOnDeath(e.kind, e.champion, e.champion ? 0 : ++eliteKills);
+                if (chests > 0) ChestManager.Instance.Drop(pos);
+                if (chests > 1) ChestManager.Instance.Drop(pos + new Vector3(2.5f, 0f, 1.5f));
             }
             if (EnemyRules.IsBoss(e.kind) && BossDirector.Instance) BossDirector.Instance.OnBossKilled(e);
             if (e.champion && RunManager.Instance) RunManager.Instance.AddMiniBossKill();

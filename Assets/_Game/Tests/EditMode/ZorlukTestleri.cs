@@ -79,7 +79,7 @@ namespace KulSunagi.Tests
         [Test]
         public void HudEtiketiNormaldeGizli()
         {
-            Assert.AreEqual("", ZorlukKurallari.HudLabel(Zorluk.Normal));
+            Assert.AreEqual("Normal", ZorlukKurallari.HudLabel(Zorluk.Normal), "her zorlukta yazar");
             Assert.AreEqual("Kâbus", ZorlukKurallari.HudLabel(Zorluk.Kabus));
             Assert.AreEqual("Kolay", ZorlukKurallari.HudLabel(Zorluk.Kolay));
         }

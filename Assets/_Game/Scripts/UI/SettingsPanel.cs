@@ -46,7 +46,7 @@ namespace KulSunagi
             var bg = UiFactory.Image("AyarlarPaneli", parent, new Color(0.02f, 0.03f, 0.05f, 0.82f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             bg.raycastTarget = true;
             root = bg.gameObject;
-            box = UiFactory.Box("Kutu", bg.transform, 0f, 0f, 820f, 860f);
+            box = UiFactory.Box("Kutu", bg.transform, 0f, 0f, 820f, 980f);
             var boxImg = box.gameObject.AddComponent<Image>();
             boxImg.color = new Color(0.07f, 0.075f, 0.1f, 1f);
             boxImg.raycastTarget = true;
@@ -61,6 +61,7 @@ namespace KulSunagi
             Add("Ana ses", () => Pct(GameSettings.MasterVolume), d => GameSettings.MasterVolume = GameSettings.StepVolume(GameSettings.MasterVolume, d));
             Add("Müzik", () => Pct(GameSettings.MusicVolume), d => GameSettings.MusicVolume = GameSettings.StepVolume(GameSettings.MusicVolume, d));
             Add("Efekt sesleri", () => Pct(GameSettings.SfxVolume), d => GameSettings.SfxVolume = GameSettings.StepVolume(GameSettings.SfxVolume, d));
+            Add("Fare hassasiyeti", () => $"%{Mathf.RoundToInt(GameSettings.MouseSens * 100f)}", d => GameSettings.MouseSens = GameSettings.StepMouseSens(GameSettings.MouseSens, d));
             Add("Ekran sarsıntısı", () => GameSettings.ShakeNames[GameSettings.Shake], d => GameSettings.Shake = GameSettings.Cycle(GameSettings.Shake, 3, d));
             Add("Hasar sayıları", () => OnOff(GameSettings.DamageNumbers), d => GameSettings.DamageNumbers = !GameSettings.DamageNumbers);
             Add("Mini harita", () => OnOff(GameSettings.Minimap), d => GameSettings.Minimap = !GameSettings.Minimap);
@@ -70,6 +71,7 @@ namespace KulSunagi
             Add("Dikey eşitleme", () => OnOff(GameSettings.VSync), d => GameSettings.VSync = !GameSettings.VSync);
             Add("FPS göstergesi", () => OnOff(GameSettings.ShowFps), d => GameSettings.ShowFps = !GameSettings.ShowFps);
             AddLink("Kontroller", () => ">", () => ShowPage(tuslar));
+            AddLink("Oyunu sıfırla", () => ">", OnayAc);
 
             rows = tuslar;
             foreach (var e in Kontroller.Hepsi)
@@ -95,7 +97,64 @@ namespace KulSunagi
             back = Key("<Keyboard>/escape", "<Gamepad>/buttonEast");
             confirm = Key("<Keyboard>/enter", "<Gamepad>/buttonSouth");
             confirm.AddBinding("<Keyboard>/numpadEnter");
+            OnayKur(bg.transform);
             root.SetActive(false);
+        }
+
+        // ---------- Oyunu sıfırla onayı ----------
+        GameObject onay;
+        Button onayEvet;
+        Text onayEvetYazi;
+        float onayAcildi;
+        public bool OnayAcik => onay != null && onay.activeSelf;
+
+        void OnayKur(Transform parent)
+        {
+            var perde = UiFactory.Image("SifirlaOnayi", parent, new Color(0f, 0f, 0f, 0.75f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            perde.raycastTarget = true;
+            onay = perde.gameObject;
+            var k = UiFactory.Box("Kutu", perde.transform, 0f, 0f, 700f, 330f);
+            var img = k.gameObject.AddComponent<Image>();
+            img.color = new Color(0.08f, 0.06f, 0.07f, 1f);
+            UiFactory.Image("UstCizgi", k, new Color(1f, 0.3f, 0.25f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -4), Vector2.zero);
+            UiFactory.Title("Baslik", k, "OYUNU SIFIRLA", 40, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -84), new Vector2(0, -20)).color = new Color(1f, 0.4f, 0.32f);
+            UiFactory.Text("Aciklama", k, "Bütün Kül, Kül geliştirmeleri, başarımlar ve rekorlar silinecek.\nBu geri alınamaz. Ayarların kalır.", 22, TextAnchor.MiddleCenter,
+                new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 110), new Vector2(-30, -90), FontStyle.Normal).color = new Color(0.9f, 0.9f, 0.94f);
+            var hayir = UiFactory.Button("Vazgec", k, "Vazgeç", 26, new Color(0.3f, 0.32f, 0.4f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-290, 30), new Vector2(-30, 86));
+            hayir.GetComponentInChildren<Text>().color = Color.white;
+            hayir.onClick.AddListener(OnayKapat);
+            onayEvet = UiFactory.Button("Sifirla", k, "Sıfırla", 26, new Color(0.75f, 0.18f, 0.15f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(30, 30), new Vector2(290, 86));
+            onayEvetYazi = onayEvet.GetComponentInChildren<Text>();
+            onayEvetYazi.color = Color.white;
+            onayEvet.onClick.AddListener(() =>
+            {
+                if (Time.unscaledTime - onayAcildi < IlerlemeSifirlama.OnayBekleme) return;
+                IlerlemeSifirlama.OyundaSifirla();
+                OnayKapat();
+                Say("Oyun sıfırlandı");
+                Sifirlandi?.Invoke();
+            });
+            onay.SetActive(false);
+        }
+
+        /// <summary>İlerleme sıfırlandı: Kül/başarım gösteren ekranlar kendini yenilesin.</summary>
+        public event Action Sifirlandi;
+
+        void OnayAc()
+        {
+            onay.SetActive(true);
+            onay.transform.SetAsLastSibling();
+            onayAcildi = Time.unscaledTime;
+            OnayGuncelle();
+        }
+
+        void OnayKapat() { if (onay != null) onay.SetActive(false); }
+
+        void OnayGuncelle()
+        {
+            float gecen = Time.unscaledTime - onayAcildi;
+            onayEvetYazi.text = IlerlemeSifirlama.OnayYazisi(gecen);
+            onayEvet.interactable = gecen >= IlerlemeSifirlama.OnayBekleme;
         }
 
         static string Pct(float v) => $"%{Mathf.RoundToInt(v * 100f)}";
@@ -231,6 +290,7 @@ namespace KulSunagi
         {
             if (!IsOpen) return;
             listening = null;
+            OnayKapat();
             root.SetActive(false);
             closedFrame = Time.frameCount;
             GameSettings.Save();
@@ -240,6 +300,13 @@ namespace KulSunagi
         public void Update()
         {
             if (!IsOpen) return;
+            if (OnayAcik)
+            {
+                // Onay penceresi açıkken yalnız Esc (vazgeç) çalışır; Enter bilerek sıfırlamaz
+                OnayGuncelle();
+                if (back.WasPressedThisFrame()) OnayKapat();
+                return;
+            }
             if (listening != null)
             {
                 if (back.WasPressedThisFrame()) { listening = null; Refresh(); }

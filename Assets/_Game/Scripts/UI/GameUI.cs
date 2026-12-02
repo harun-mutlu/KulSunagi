@@ -47,6 +47,8 @@ namespace KulSunagi
         };
 
         Image hpFill, hpLag, xpFill, vignette, bossFill;
+        /// <summary>Can çubuğu gösterilen boss ya da ara boss.</summary>
+        Enemy barTarget;
         Material hpMat, xpMat;
         static readonly int FillId = Shader.PropertyToID("_Fill"), LagId = Shader.PropertyToID("_Lag");
         Image ofkeFill, ofkeIcon, ofkeBorder;
@@ -250,11 +252,13 @@ namespace KulSunagi
                     bossName.text = boss.CurrentName.ToUpper();
                     bossName.color = dragon ? new Color(1f, 0.78f, 0.5f) : new Color(0.9f, 0.75f, 1f);
                     bossFill.color = dragon ? new Color(0.95f, 0.38f, 0.08f) : new Color(0.7f, 0.25f, 0.95f);
+                    barTarget = boss.Boss;
                     bossBar.gameObject.SetActive(true);
                     StartCoroutine(PopIn(bossBar, 0.4f));
                 };
                 boss.BossDefeated += () =>
                 {
+                    barTarget = null;
                     bossBar.gameObject.SetActive(false);
                     eliteWarned = false; // sonsuz modda sıradaki boss için yine uyar
                     bool endless = run.Mode == RunMode.Sonsuz;
@@ -263,7 +267,17 @@ namespace KulSunagi
                     else if (!boss.IsDefeated) Banner($"{fallen} DÜŞTÜ!  AMA YER SARSILIYOR...", Gold, 3f);
                     else Banner($"{fallen} DÜŞTÜ!", Gold, 2.5f);
                 };
-                boss.MiniBossArrived += e => Banner($"{MiniName().ToUpper()} GELDİ!", new Color(1f, 0.6f, 0.2f), 1.8f, pulse: true);
+                boss.MiniBossArrived += e =>
+                {
+                    Banner($"{MiniName().ToUpper()} GELDİ!", new Color(1f, 0.6f, 0.2f), 1.8f, pulse: true);
+                    // Ara bossun da can çubuğu olur (eskiden yalnız Kemik Lordu ve ejderhada vardı)
+                    barTarget = e;
+                    bossName.text = MiniName().ToUpper();
+                    bossName.color = new Color(1f, 0.8f, 0.55f);
+                    bossFill.color = new Color(0.95f, 0.5f, 0.15f);
+                    bossBar.gameObject.SetActive(true);
+                    StartCoroutine(PopIn(bossBar, 0.4f));
+                };
             }
             var rd = RegionDirector.Instance;
             if (rd != null)
@@ -355,7 +369,7 @@ namespace KulSunagi
             if (bd != null)
             {
                 if (bd.IsDefeated) bossTimeText.text = "";
-                else if (bd.HasArrived) bossTimeText.text = ""; // boss çubuğu adı zaten gösteriyor
+                else if (bd.HasArrived || bossBar.gameObject.activeSelf) bossTimeText.text = ""; // boss çubuğu adı zaten gösteriyor
                 else
                 {
                     float left = bd.TimeUntilBoss(run.Elapsed);
@@ -489,9 +503,12 @@ namespace KulSunagi
                 }
             }
 
-            var boss = BossDirector.Instance;
-            if (boss != null && boss.Boss != null && bossBar.gameObject.activeSelf)
-                UiFactory.SetBar(bossFill, Mathf.Clamp01(boss.Boss.hp / boss.Boss.maxHp));
+            if (bossBar.gameObject.activeSelf)
+            {
+                // Takip edilen boss öldüyse (ara boss) ya da havuza döndüyse çubuk kapanır
+                if (barTarget == null || barTarget.index < 0 || barTarget.hp <= 0f) { barTarget = null; bossBar.gameObject.SetActive(false); }
+                else UiFactory.SetBar(bossFill, Mathf.Clamp01(barTarget.hp / barTarget.maxHp));
+            }
 
             flash = Mathf.Max(0f, flash - udt);
             vignette.color = new Color(0.9f, 0.05f, 0.05f, flash);
@@ -772,11 +789,13 @@ namespace KulSunagi
             bool showBan = levelUp && ChoiceRules.ShowButtons(run.BanishesOwned);
             bool showRe = levelUp && ChoiceRules.ShowButtons(run.RerollsOwned);
 
-            bool canBan = run.CanBanish && busySwap == 0, canRe = run.CanReroll && busySwap == 0;
-            foreach (var c in cards)
+            bool canRe = run.CanReroll && busySwap == 0;
+            for (int i = 0; i < cards.Count; i++)
             {
-                c.banish.gameObject.SetActive(showBan);
-                c.banish.interactable = canBan;
+                var c = cards[i];
+                bool heal = run.CanChoose && !run.CanBanishAt(i) && run.CanBanish;
+                c.banish.gameObject.SetActive(showBan && !heal);
+                c.banish.interactable = run.CanBanishAt(i) && busySwap == 0;
                 c.banishGroup.alpha = run.BanishesLeft > 0 ? 1f : 0.3f;
             }
             rerollButton.gameObject.SetActive(showRe);
@@ -1273,12 +1292,12 @@ namespace KulSunagi
             }
 
             // Yeniden Seç: kartların altında ortada yenile simgesi
-            rerollButton = IconButton("YenidenSec", bg.transform, UiIcons.Refresh, Gold, new Vector2(0.5f, 0.5f), new Vector2(0f, -H / 2 - 20 - 120f), 60f);
+            rerollButton = IconButton("YenidenSec", bg.transform, UiIcons.Refresh, Gold, new Vector2(0.5f, 0.5f), new Vector2(0f, -H / 2 - 20 - 155f), 60f); // kart büyüyünce çarpıyla çakışmasın
 
             rerollButton.onClick.AddListener(() => RunManager.Instance.Reroll());
             rerollGroup = rerollButton.gameObject.AddComponent<CanvasGroup>();
             rightsNote = UiFactory.Text("HakNotu", bg.transform, "", 20, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-400, -H / 2 - 20 - 172f), new Vector2(400, -H / 2 - 20 - 148f), FontStyle.Normal);
+                new Vector2(-400, -H / 2 - 20 - 207f), new Vector2(400, -H / 2 - 20 - 183f), FontStyle.Normal);
 
             rightsNote.color = Muted;
             choicePanel.SetActive(false);

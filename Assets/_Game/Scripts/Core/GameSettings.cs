@@ -10,6 +10,10 @@ namespace KulSunagi
         public static float MasterVolume = 0.8f, MusicVolume = 0.7f, SfxVolume = 0.8f;
         /// <summary>0 kapalı, 1 az, 2 normal.</summary>
         public static int Shake = 2;
+        /// <summary>Fare ile kamera döndürme hassasiyeti (çarpan, 0.25-3).</summary>
+        public static float MouseSens = 1f;
+        public const float MouseSensMin = 0.25f, MouseSensMax = 3f;
+        public static float StepMouseSens(float v, int dir) => Mathf.Clamp(Mathf.Round(v * 4f + dir) / 4f, MouseSensMin, MouseSensMax);
         /// <summary>Grafik kalitesi (<see cref="KaliteSeviyesi"/>): 0 düşük … 3 ultra.</summary>
         public static int Graphics = (int)KaliteSeviyesi.Ultra;
         public static bool DamageNumbers = true, Minimap = true, Fullscreen = true, VSync = true, ShowFps;
@@ -99,6 +103,7 @@ namespace KulSunagi
             MusicVolume = PlayerPrefs.GetFloat("Ayar.Muzik", MusicVolume);
             SfxVolume = PlayerPrefs.GetFloat("Ayar.Efekt", SfxVolume);
             Shake = PlayerPrefs.GetInt("Ayar.Sarsinti", Shake);
+            MouseSens = Mathf.Clamp(PlayerPrefs.GetFloat("Ayar.FareHassasiyeti", MouseSens), MouseSensMin, MouseSensMax);
             Graphics = MigrateGraphics(PlayerPrefs.HasKey("Ayar.Grafik2") ? PlayerPrefs.GetInt("Ayar.Grafik2") : (int?)null,
                                        PlayerPrefs.HasKey("Ayar.Grafik") ? PlayerPrefs.GetInt("Ayar.Grafik") : (int?)null,
                                        GorselAyarlar.Recommended(SystemInfo.graphicsMemorySize, SystemInfo.processorCount, SystemInfo.graphicsDeviceName));
@@ -117,6 +122,7 @@ namespace KulSunagi
             PlayerPrefs.SetFloat("Ayar.Muzik", MusicVolume);
             PlayerPrefs.SetFloat("Ayar.Efekt", SfxVolume);
             PlayerPrefs.SetInt("Ayar.Sarsinti", Shake);
+            PlayerPrefs.SetFloat("Ayar.FareHassasiyeti", MouseSens);
             PlayerPrefs.SetInt("Ayar.Grafik2", Graphics);
             PlayerPrefs.SetInt("Ayar.HasarSayilari", DamageNumbers ? 1 : 0);
             PlayerPrefs.SetInt("Ayar.MiniHarita", Minimap ? 1 : 0);

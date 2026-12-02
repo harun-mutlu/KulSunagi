@@ -703,6 +703,23 @@ namespace KulSunagi.Editor
             return "Haklar verildi, seviye atlatıldı.";
         }
 
+        /// <summary>Ekrandaki kartlar ve elenenler; sonra gerçek koşu durumuyla 3000 çekiliş yapıp elenen kart geldi mi sayar.</summary>
+        public static string EleTara()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var f = BindingFlags.NonPublic | BindingFlags.Instance;
+            var cur = (List<KulSunagi.UpgradeOption>)typeof(RunManager).GetField("currentChoices", f).GetValue(run);
+            var ban = (HashSet<string>)typeof(RunManager).GetField("banned", f).GetValue(run);
+            var sb = new StringBuilder();
+            sb.Append("ekran=").Append(cur == null ? "-" : string.Join(",", cur.Select(o => o.Key))).Append(" elenen=").Append(string.Join(",", ban));
+            var rng = new System.Random(7); int hit = 0;
+            for (int i = 0; i < 3000; i++)
+                foreach (var o in KulSunagi.UpgradePicker.Pick(run.Skills, run.Stats, rng, luck: run.Stats.Luck, banned: ban))
+                    if (ban.Contains(o.Key)) hit++;
+            return sb.Append(" sizinti=").Append(hit).ToString();
+        }
+
         public static string KartEle1() { RunManager.Instance.Banish(0); return $"Elendi. kalan ele={RunManager.Instance.BanishesLeft}"; }
         public static string DirilKabul() { RunManager.Instance.AcceptRevive(); var r = RunManager.Instance; return $"ölü={r.PlayerHealth.IsDead} can={r.PlayerHealth.Current:0} bekliyor={r.AwaitingRevive} hak={r.RevivesLeft}"; }
 
@@ -1700,6 +1717,14 @@ namespace KulSunagi.Editor
             var page = t.GetField("tuslar", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(p);
             t.GetMethod("ShowPage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(p, new[] { page });
             return "kontroller sayfası";
+        }
+        /// <summary>Ayarlar panelinde "Oyunu sıfırla" onay penceresini açar (sıfırlamaz).</summary>
+        public static string SifirlaOnayiAc()
+        {
+            var p = (SettingsPanel)Ayarlar();
+            if (!p.IsOpen) p.Open();
+            typeof(SettingsPanel).GetMethod("OnayAc", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(p, null);
+            return "onay açık";
         }
         /// <summary>Ayarlar panelini kapatır.</summary>
         public static string AyarlarKapat() { ((SettingsPanel)Ayarlar()).Close(); return "ayarlar kapalı"; }
