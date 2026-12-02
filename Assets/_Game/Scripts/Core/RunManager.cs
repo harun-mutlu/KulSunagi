@@ -30,7 +30,7 @@ namespace KulSunagi
         /// <summary>Son seçilen zorluk (kayıtlı, bozuksa Normal).</summary>
         public static Zorluk LastDifficulty
         {
-            get => ZorlukKurallari.FromSaved(PlayerPrefs.GetInt("Ayar.Zorluk", (int)Zorluk.Normal));
+            get => AchievementBook.Shared.AcikOlan(ZorlukKurallari.FromSaved(PlayerPrefs.GetInt("Ayar.Zorluk", (int)Zorluk.Normal)));
             set { PlayerPrefs.SetInt("Ayar.Zorluk", (int)value); PlayerPrefs.Save(); }
         }
         const string RecordKey = "SonsuzRekor";
@@ -48,6 +48,9 @@ namespace KulSunagi
         readonly System.Random rng = new System.Random();
         readonly Dictionary<SkillId, int> skills = new Dictionary<SkillId, int>();
         readonly float[] damageBySkill = new float[Enum.GetValues(typeof(SkillId)).Length];
+        readonly KosuKaydi kayit = new KosuKaydi();
+        /// <summary>Tab ekranının ayrıntıları: silah/pasif/eşya başına öldürme, alınma sayısı, alındığı an.</summary>
+        public KosuKaydi Kayit => kayit;
         readonly Queue<(ChoiceSource source, List<UpgradeOption> options)> rewards = new Queue<(ChoiceSource, List<UpgradeOption>)>();
         List<UpgradeOption> currentChoices;
         int pendingLevels;
@@ -209,6 +212,10 @@ namespace KulSunagi
         /// <summary>Silahın bu koşuda verdiği toplam hasar (taşan hasar sayılmaz).</summary>
         public float DamageOf(SkillId id) => damageBySkill[(int)id];
         public void RecordDamage(SkillId id, float amount) { if (amount > 0f) damageBySkill[(int)id] += amount; }
+        /// <summary>Son vuruşu bu silah yaptı.</summary>
+        public void RecordKill(SkillId id) => kayit.Oldurdu(id);
+        /// <summary>Silahın elde edildiğinden beri saniyelik hasarı.</summary>
+        public float DpsOf(SkillId id) => KosuKaydi.Dps(DamageOf(id), Elapsed, kayit.Since(id));
 
         float leechPool;
         /// <summary>Kan Emici: verilen hasarın payı havuza girer, havuz saniyede en çok LeechCap kadar can doldurur.</summary>
@@ -316,6 +323,9 @@ namespace KulSunagi
             PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
             skills.Clear();
             skills[CharacterInfo.StartSkill(id)] = 1;
+            Array.Clear(damageBySkill, 0, damageBySkill.Length);
+            kayit.Sifirla();
+            kayit.Aldi(CharacterInfo.StartSkill(id), 0f);
             Started = true;
             player.SetCharacter(id);
             Time.timeScale = 1f;
@@ -546,6 +556,7 @@ namespace KulSunagi
             {
                 case UpgradeKind.Skill:
                     skills[c.Skill] = c.TargetLevel;
+                    kayit.Aldi(c.Skill, Elapsed);
                     Stats.AddSkillDamage(c.Skill, RarityInfo.SkillDamageBonus(c.Rarity));
                     SkillLeveled?.Invoke(c.Skill, skills[c.Skill]);
                     break;
@@ -555,6 +566,7 @@ namespace KulSunagi
                     break;
                 case UpgradeKind.Passive:
                     Stats.Apply(c.Passive, c.Multiplier);
+                    kayit.Aldi(c.Passive, Elapsed);
                     if (c.Passive == PassiveId.Dayaniklilik) PlayerHealth.SetMax(Stats.MaxHealth, fill: true);
                     break;
                 case UpgradeKind.Heal:
@@ -562,6 +574,7 @@ namespace KulSunagi
                     break;
                 case UpgradeKind.Item:
                     Items.Add(c.Item);
+                    kayit.Aldi(c.Item, Elapsed);
                     Stats.ApplyItem(c.Item);
                     if (c.Item == ItemId.KanTasi) KanAyi.Hasten(Elapsed, 30f);
                     if (c.Item == ItemId.KristalKalp) { PlayerHealth.SetMax(Stats.MaxHealth, fill: false); PlayerHealth.Heal(25f); }
@@ -618,7 +631,7 @@ namespace KulSunagi
 
             var summary = new RunSummary
             {
-                mode = Mode, character = Character, won = won, seconds = Elapsed, kills = Kills,
+                mode = Mode, difficulty = Difficulty, character = Character, won = won, seconds = Elapsed, kills = Kills,
                 miniBosses = MiniBossKills, bosses = bosses, evolutions = Stats.EvolvedCount,
                 portals = RegionDirector.Instance != null ? RegionDirector.Instance.PortalsTaken : 0,
                 weapons = skills.Count, maxedWeapons = skills.Values.Count(l => l >= SkillInfo.MaxLevel),

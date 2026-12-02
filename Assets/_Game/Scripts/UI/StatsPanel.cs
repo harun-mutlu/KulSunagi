@@ -1,20 +1,27 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace KulSunagi
 {
-    /// <summary>Tab ile açılan karakter ekranı: silahlar, pasifler, sunak kutsamaları, envanter ve bütün istatistikler.</summary>
+    /// <summary>
+    /// Tab ile açılan karakter ekranı: silahlar, pasifler, sunak kutsamaları, envanter ve bütün istatistikler.
+    /// Bir silahın, pasifin ya da eşyanın üstüne gelince fareyi izleyen ayrıntı kutusu açılır.
+    /// </summary>
     public sealed class StatsPanel
     {
         static readonly Color Gold = new Color(1f, 0.78f, 0.3f);
         static readonly Color Muted = new Color(0.66f, 0.71f, 0.8f);
         static readonly Color Slot = new Color(0.06f, 0.065f, 0.09f, 0.95f);
         static readonly Color Line = new Color(1f, 1f, 1f, 0.08f);
+        static readonly Color Evo = new Color(1f, 0.55f, 0.95f);
+        const float TipW = 440f;
 
         readonly GameObject root;
         readonly RectTransform content;
         readonly CanvasGroup group;
-        Text tipTitle, tipDesc;
+        RectTransform tip;
         float openTime;
 
         public bool IsOpen => root.activeSelf;
@@ -37,11 +44,12 @@ namespace KulSunagi
             group.alpha = 0f;
         }
 
-        public void Close() => root.SetActive(false);
+        public void Close() { TipGizle(); root.SetActive(false); }
 
         public void Update()
         {
             if (!IsOpen) return;
+            TipKonumla();
             float t = Mathf.Clamp01((Time.unscaledTime - openTime) / 0.18f);
             group.alpha = t;
             content.localScale = Vector3.one * Mathf.Lerp(1.04f, 1f, 1f - (1f - t) * (1f - t));
@@ -52,6 +60,7 @@ namespace KulSunagi
         void Build()
         {
             UiFactory.Clear(content);
+            tip = null;
             var run = RunManager.Instance;
             var cfg = run.Config;
 
@@ -70,52 +79,12 @@ namespace KulSunagi
                 21, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(152, 6), new Vector2(0, -60), FontStyle.Normal);
             sub.color = Muted;
 
-            var w = Kaydirilir(UiFactory.Box("Silahlar", frame, -585f, -55f, 540f, 780f));
-            Boy(w, BuildWeapons(w, run, cfg));
-            var p = Kaydirilir(UiFactory.Box("Pasifler", frame, -15f, -55f, 540f, 780f));
-            Boy(p, BuildPassives(p, run, cfg));
-            var e = Kaydirilir(UiFactory.Box("Envanter", frame, 575f, -55f, 560f, 780f));
-            Boy(e, BuildInventory(e, run, cfg));
-        }
-
-        /// <summary>Sütunu kaydırılabilir yapar: içerik sütundan uzunsa sağda kaydırma çubuğu belirir, tekerlek çalışır.</summary>
-        static RectTransform Kaydirilir(RectTransform col)
-        {
-            var view = UiFactory.Rect("Gorunum", col, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-16f, 0f));
-            view.gameObject.AddComponent<RectMask2D>();
-            var hit = view.gameObject.AddComponent<Image>();
-            hit.color = Color.clear;
-            hit.raycastTarget = true;
-            var inner = UiFactory.Rect("Liste", view, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
-            inner.pivot = new Vector2(0.5f, 1f);
-
-            var bar = UiFactory.Image("KaydirmaCubugu", col, new Color(1f, 1f, 1f, 0.06f), new Vector2(1, 0), new Vector2(1, 1), new Vector2(-8f, 0f), Vector2.zero);
-            var area = UiFactory.Rect("Alan", bar.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var handle = UiFactory.Image("Tutamak", area, new Color(1f, 0.78f, 0.3f, 0.65f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            handle.raycastTarget = true;
-            var sb = bar.gameObject.AddComponent<Scrollbar>();
-            sb.direction = Scrollbar.Direction.BottomToTop;
-            sb.handleRect = handle.rectTransform;
-            sb.targetGraphic = handle;
-            bar.raycastTarget = true;
-
-            var sr = view.gameObject.AddComponent<ScrollRect>();
-            sr.content = inner;
-            sr.viewport = view;
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 40f;
-            sr.verticalScrollbar = sb;
-            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-            return inner;
-        }
-
-        /// <summary>İçeriğin boyu: en alttaki öğenin y'si (negatif) kadar.</summary>
-        static void Boy(RectTransform inner, float lowestY)
-        {
-            inner.sizeDelta = new Vector2(0f, Mathf.Max(0f, -lowestY + 10f));
-            inner.anchoredPosition = Vector2.zero;
+            var w = UiFactory.Kaydirilir(UiFactory.Box("Silahlar", frame, -585f, -55f, 540f, 780f));
+            UiFactory.Boy(w, BuildWeapons(w, run, cfg));
+            var p = UiFactory.Kaydirilir(UiFactory.Box("Pasifler", frame, -15f, -55f, 540f, 780f));
+            UiFactory.Boy(p, BuildPassives(p, run, cfg));
+            var e = UiFactory.Kaydirilir(UiFactory.Box("Envanter", frame, 575f, -55f, 560f, 780f));
+            UiFactory.Boy(e, BuildInventory(e, run, cfg));
         }
 
         static Text Header(RectTransform col, string text, float y)
@@ -146,7 +115,9 @@ namespace KulSunagi
             foreach (var kv in run.Skills)
             {
                 var row = UiFactory.Rect("Satir", col, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 100), new Vector2(0, y));
-                UiFactory.Sprite("Zemin", row, cfg.cardFill, Slot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+                UiFactory.Sprite("Zemin", row, cfg.cardFill, Slot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true).raycastTarget = true;
+                var sid = kv.Key;
+                row.gameObject.AddComponent<CardHover>().Changed = h => { if (h) SilahTip(sid, run); else TipGizle(); };
                 UiFactory.Sprite("IkonZemin", row, cfg.circleSoft, new Color(1f, 0.6f, 0.3f, 0.35f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(4, -46), new Vector2(96, 46));
                 UiFactory.Sprite("Ikon", row, cfg.SkillIcon(kv.Key), Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, -36), new Vector2(86, 36));
                 UiFactory.Title("Ad", row, run.SkillName(kv.Key), 24, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(108, 0), new Vector2(-10, -10));
@@ -202,7 +173,9 @@ namespace KulSunagi
             foreach (var kv in s.Levels)
             {
                 var row = UiFactory.Rect("Satir", col, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 70), new Vector2(0, y));
-                UiFactory.Sprite("Zemin", row, cfg.cardFill, Slot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+                UiFactory.Sprite("Zemin", row, cfg.cardFill, Slot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true).raycastTarget = true;
+                var pid = kv.Key;
+                row.gameObject.AddComponent<CardHover>().Changed = h => { if (h) PasifTip(pid, run); else TipGizle(); };
                 UiFactory.Sprite("Ikon", row, cfg.PassiveIcon(kv.Key), Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, -28), new Vector2(66, 28));
                 var ad = UiFactory.Title("Ad", row, s.IsEvolved(kv.Key) ? PasifEvrimInfo.Title(kv.Key) : UpgradeOption.PassiveTitle(kv.Key), 21, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(78, 0), new Vector2(-10, -8));
                 if (s.IsEvolved(kv.Key)) ad.color = new Color(1f, 0.55f, 0.95f);
@@ -261,15 +234,10 @@ namespace KulSunagi
                 if (n > 1) UiFactory.Title("Adet", slot, "x" + n, 20, TextAnchor.LowerRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-8, 4));
                 bg.raycastTarget = true;
                 var hover = slot.gameObject.AddComponent<CardHover>();
-                hover.Changed = h => ShowTip(h ? id : (ItemId?)null, run);
+                hover.Changed = h => { if (h) EsyaTip(id, run); else TipGizle(); };
             }
 
-            float top = -56f - Mathf.CeilToInt(slots / (float)Cols) * (S + Gap) - 4f;
-            tipTitle = UiFactory.Title("IpucuAd", col, "", 22, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(2, top - 30), new Vector2(0, top));
-            tipDesc = UiFactory.Text("IpucuAciklama", col, "", 18, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(2, top - 80), new Vector2(0, top - 32), FontStyle.Normal);
-            ShowTip(null, run);
-
-            float sy = top - 96f;
+            float sy = -56f - Mathf.CeilToInt(slots / (float)Cols) * (S + Gap) - 20f;
             Header(col, "İSTATİSTİKLER", sy);
             var s = run.Stats;
             var hp = run.PlayerHealth;
@@ -310,26 +278,121 @@ namespace KulSunagi
             return sy - 54f - (left.Length + (extras.Count + 2) / 3) * 30f;
         }
 
-        void ShowTip(ItemId? id, RunManager run)
+        // ---------- ayrıntı kutusu ----------
+
+        void SilahTip(SkillId id, RunManager run)
         {
-            if (tipTitle == null) return;
-            if (id == null)
+            int lv = run.LevelOf(id);
+            bool evo = run.Stats.IsEvolved(id);
+            float dmg = run.DamageOf(id), total = 0f;
+            foreach (var k in run.Skills.Keys) total += run.DamageOf(k);
+            var k2 = run.Kayit;
+            var rows = new List<(string, string)>
             {
-                bool empty = run.Items.Total == 0;
-                tipTitle.text = empty ? "Henüz eşya yok" : "Bir eşyanın üstüne gel";
-                tipTitle.color = Muted;
-                tipDesc.text = empty ? "Elitleri öldür, düşen sandıkları aç ya da altın hazine sunaklarını doldur." : "";
-                tipDesc.color = Muted;
-                return;
-            }
-            var r = ItemInfo.RarityOf(id.Value);
-            tipTitle.text = $"{ItemInfo.Title(id.Value)}   <size=16>{RarityInfo.Name(r)}</size>";
-            tipTitle.supportRichText = true;
-            tipTitle.color = GameUI.RarityColor(r);
-            int n = run.Items.Count(id.Value);
-            tipDesc.text = ItemInfo.Description(id.Value) + (n > 1 ? $"   (x{n}, her biri ayrı işler)" : "");
-            tipDesc.color = new Color(0.9f, 0.92f, 0.96f);
+                ("Seviye", $"{lv} / {SkillInfo.MaxLevel}"),
+                ("Toplam hasar", Sayi(dmg)),
+                ("Saniyelik hasar", Sayi(run.DpsOf(id))),
+                ("Hasar payı", total > 0f ? $"%{dmg / total * 100f:0}" : "%0"),
+                ("Öldürme", Sayi(k2.KillsOf(id))),
+                ("Alınma", $"{Mathf.Max(1, k2.Alinma(id))} kez"),
+                ("İlk alınış", Format(Mathf.Max(0f, k2.Since(id)))),
+                ("Evrim", evo ? "Evrimleşti" : lv >= SkillInfo.MaxLevel ? "Hazır, tüccarı bul" : "En üst seviyede açılır"),
+            };
+            string desc = evo ? EvolutionInfo.Description(id) : $"Evrimi {EvolutionInfo.Title(id)}: {EvolutionInfo.Description(id)}";
+            TipGoster(run.SkillName(id), evo ? Evo : Gold, desc, evo ? Evo : Muted, rows);
         }
+
+        void PasifTip(PassiveId id, RunManager run)
+        {
+            var s = run.Stats;
+            int lv = s.Levels.TryGetValue(id, out var l) ? l : 0;
+            bool evo = s.IsEvolved(id);
+            bool evrimli = PlayerStats.Havuzda(id);
+            float etki = s.PassiveTotals.TryGetValue(id, out var t) ? t : 0f;
+            var k = run.Kayit;
+            var rows = new List<(string, string)>
+            {
+                ("Seviye", $"{lv} / {PlayerStats.PassiveMaxLevel}"),
+                ("Toplam etki", UpgradeOption.FormatPassive(id, etki)),
+                ("Alınma", $"{k.Alinma(id)} kez"),
+                ("İlk alınış", k.Since(id) >= 0f ? Format(k.Since(id)) : "-"),
+            };
+            if (evrimli) rows.Add(("Evrim", evo ? "Evrimleşti" : lv >= PlayerStats.PassiveMaxLevel ? "Hazır, tüccarı bul" : "En üst seviyede açılır"));
+            string desc = !evrimli ? "" : evo ? PasifEvrimInfo.Description(id) : $"Evrimi {PasifEvrimInfo.Title(id)}: {PasifEvrimInfo.Description(id)}";
+            TipGoster(evo ? PasifEvrimInfo.Title(id) : UpgradeOption.PassiveTitle(id), evo ? Evo : new Color(0.45f, 0.75f, 1f), desc, evo ? Evo : Muted, rows);
+        }
+
+        void EsyaTip(ItemId id, RunManager run)
+        {
+            var r = ItemInfo.RarityOf(id);
+            float ilk = run.Kayit.Since(id);
+            var rows = new List<(string, string)>
+            {
+                ("Nadirlik", RarityInfo.Name(r)),
+                ("Adet", $"{run.Items.Count(id)}"),
+                ("İlk alınış", ilk >= 0f ? Format(ilk) : "-"),
+            };
+            TipGoster(ItemInfo.Title(id), GameUI.RarityColor(r), ItemInfo.Description(id), new Color(0.9f, 0.92f, 0.96f), rows);
+        }
+
+        void TipGoster(string baslik, Color renk, string aciklama, Color aciklamaRenk, List<(string sol, string sag)> rows)
+        {
+            TipGizle();
+            var c = new Vector2(0.5f, 0.5f);
+            tip = UiFactory.Rect("Ayrinti", content, c, c, Vector2.zero, Vector2.zero);
+            tip.pivot = new Vector2(0f, 1f);
+            tip.sizeDelta = new Vector2(TipW, 200f);
+            UiFactory.Image("Zemin", tip, new Color(0.035f, 0.04f, 0.06f, 0.97f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            UiFactory.Image("Serit", tip, renk, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -3), Vector2.zero);
+            float y = -14f;
+            UiFactory.Title("Ad", tip, baslik, 26, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, y - 34), new Vector2(-18, y)).color = renk;
+            y -= 40f;
+            if (!string.IsNullOrEmpty(aciklama))
+            {
+                var d = UiFactory.Text("Aciklama", tip, aciklama, 18, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, y - 60), new Vector2(-18, y), FontStyle.Normal);
+                d.color = aciklamaRenk;
+                float h = Mathf.Ceil(d.preferredHeight) + 4f;
+                d.rectTransform.offsetMin = new Vector2(18, y - h);
+                y -= h + 8f;
+            }
+            UiFactory.Image("Cizgi", tip, Line, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, y - 1), new Vector2(-18, y));
+            y -= 8f;
+            foreach (var (sol, sag) in rows)
+            {
+                UiFactory.Text("Sol", tip, sol, 19, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, y - 28), new Vector2(-18, y), FontStyle.Normal).color = Muted;
+                UiFactory.Text("Sag", tip, sag, 19, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, y - 28), new Vector2(-18, y));
+                y -= 29f;
+            }
+            tip.sizeDelta = new Vector2(TipW, -y + 12f);
+            tip.SetAsLastSibling();
+            TipKonumla();
+        }
+
+        void TipGizle()
+        {
+            if (tip != null) Object.Destroy(tip.gameObject);
+            tip = null;
+        }
+
+        /// <summary>Kutu farenin sağ altında durur; ekrandan taşacaksa sola / yukarı kayar.</summary>
+        void TipKonumla()
+        {
+            if (tip == null || Mouse.current == null) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(content, Mouse.current.position.ReadValue(), null, out var m)) return;
+            var r = content.rect;
+            var size = tip.sizeDelta;
+            float x = m.x + 26f, y = m.y - 18f;
+            if (x + size.x > r.xMax - 10f) x = m.x - 26f - size.x;
+            if (y - size.y < r.yMin + 10f) y = r.yMin + 10f + size.y;
+            x = Mathf.Clamp(x, r.xMin + 10f, r.xMax - 10f - size.x);
+            y = Mathf.Min(y, r.yMax - 10f);
+            tip.anchoredPosition = new Vector2(x, y);
+        }
+
+        /// <summary>Kısa sayı: 950, 12,3 bin, 1,25 milyon.</summary>
+        static string Sayi(float v) => v >= 1e6f ? $"{v / 1e6f:0.00} milyon".Replace('.', ',')
+            : v >= 1e4f ? $"{v / 1000f:0.0} bin".Replace('.', ',')
+            : $"{v:0}";
 
         static string Format(float t) => $"{(int)t / 60}:{(int)t % 60:00}";
     }

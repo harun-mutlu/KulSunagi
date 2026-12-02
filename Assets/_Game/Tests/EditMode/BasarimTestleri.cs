@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using NUnit.Framework;
 
 namespace KulSunagi.Tests
@@ -101,7 +101,9 @@ namespace KulSunagi.Tests
             Assert.AreEqual(20 + 30, AchievementBook.TotalReward(f));
             int all = AchievementInfo.All.Sum(AchievementInfo.Reward);
             Assert.Greater(all, 1000);
-            Assert.Less(all, 2000, "başarımlar tüm geliştirmelerin yarısından azını karşılamalı");
+            int gelistirme = 0;
+            foreach (var u in KulInfo.All) for (int r = 0; r < KulInfo.MaxRank(u); r++) gelistirme += KulInfo.Cost(u, r);
+            Assert.Less(all, gelistirme / 2, "başarımlar tüm geliştirmelerin yarısından azını karşılamalı");
         }
 
         [Test]

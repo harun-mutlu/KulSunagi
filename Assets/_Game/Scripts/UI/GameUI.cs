@@ -73,6 +73,7 @@ namespace KulSunagi
         SettingsPanel settings;
         KulShopPanel shop;
         AchievementsPanel achievements;
+        EvrimKitabi kitap;
         GirisAnimasyonu giris;
         RectTransform endAch;
         Text fpsText;
@@ -126,12 +127,16 @@ namespace KulSunagi
             select.OpenSettings = settings.Open;
             select.OpenShop = shop.Open;
             select.OpenAchievements = achievements.Open;
+            kitap = new EvrimKitabi(canvasRoot);
+            select.OpenEvrimKitabi = kitap.Open;
             giris = new GirisAnimasyonu(canvasRoot);
-            settings.Closed += () =>
+            Action duraklatmayaDon = () =>
             {
                 var r = RunManager.Instance;
                 if (r != null && r.IsPaused && !r.IsOver && !stats.IsOpen && !tuccar.IsOpen) pausePanel.SetActive(true);
             };
+            settings.Closed += duraklatmayaDon;
+            kitap.Closed += duraklatmayaDon;
             tab = Kontroller.Al(Eylem.Karakter);
             etkilesim = Kontroller.Al(Eylem.Etkilesim);
             pick1 = Key("<Keyboard>/1", "<Keyboard>/numpad1");
@@ -163,7 +168,7 @@ namespace KulSunagi
         void Start()
         {
             var run = RunManager.Instance;
-            run.PauseBlocker = () => settings.BlocksInput;
+            run.PauseBlocker = () => settings.BlocksInput || kitap.BlocksInput;
             run.RevivePrompt += () =>
             {
                 reviveLabel.text = DeathRules.ReviveLabel(run.RevivesLeft);
@@ -324,6 +329,7 @@ namespace KulSunagi
             settings?.Dispose();
             shop?.Dispose();
             achievements?.Dispose();
+            kitap?.Dispose();
         }
 
         void Update()
@@ -335,17 +341,18 @@ namespace KulSunagi
             settings.Update();
             shop.Update();
             achievements.Update();
+            kitap.Update();
             giris.Update(udt);
 
             UpdateFps(udt);
             minimap.SetVisible(GameSettings.Minimap);
             minimap.KanAyiGuncelle(run);
-            if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput) select.Update();
+            if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput && !kitap.BlocksInput) select.Update();
             stats.Update();
             tuccar.Update();
             hudShown = Mathf.MoveTowards(hudShown, run.Started ? 1f : 0f, udt * 2.5f);
             hudGroup.alpha = hudShown;
-            if (!run.Started || settings.BlocksInput) return;
+            if (!run.Started || settings.BlocksInput || kitap.BlocksInput) return;
 
             if (tab.WasPressedThisFrame() && !run.IsOver && !run.IsChoosing)
             {
@@ -1404,13 +1411,15 @@ namespace KulSunagi
             b.onClick.AddListener(() => RunManager.Instance.SetPaused(false));
             var s = UiFactory.Button("Ayarlar", bg.transform, "Ayarlar", 24, new Color(0.95f, 0.8f, 0.45f), c, c, new Vector2(-170, -40), new Vector2(170, 14));
             s.onClick.AddListener(() => { pausePanel.SetActive(false); settings.Open(); });
-            var m = UiFactory.Button("Secim", bg.transform, "Seçim ekranına dön", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -110), new Vector2(170, -56));
+            var k = UiFactory.Button("EvrimKitabi", bg.transform, "Evrim Kitabı", 24, new Color(1f, 0.62f, 0.95f), c, c, new Vector2(-170, -110), new Vector2(170, -56));
+            k.onClick.AddListener(() => { pausePanel.SetActive(false); kitap.Open(); });
+            var m = UiFactory.Button("Secim", bg.transform, "Seçim ekranına dön", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -180), new Vector2(170, -126));
             m.onClick.AddListener(() => RunManager.Instance.Restart());
-            var a = UiFactory.Button("AnaMenu", bg.transform, "Ana menü", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -180), new Vector2(170, -126));
+            var a = UiFactory.Button("AnaMenu", bg.transform, "Ana menü", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -250), new Vector2(170, -196));
             a.onClick.AddListener(() => RunManager.Instance.MainMenu());
-            var q = UiFactory.Button("Cik", bg.transform, "Oyundan çık", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -250), new Vector2(170, -196));
+            var q = UiFactory.Button("Cik", bg.transform, "Oyundan çık", 24, new Color(0.75f, 0.78f, 0.85f), c, c, new Vector2(-170, -320), new Vector2(170, -266));
             q.onClick.AddListener(() => RunManager.Instance.Quit());
-            SusluLevha(bg.transform, new Vector2(-330, -300), new Vector2(330, 260), new Color(0.85f, 0.7f, 0.42f), 1);
+            SusluLevha(bg.transform, new Vector2(-330, -370), new Vector2(330, 260), new Color(0.85f, 0.7f, 0.42f), 1);
             pausePanel.SetActive(false);
         }
 

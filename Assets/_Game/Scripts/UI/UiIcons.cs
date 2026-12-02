@@ -6,7 +6,16 @@ namespace KulSunagi
     public static class UiIcons
     {
         const int N = 96;
-        static Sprite cross, refresh, dash, ofke, halka, disk;
+        static Sprite cross, refresh, dash, ofke, halka, disk, kilit;
+
+        /// <summary>Asma kilit: yuvarlak köşeli gövde ve üstte kulp.</summary>
+        public static Sprite Kilit => kilit ??= Make((x, y) =>
+        {
+            var q = new Vector2(Mathf.Abs(x - 48f) - 24f, Mathf.Abs(y - 32f) - 20f);
+            float govde = new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - 5f;
+            float kulp = Mathf.Max(Mathf.Abs(Vector2.Distance(new Vector2(x, y), new Vector2(48f, 60f)) - 16f) - 5f, 52f - y);
+            return Mathf.Min(govde, kulp);
+        });
 
         /// <summary>İnce halka (radyal dolgu için).</summary>
         public static Sprite Halka => halka ??= Make((x, y) => Mathf.Abs(Vector2.Distance(new Vector2(x, y), new Vector2(48f, 48f)) - 40f) - 5f);

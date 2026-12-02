@@ -758,7 +758,7 @@ namespace KulSunagi
             e.knockback += knock * KnockMul(e);
             if (DamageNumbers.Instance) DamageNumbers.Instance.Show(e.transform.position + Vector3.up * (1.8f + e.radius), dmg, crit);
             if (blocked && Effects.Instance) Effects.Instance.Sparks(e.transform.position + Vector3.up * 1.2f + e.transform.forward * 0.6f, new Color(1f, 0.9f, 0.6f), 6);
-            if (e.hp <= 0f) Kill(e, run);
+            if (e.hp <= 0f) { if (source.HasValue) run.RecordKill(source.Value); Kill(e, run); }
             else if (blocked) GameAudio.Play("shield", 0.25f, 0.1f, 0.08f, 1.4f);
             else GameAudio.Play("hit", crit ? 0.5f : 0.3f, 0.15f, 0.05f, crit ? 1.15f : 1f);
         }

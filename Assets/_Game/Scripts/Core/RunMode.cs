@@ -2,7 +2,7 @@
 
 namespace KulSunagi
 {
-    /// <summary>Bölüm: 15 dakika, sonunda Kemik Lordu, yenince zafer. Sonsuz: süre yok, durmadan güçlenen dalgalar ve tekrarlayan bosslar.</summary>
+    /// <summary>Bölüm: iki ara boss, Kemik Lordu ve Kül Ejderhası (sıra BossSirasi'nda), Ejderha ölünce zafer. Sonsuz: süre yok, durmadan güçlenen dalgalar ve tekrarlayan bosslar.</summary>
     public enum RunMode { Bolum, Sonsuz }
 
     public enum BossKind { KemikLordu, KulEjderhasi }

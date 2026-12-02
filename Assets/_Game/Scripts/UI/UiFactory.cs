@@ -116,6 +116,46 @@ namespace KulSunagi
             return Rect(name, parent, c, c, new Vector2(x - w / 2f, y - h / 2f), new Vector2(x + w / 2f, y + h / 2f));
         }
 
+        /// <summary>Alanı kaydırılabilir yapar: içerik alandan uzunsa sağda kaydırma çubuğu belirir, tekerlek çalışır. İçerik kabını döndürür.</summary>
+        public static RectTransform Kaydirilir(RectTransform col)
+        {
+            var view = Rect("Gorunum", col, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-16f, 0f));
+            view.gameObject.AddComponent<RectMask2D>();
+            var hit = view.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            hit.raycastTarget = true;
+            var inner = Rect("Liste", view, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            inner.pivot = new Vector2(0.5f, 1f);
+
+            var bar = Image("KaydirmaCubugu", col, new Color(1f, 1f, 1f, 0.06f), new Vector2(1, 0), new Vector2(1, 1), new Vector2(-8f, 0f), Vector2.zero);
+            var area = Rect("Alan", bar.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var handle = Image("Tutamak", area, new Color(1f, 0.78f, 0.3f, 0.65f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            handle.raycastTarget = true;
+            var sb = bar.gameObject.AddComponent<Scrollbar>();
+            sb.direction = Scrollbar.Direction.BottomToTop;
+            sb.handleRect = handle.rectTransform;
+            sb.targetGraphic = handle;
+            bar.raycastTarget = true;
+
+            var sr = view.gameObject.AddComponent<ScrollRect>();
+            sr.content = inner;
+            sr.viewport = view;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 40f;
+            sr.verticalScrollbar = sb;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return inner;
+        }
+
+        /// <summary>Kaydırılan içeriğin boyu: en alttaki öğenin y'si (negatif) kadar.</summary>
+        public static void Boy(RectTransform inner, float lowestY)
+        {
+            inner.sizeDelta = new Vector2(0f, Mathf.Max(0f, -lowestY + 10f));
+            inner.anchoredPosition = Vector2.zero;
+        }
+
         /// <summary>Bir dönüşümün bütün çocuklarını yok eder (dinamik listeleri yeniden kurmak için).</summary>
         public static void Clear(Transform t)
         {

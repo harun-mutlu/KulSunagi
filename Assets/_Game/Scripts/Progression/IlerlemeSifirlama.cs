@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 namespace KulSunagi
@@ -18,6 +18,10 @@ namespace KulSunagi
             foreach (var u in KulInfo.All) store.SetInt("Kul." + u, 0);
             foreach (var a in AchievementInfo.All) store.SetInt("Basarim." + a, 0);
             foreach (CharacterId c in Enum.GetValues(typeof(CharacterId))) store.SetInt("Basarim.Zafer." + c, 0);
+            store.SetInt(AchievementBook.ToplamOldurmeKey, 0);
+            // Zorluk kilidi de baştan: yalnız Kolay açık
+            store.SetInt(AchievementBook.EskiKayitKey, 0);
+            store.SetInt(AchievementBook.GecisKey, 1);
             store.Save();
         }
 

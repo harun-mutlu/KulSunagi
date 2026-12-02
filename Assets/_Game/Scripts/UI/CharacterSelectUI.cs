@@ -51,6 +51,8 @@ namespace KulSunagi
             public RectTransform rt;
             public CanvasGroup group;
             public Image glow, border;
+            public GameObject kilit;
+            public bool kilitli;
             public Vector2 home;
         }
 
@@ -78,7 +80,7 @@ namespace KulSunagi
         bool menuStage = true, menuPicking;
         int menuFocus;
         /// <summary>Ana menüden açılan paneller (GameUI bağlar).</summary>
-        public Action OpenSettings, OpenShop, OpenAchievements;
+        public Action OpenSettings, OpenShop, OpenAchievements, OpenEvrimKitabi;
         /// <summary>"Yeniden dene" sahneyi yeniden yükler: ana menü atlanır, doğrudan mod seçimi açılır.</summary>
         public static bool SkipMainMenu;
 
@@ -154,6 +156,7 @@ namespace KulSunagi
             AddMenu("OYNA", ShowModesFromMenu);
             AddMenu("KÜL SUNAĞI", () => OpenShop?.Invoke());
             AddMenu("BAŞARIMLAR", () => OpenAchievements?.Invoke());
+            AddMenu("EVRİM KİTABI", () => OpenEvrimKitabi?.Invoke());
             AddMenu("AYARLAR", () => OpenSettings?.Invoke());
             AddMenu("ÇIKIŞ", () => RunManager.Instance.Quit());
 
@@ -358,12 +361,12 @@ namespace KulSunagi
             var o = name.gameObject.AddComponent<Outline>();
             o.effectColor = new Color(0f, 0f, 0f, 0.6f);
             o.effectDistance = new Vector2(2, -2);
-            UiFactory.Text("Alt", b, endless ? "Süre sınırı yok. Ne kadar dayanabilirsin?" : "15 dakika, sonunda Kemik Lordu ve Kül Ejderhası", 22, TextAnchor.MiddleCenter,
+            UiFactory.Text("Alt", b, endless ? "Süre sınırı yok. Ne kadar dayanabilirsin?" : "İki ara boss, Kemik Lordu ve en sonda Kül Ejderhası", 22, TextAnchor.MiddleCenter,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(10, -150), new Vector2(-10, -114), FontStyle.Italic).color = new Color(0.9f, 0.88f, 0.95f);
             UiFactory.Image("Cizgi", b, new Color(col.r, col.g, col.b, 0.45f), new Vector2(0.12f, 1), new Vector2(0.88f, 1), new Vector2(0, -166), new Vector2(0, -164));
             string bullets = endless
-                ? "•  Düşmanlar durmadan çoğalır ve güçlenir\n•  Her 10 dakikada bir Kemik Lordu ya da Kül Ejderhası gelir\n•  Ara bosslar portal açar, bölgeler sırayla değişir\n•  Ölünce biter, rekorunu geçmeye çalış"
-                : "•  Düşmanlar her 30 saniyede güçlenir\n•  5. ve 10. dakikada ara boss çıkar, portalı seni yeni bölgeye götürür\n•  14. dakikadan sonra yalnız elitler gelir\n•  15. dakikada Kemik Lordu, ardından Kül Ejderhası";
+                ? "•  Düşmanlar durmadan çoğalır ve güçlenir\n•  Ara boss ile Kemik Lordu ya da Kül Ejderhası sırayla gelir\n•  Ara bosslar portal açar, bölgeler sırayla değişir\n•  Ölünce biter, rekorunu geçmeye çalış"
+                : "•  Düşmanlar her 30 saniyede güçlenir\n•  İlk ara boss 5. dakikada çıkar, portalı seni yeni bölgeye götürür\n•  Her boss öldükten 5 dakika sonra sıradaki gelir\n•  Büyük bosstan önceki son dakikada yalnız elitler gelir";
             var bl = UiFactory.Text("Maddeler", b, bullets, 21, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(46, 80), new Vector2(-30, -186), FontStyle.Normal);
             bl.lineSpacing = 1.35f;
             bl.color = new Color(0.86f, 0.88f, 0.94f);
@@ -408,6 +411,14 @@ namespace KulSunagi
             bl.lineSpacing = 1.35f;
             bl.color = new Color(0.86f, 0.88f, 0.94f);
             UiFactory.Title("Kul", b, lines[lines.Length - 1], 30, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 52), new Vector2(0, 96)).color = col;
+            // Kilit: bir önceki zorlukta Bölüm bitirilince kalkar
+            // Maddelerin bulunduğu orta bant örtülür; ad ve Kül çarpanı görünür kalır
+            var kilit = UiFactory.Image("Kilit", b, new Color(0.055f, 0.058f, 0.08f, 1f), Vector2.zero, Vector2.one, new Vector2(0, 100), new Vector2(0, -122));
+            UiFactory.Sprite("Simge", kilit.transform, UiIcons.Kilit, new Color(0.8f, 0.82f, 0.88f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-30, -78), new Vector2(30, -18));
+            if (z > Zorluk.Kolay)
+                UiFactory.Text("Kosul", kilit.transform, $"Bölüm modunu\n{ZorlukKurallari.Ad(z - 1)} zorlukta bitir", 21, TextAnchor.UpperCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(14, -150), new Vector2(-14, -88), FontStyle.Normal).color = new Color(0.8f, 0.82f, 0.88f);
+            c.kilit = kilit.gameObject;
+            c.kilit.SetActive(false);
             c.border = UiFactory.Sprite("Kenar", c.rt, cfg.cardBorder, new Color(col.r, col.g, col.b, 0.5f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
             var btn = c.rt.gameObject.AddComponent<Button>();
             btn.targetGraphic = body;
@@ -437,8 +448,8 @@ namespace KulSunagi
                 c.rt.anchoredPosition = c.home + new Vector2(0f, Mathf.LerpUnclamped(-380f, on ? 16f : 0f, e));
                 c.group.alpha = Mathf.Clamp01(k * 2f);
                 c.rt.localScale = Vector3.one * Mathf.Lerp(c.rt.localScale.x, on ? 1.04f : 0.97f, 1f - Mathf.Exp(-12f * udt));
-                var col = DiffColor(c.z);
-                c.glow.color = new Color(col.r, col.g, col.b, on ? 0.55f + Mathf.Sin(now * 4f) * 0.12f : 0.06f);
+                var col = c.kilitli ? new Color(0.55f, 0.56f, 0.6f) : DiffColor(c.z);
+                c.glow.color = new Color(col.r, col.g, col.b, on ? (c.kilitli ? 0.25f : 0.55f + Mathf.Sin(now * 4f) * 0.12f) : 0.06f);
                 c.border.color = new Color(col.r, col.g, col.b, on ? 1f : 0.4f);
             }
         }
@@ -446,6 +457,7 @@ namespace KulSunagi
         void PickDiff(Zorluk z)
         {
             if (diffPicking || !diffStage) return;
+            if (!AchievementBook.Shared.ZorlukAcik(z)) { focusedDiff = z; GameAudio.Play("ui_back", 0.6f, 0f); return; }
             diffPicking = true;
             focusedDiff = z;
             GameAudio.Play("ui_confirm", 0.8f, 0f);
@@ -486,6 +498,8 @@ namespace KulSunagi
             diffStage = true;
             diffPage.gameObject.SetActive(true);
             subtitle.text = $"Zorluğu seç  ·  {ModeRules.Name(RunManager.LastMode)}";
+            focusedDiff = AchievementBook.Shared.AcikOlan(focusedDiff);
+            foreach (var c in diffCards) { c.kilitli = !AchievementBook.Shared.ZorlukAcik(c.z); c.kilit.SetActive(c.kilitli); }
             foreach (var c in diffCards) { c.group.alpha = 0f; c.rt.localScale = Vector3.one; c.rt.anchoredPosition = c.home + new Vector2(0f, -380f); }
             openTime = Time.unscaledTime;
         }

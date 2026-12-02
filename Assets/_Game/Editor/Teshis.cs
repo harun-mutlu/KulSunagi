@@ -649,6 +649,56 @@ namespace KulSunagi.Editor
             return "Tab paneli açıldı.";
         }
 
+        static T UiAlan<T>(string ad) where T : class
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            return ui == null ? null : typeof(GameUI).GetField(ad, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui) as T;
+        }
+
+        /// <summary>Evrim Kitabı'nı açar ya da kapatır.</summary>
+        public static string KitapAc()
+        {
+            var k = UiAlan<EvrimKitabi>("kitap");
+            if (k == null) return "Play modunda değil.";
+            if (k.IsOpen) { k.Close(); return "Kitap kapandı."; }
+            k.Open();
+            return "Kitap açık.";
+        }
+
+        /// <summary>Başarımlar panelini açar ya da kapatır.</summary>
+        public static string BasarimAc()
+        {
+            var b = UiAlan<AchievementsPanel>("achievements");
+            if (b == null) return "Play modunda değil.";
+            if (b.IsOpen) { b.Close(); return "Başarımlar kapandı."; }
+            b.Open();
+            return "Başarımlar açık.";
+        }
+
+        /// <summary>Açık Tab panelinde ilk silahın ayrıntı kutusunu gösterir.</summary>
+        public static string TabSilahIpucu()
+        {
+            var st = UiAlan<StatsPanel>("stats");
+            var run = RunManager.Instance;
+            if (st == null || run == null || !st.IsOpen) return "Tab paneli açık değil.";
+            SkillId id = default;
+            foreach (var k in run.Skills.Keys) { id = k; break; }
+            typeof(StatsPanel).GetMethod("SilahTip", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(st, new object[] { id, run });
+            var tip = (RectTransform)typeof(StatsPanel).GetField("tip", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(st);
+            var icerik = (RectTransform)typeof(StatsPanel).GetField("content", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(st);
+            var fare = UnityEngine.InputSystem.Mouse.current != null ? UnityEngine.InputSystem.Mouse.current.position.ReadValue() : Vector2.zero;
+            return $"{id}: hasar {run.DamageOf(id):0}, dps {run.DpsOf(id):0}, öldürme {run.Kayit.KillsOf(id)}, alınma {run.Kayit.Alinma(id)} | kutu {tip.anchoredPosition} boy {tip.sizeDelta} alan {icerik.rect} fare {fare} ekran {Screen.width}x{Screen.height}";
+        }
+
+        /// <summary>Zorluk kilitleri (kayıttaki durum).</summary>
+        public static string ZorlukKilitleri()
+        {
+            var b = AchievementBook.Shared;
+            var sb = new System.Text.StringBuilder();
+            foreach (Zorluk z in System.Enum.GetValues(typeof(Zorluk))) sb.Append($"{z}:{(b.ZorlukAcik(z) ? "açık" : "kilitli")} ");
+            return sb.Append($"toplam öldürme {b.ToplamOldurme}").ToString();
+        }
+
         public static string KartSec1() { RunManager.Instance.Choose(0); return "1. kart seçildi."; }
 
         static void SetProp(object o, string name, object v) => o.GetType().GetProperty(name).SetValue(o, v);
