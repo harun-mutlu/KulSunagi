@@ -16,7 +16,7 @@ namespace KulSunagi
         /// <summary>Tırmanışın bittiği an (sn); sonrası sabit.</summary>
         public const float RampEnd = 900f;
         /// <summary>Zorluk ne derse desin aynı anda en fazla bu kadar canlı canavar (performans).</summary>
-        public const int MaxAliveCap = 560;
+        public const int MaxAliveCap = SpawnSchedule.EnCokCanli;
         static readonly float[] elite = { 1.3f, 1f, 0.75f, 0.55f };
         static readonly int[] affix = { 0, 0, 1, 2 };
         static readonly float[] kul = { 0.6f, 1f, 1.5f, 2.2f };

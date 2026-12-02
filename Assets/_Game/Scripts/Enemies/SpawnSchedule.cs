@@ -10,7 +10,12 @@ namespace KulSunagi
     /// </summary>
     public static class SpawnSchedule
     {
-        public const int MaxAlive = 380;
+        /// <summary>Büyük harita (Faz 7): doğum hızı ve canlı sınırı eskisinin 1,6 katı.</summary>
+        public const float Kalabalik = 1.6f;
+        /// <summary>15. dakikaya kadar canlı sınırı (380 × 1,6).</summary>
+        public const int MaxAlive = 608;
+        /// <summary>Canlı sınırının en çok çıkabileceği değer (560 × 1,6).</summary>
+        public const int EnCokCanli = 896;
 
         /// <summary>Güçlenme basamağı süresi.</summary>
         public const float StepLength = 30f;
@@ -39,17 +44,17 @@ namespace KulSunagi
         public static int Step(float t) => Math.Max(0, (int)(t / StepLength));
 
         /// <summary>Saniyedeki doğmanın üst sınırı.</summary>
-        public const float MaxSpawnRate = 60f;
+        public const float MaxSpawnRate = 60f * Kalabalik;
 
-        /// <summary>Saniyedeki doğma: 0'da 1.5, 5. dk 14, 10. dk 26.5, 14. dk 36; sonra dakikada +1.5 (en fazla 60).</summary>
+        /// <summary>Saniyedeki doğma (1,6 kat): 0'da 2.4, 5. dk 22.4, 10. dk 42.4, 14. dk 57.6; sonra dakikada +2.4 (en fazla 96).</summary>
         public static float SpawnsPerSecond(float t)
         {
-            if (t <= 840f) return Math.Min(36f, 1.5f + t / 24f);
-            return Math.Min(MaxSpawnRate, 36f + (t - 840f) / 40f);
+            float s = t <= 840f ? Math.Min(36f, 1.5f + t / 24f) : 36f + (t - 840f) / 40f;
+            return Math.Min(MaxSpawnRate, s * Kalabalik);
         }
 
-        /// <summary>Canlı düşman sınırı: 15. dakikaya kadar 380, sonra dakikada +8 (en fazla 560).</summary>
-        public static int MaxAliveAt(float t) => t <= 900f ? MaxAlive : Math.Min(560, MaxAlive + (int)((t - 900f) / 60f) * 8);
+        /// <summary>Canlı düşman sınırı: 15. dakikaya kadar 608, sonra dakikada +13 (en fazla 896).</summary>
+        public static int MaxAliveAt(float t) => t <= 900f ? MaxAlive : Math.Min(EnCokCanli, MaxAlive + (int)((t - 900f) / 60f) * 13);
 
         /// <summary>
         /// 15. dakikadan sonraki (yalnız Sonsuz) ek güçlenme: dakikada +%12 can (%5 ile orta beceri bot 20-25. dakikada 6 darbe alıyordu).

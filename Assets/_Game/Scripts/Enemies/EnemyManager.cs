@@ -172,6 +172,40 @@ namespace KulSunagi
         static readonly ProfilerMarker YerlesMk = new ProfilerMarker("Dusman.Yerles");
         static readonly ProfilerMarker DogumMk = new ProfilerMarker("Dusman.Dogum");
 
+        /// <summary>Teşhis: bu oturumda yeri değiştirilen takılmış mob sayısı.</summary>
+        public static int KurtarilanSayisi;
+
+        static bool EkrandaMi(Camera cam, Vector3 p)
+        {
+            var v = cam.WorldToViewportPoint(p + Vector3.up);
+            return v.z > 0f && v.x > -0.05f && v.x < 1.05f && v.y > -0.05f && v.y < 1.05f;
+        }
+
+        bool Kurtar(Enemy e, ref Vector3 p)
+        {
+            var cam = Camera.main;
+            if (cam == null || akis == null || EkrandaMi(cam, p)) return false;
+            float simdi = akis.Yon(p, out _, out float y0) ? y0 : 1e6f;
+            float r = e.radius;
+            bool ok = TakilmaKurallari.YeniYer(p, simdi,
+                q => akis.Yon(q, out _, out float y) ? (true, y) : (false, 0f),
+                q =>
+                {
+                    if ((RunConfig.ClampToArena(q, r) - q).sqrMagnitude > 1e-4f) return false;
+                    var q2 = new Vector2(q.x, q.z);
+                    if (Engeller.Sayi > 0 && (Engeller.DisariIt(q2, r) - q2).sqrMagnitude > 1e-4f) return false;
+                    return !EkrandaMi(cam, Zemin.Yere(q));
+                },
+                Random.value * Mathf.PI * 2f, out var yeni);
+            if (!ok) return false;
+            p = Zemin.Yere(yeni);
+            e.fallV = 0f;
+            e.knockback = Vector3.zero;
+            e.takilmaCapa = p;
+            KurtarilanSayisi++;
+            return true;
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -489,6 +523,9 @@ namespace KulSunagi
                 if (landed) HoundLand(run, e, p, player, playerLow);
                 EngelMk.End();
                 e.knockback *= knockDecay;
+                // Takılan mob: 3 sn ilerleyemeyen ekran dışı mob yolu kısaltan yakın bir noktaya alınır
+                if (e.kind != EnemyKind.Bug && TakilmaKurallari.Say(ref e.takilmaCapa, ref e.takilmaSure, p, dt, e.stun > 0f || airborne ? 0f : d))
+                    Kurtar(e, ref p);
                 YerlesMk.Begin();
                 e.pos = p;
                 if (d > 0.05f && e.stun <= 0f) t.SetPositionAndRotation(p, Quaternion.LookRotation(new Vector3(dx, 0f, dz), Vector3.up));
@@ -636,6 +673,8 @@ namespace KulSunagi
             e.radius = type.radius;
             e.xp = type.xp;
             e.knockback = Vector3.zero;
+            e.takilmaCapa = e.transform.position;
+            e.takilmaSure = 0f;
             e.champion = false;
             e.affix = EliteAffix.None;
             e.trialId = 0;

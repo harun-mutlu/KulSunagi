@@ -21,8 +21,8 @@ namespace KulSunagi.Tests
             float t = 1800f;
             Assert.AreEqual(2.8f, SpawnSchedule.EndlessSurge(t), 1e-4f);
             Assert.AreEqual(SpawnSchedule.BaseHealthMultiplier(t) * 2.8f, SpawnSchedule.HealthMultiplier(t), 1e-3f);
-            Assert.Greater(SpawnSchedule.MaxAliveAt(t), 480);
-            Assert.LessOrEqual(SpawnSchedule.MaxAliveAt(99999f), 560);
+            Assert.Greater(SpawnSchedule.MaxAliveAt(t), 768);
+            Assert.LessOrEqual(SpawnSchedule.MaxAliveAt(99999f), 896);
             Assert.Greater(SpawnSchedule.DamageMultiplier(1800f) / SpawnSchedule.DamageMultiplier(900f), 1.6f);
         }
 

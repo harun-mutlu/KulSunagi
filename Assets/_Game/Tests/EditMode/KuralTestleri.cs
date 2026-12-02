@@ -164,8 +164,8 @@ namespace KulSunagi.Tests
         [Test]
         public void DogmaHiziVeCanCarpani()
         {
-            Assert.AreEqual(1.5f, SpawnSchedule.SpawnsPerSecond(0f), 1e-5);
-            Assert.AreEqual(14f, SpawnSchedule.SpawnsPerSecond(300f), 1e-4);
+            Assert.AreEqual(2.4f, SpawnSchedule.SpawnsPerSecond(0f), 1e-5);
+            Assert.AreEqual(22.4f, SpawnSchedule.SpawnsPerSecond(300f), 1e-4);
             Assert.AreEqual(1f, SpawnSchedule.HealthMultiplier(0f));
             Assert.AreEqual(2.65f, SpawnSchedule.HealthMultiplier(300f), 1e-4);
             Assert.AreEqual(1f, SpawnSchedule.DamageMultiplier(0f));
@@ -177,8 +177,8 @@ namespace KulSunagi.Tests
         {
             var a = new SpawnAccumulator();
             int total = 0;
-            for (int i = 0; i < 100; i++) total += a.Tick(0.01f, 0f, 0); // 1 saniye
-            Assert.AreEqual(1, total);
+            for (int i = 0; i < 100; i++) total += a.Tick(0.01f, 0f, 0); // 1 saniye, 2,4 doğum/sn
+            Assert.AreEqual(2, total);
         }
 
         [Test]

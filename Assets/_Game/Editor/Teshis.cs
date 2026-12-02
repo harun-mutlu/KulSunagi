@@ -361,6 +361,20 @@ namespace KulSunagi.Editor
             return string.Join(" | ", l);
         }
 
+        /// <summary>Kül Ağacı'nı tepesi de görünecek kadar geriden çeker.</summary>
+        public static string KulAgaciBakisi()
+        {
+            foreach (var s in Zemin.Harita.simgeler)
+            {
+                if (s.tur != HaritaVerisi.SimgeTuru.KulAgaci) continue;
+                float y = Zemin.Yukseklik(s.Merkez.x, s.Merkez.y);
+                var hedef = new Vector3(s.Merkez.x, y + 12f, s.Merkez.y);
+                var pos = hedef + Quaternion.Euler(0f, 25f, 0f) * new Vector3(0f, 10f, -34f);
+                return Goruntu(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kul_agac_tepe.png"), pos, Quaternion.LookRotation(hedef - pos), 960, 540, 50f);
+            }
+            return "Kül Ağacı yok.";
+        }
+
         static string Goruntu(string path, Vector3 pos, Quaternion rot, int w, int h, float fov)
         {
             var go = new GameObject("KusBakisiKamera");
@@ -2023,6 +2037,57 @@ namespace KulSunagi.Editor
             AssetDatabase.SaveAssets();
             var names = string.Join(", ", clips.Select(c => c.name));
             return $"Tüccar kuruldu. Klipler: {names}. Doku: {(t ? t.name : "YOK")}";
+        }
+
+        /// <summary>Oyuncuyu başlangıca en yakın çamın 3 m arkasına koyar, kamerayı ağacın öbür yanından baktırır.</summary>
+        public static string GorusDene()
+        {
+            var run = RunManager.Instance;
+            if (run == null || run.Player == null) return "Play modunda değil.";
+            var dunya = GameObject.Find("Dunya");
+            if (dunya == null) return "Dunya yok.";
+            Transform en = null; float enD = float.MaxValue;
+            var b = Zemin.BaslangicNoktasi;
+            foreach (Transform t in dunya.transform)
+            {
+                if (!t.name.StartsWith("Q_Pine")) continue;
+                float d = (t.position - b).sqrMagnitude;
+                if (d < enD) { enD = d; en = t; }
+            }
+            if (en == null) return "Çam yok.";
+            run.Player.Teleport(Zemin.Yere(en.position + new Vector3(0f, 0f, 3.5f)));
+            if (FollowCamera.Instance) FollowCamera.Instance.SetView(0f, 28f, 16f);
+            return $"Çam {en.position}";
+        }
+
+        static Enemy donmus;
+        /// <summary>Oyuncudan 20 m'den uzak bir mobun hızını sıfırlar (takılmış gibi); 3 sn sonra yeri değişmeli.</summary>
+        public static string TakilmaDene()
+        {
+            var em = EnemyManager.Instance; var run = RunManager.Instance;
+            if (em == null || run == null) return "Play modunda değil.";
+            var pp = run.Player.transform.position;
+            foreach (var e in em.Active)
+            {
+                if (e.kind == EnemyKind.Bug || EnemyRules.IsBoss(e.kind)) continue;
+                var d = e.pos - pp; d.y = 0f;
+                if (d.magnitude < 22f) continue;
+                e.speed = 0f; donmus = e;
+                return $"donan mob {e.kind} {e.pos} uzaklık {d.magnitude:0}";
+            }
+            return "uzak mob yok";
+        }
+
+        public static string TakilmaDurumu()
+        {
+            var em = EnemyManager.Instance;
+            return $"kurtarılan {EnemyManager.KurtarilanSayisi}, etkin mob {(em != null ? em.Active.Count : 0)}" + (donmus != null ? $", donan mob {donmus.pos}" : "");
+        }
+
+        public static string GorusDurumu()
+        {
+            var g = Object.FindFirstObjectByType<GorusAcici>();
+            return g == null ? "GorusAcici yok." : $"eşleşme {g.EslesmeSayisi}, hedef {g.HedefSayisi}, saydam {g.SolukSayisi}";
         }
 
         /// <summary>Tüccarı oyuncunun önüne çağırır.</summary>

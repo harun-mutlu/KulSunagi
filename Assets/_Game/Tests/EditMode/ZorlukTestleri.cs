@@ -46,8 +46,8 @@ namespace KulSunagi.Tests
         public void CanliSinirZorlukla()
         {
             Assert.AreEqual((int)(SpawnSchedule.MaxAliveAt(0f) * 1.3f), ZorlukKurallari.MaxAlive(0f, Zorluk.Kabus));
-            Assert.AreEqual(ZorlukKurallari.MaxAliveCap, ZorlukKurallari.MaxAlive(900f, Zorluk.Kabus), "×2 = 760 değil, üst sınır");
-            Assert.AreEqual(560, ZorlukKurallari.MaxAliveCap);
+            Assert.AreEqual(ZorlukKurallari.MaxAliveCap, ZorlukKurallari.MaxAlive(900f, Zorluk.Kabus), "×2 = 1216 değil, üst sınır");
+            Assert.AreEqual(896, ZorlukKurallari.MaxAliveCap);
             Assert.AreEqual(SpawnSchedule.MaxAliveAt(0f), ZorlukKurallari.MaxAlive(0f, Zorluk.Normal));
             Assert.AreEqual(SpawnSchedule.MaxAliveAt(900f), ZorlukKurallari.MaxAlive(900f, Zorluk.Normal));
         }

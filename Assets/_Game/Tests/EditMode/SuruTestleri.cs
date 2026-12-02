@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 
 namespace KulSunagi.Tests
 {
@@ -7,10 +7,10 @@ namespace KulSunagi.Tests
         [Test]
         public void SpawnHiziOnDortDakikadanSonraDaArtar()
         {
-            Assert.AreEqual(36f, SpawnSchedule.SpawnsPerSecond(840f), 1e-3f);
+            Assert.AreEqual(57.6f, SpawnSchedule.SpawnsPerSecond(840f), 1e-3f);
             Assert.Greater(SpawnSchedule.SpawnsPerSecond(1200f), SpawnSchedule.SpawnsPerSecond(900f));
             Assert.LessOrEqual(SpawnSchedule.SpawnsPerSecond(99999f), SpawnSchedule.MaxSpawnRate);
-            Assert.AreEqual(60f, SpawnSchedule.MaxSpawnRate);
+            Assert.AreEqual(96f, SpawnSchedule.MaxSpawnRate, 1e-4f);
         }
 
         [Test]
@@ -30,7 +30,7 @@ namespace KulSunagi.Tests
         {
             Assert.AreEqual(SpawnSchedule.MaxAlive, SpawnSchedule.MaxAliveAt(600f));
             Assert.Greater(SpawnSchedule.MaxAliveAt(1800f), SpawnSchedule.MaxAlive);
-            Assert.LessOrEqual(SpawnSchedule.MaxAliveAt(99999f), 560);
+            Assert.LessOrEqual(SpawnSchedule.MaxAliveAt(99999f), 896);
         }
 
         [Test]

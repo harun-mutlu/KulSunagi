@@ -27,6 +27,9 @@ namespace KulSunagi
         [HideInInspector] public float fallV;
         /// <summary>Konumun bu karedeki önbelleği (ızgaraya eklenirken ve hareket ederken güncellenir).</summary>
         [HideInInspector] public Vector3 pos;
+        /// <summary>Takılma sayacı: son ilerleme noktası ve orada geçen süre.</summary>
+        [HideInInspector] public Vector3 takilmaCapa;
+        [HideInInspector] public float takilmaSure;
         [HideInInspector] public int index = -1;
         [HideInInspector] public bool external;
         /// <summary>Ara boss (dev elit): büyük, çok canlı, ölünce fazladan sandık.</summary>
