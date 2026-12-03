@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 
 namespace KulSunagi.Tests
 {
@@ -61,7 +61,8 @@ namespace KulSunagi.Tests
         public void HerSeyiAlmakBirkacKosuSurer()
         {
             // (Toplam süre EkonomiTestleri'nde: 30-40 koşu.) Erken ölen kısa koşu bile bir şey kazandırır, ilk ucuz geliştirmeye 1-3 koşuda ulaşılır
-            int shortRun = KulInfo.Earn(150, 180f, 0, 0, false);
+            // 2026-12-03 bot ölçümü: 5. dakikada ~7 bin öldürme (eski 150 öldürme/3 dk artık gerçekçi değil)
+            int shortRun = KulInfo.Earn(7000, 300f, 0, 0, false);
             Assert.Greater(shortRun, 0);
             Assert.LessOrEqual(KulInfo.Cost(KulUpgrade.Miknatis, 0), shortRun * 3);
         }
@@ -70,8 +71,8 @@ namespace KulSunagi.Tests
         public void KazancFormulu()
         {
             Assert.AreEqual(0, KulInfo.Earn(0, 0f, 0, 0, false));
-            Assert.AreEqual(0 + 10 + 10 + 40 + 60, KulInfo.Earn(80, 125f, 1, 1, true));
-            Assert.AreEqual(82 + 75 + 20 + 40, KulInfo.Earn(33004, 956f, 2, 1, false), "bot koşusu (dolu harita) 15:56 ölüm");
+            Assert.AreEqual(0 + 5 + 10 + 40 + 60, KulInfo.Earn(80, 125f, 1, 1, true));
+            Assert.AreEqual(10 + 26 + 10, KulInfo.Earn(20493, 628f, 1, 0, false), "bot koşusu 10:28 ölüm (2026-12-03)");
 
         }
 

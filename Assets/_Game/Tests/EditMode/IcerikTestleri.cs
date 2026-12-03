@@ -180,7 +180,7 @@ namespace KulSunagi.Tests
             var rare = UpgradeOption.ForSkill(SkillId.Balta, 1, Rarity.Nadir);
             Assert.AreNotEqual(common.Description, rare.Description);
             StringAssert.Contains("+%15 kalıcı silah hasarı", rare.Description);
-            StringAssert.Contains("Hasar 24 → 31", common.Description);
+            StringAssert.Contains("Hasar 18 → 23", common.Description);
         }
 
         [Test]
@@ -215,7 +215,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual(titles.Count, titles.Distinct().Count());
             var k = new PlayerStats();
             k.Apply(PassiveId.Keskinlik);
-            Assert.AreEqual(0.05f, k.CritChance, 1e-5f);
+            Assert.AreEqual(PlayerStats.BaseAmount(PassiveId.Keskinlik), k.CritChance, 1e-5f);
         }
     }
 

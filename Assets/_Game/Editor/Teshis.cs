@@ -956,6 +956,114 @@ namespace KulSunagi.Editor
                  + PrefabResmi(p, "D:/OyunGelistirme/Proje/komut/kurt_yan.png", 90f, 25f);
         }
 
+        // ---------- Silah kıyası: her silah tek başına 6. seviyede, aynı kalabalıkta, oyuncu daire çizerek yürür ----------
+        static bool kiyasAcik;
+        static Vector3 kiyasMerkez;
+        static float kiyasAci;
+        static int kiyasOldurme;
+        static float kiyasYaricap = 9f;
+        static readonly List<Enemy> kuklalar = new List<Enemy>();
+
+        /// <summary>Kukla kıyası: oyuncu 3 m'lik dairede yürür, çevresinde ölmeyen ve kıpırdamayan 40 hedef (2-14 m).</summary>
+        public static string SilahKuklaKalabalik() => KuklaKur(40);
+        /// <summary>Tek hedef kıyası (boss gibi): 6 m ötede ölmeyen tek kukla.</summary>
+        public static string SilahKuklaTek() => KuklaKur(1);
+
+        static string KuklaKur(int n)
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            Olumsuz();
+            if (!kiyasAcik) { kiyasMerkez = run.Player.transform.position; EditorApplication.update += KiyasAdim; }
+            kiyasAcik = true;
+            kiyasSira = -1;
+            kiyasYaricap = 3f;
+            foreach (var k in kuklalar) if (k != null && k.index >= 0) { k.external = false; k.hp = k.maxHp = 1f; EnemyManager.Instance.Damage(k, 10f, Vector3.zero, SkillId.Kivilcim); }
+            kuklalar.Clear();
+            var rng = new System.Random(7);
+            for (int i = 0; i < n; i++)
+            {
+                float a = n == 1 ? 0f : (float)(rng.NextDouble() * Mathf.PI * 2f);
+                float r = n == 1 ? 6f : Mathf.Sqrt(Mathf.Lerp(4f, 196f, (float)rng.NextDouble()));
+                var e = EnemyManager.Instance.Spawn(EnemyKind.Minion, Zemin.Yere(kiyasMerkez + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r));
+                if (e == null) continue;
+                e.hp = e.maxHp = 1e8f;
+                e.external = true;
+                kuklalar.Add(e);
+            }
+            return $"{kuklalar.Count} kukla";
+        }
+
+        /// <summary>Play modunda: 10. dakikaya sarar, ölümsüz yapar, seviye kartlarını kapatır, oyuncuyu 9 m'lik dairede yürütür.</summary>
+        public static string SilahKiyasBasla()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            Olumsuz();
+            typeof(RunManager).GetProperty("Elapsed").SetValue(run, 600f);
+            kiyasMerkez = run.Player.transform.position;
+            if (!kiyasAcik) EditorApplication.update += KiyasAdim;
+            kiyasAcik = true;
+            kiyasSira = -1;
+            return "kıyas açık";
+        }
+
+        static void KiyasAdim()
+        {
+            var run = RunManager.Instance;
+            if (!EditorApplication.isPlaying || run == null) { EditorApplication.update -= KiyasAdim; kiyasAcik = false; return; }
+            typeof(RunManager).GetField("pendingLevels", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(run, 0);
+            // Sandık/sunak seçimi oyunu durdurmasın; seçimden gelen silah ölçülen silahın yanına eklenmesin
+            if (run.CanChoose) run.Choose(0);
+            if (run.IsPaused) run.SetPaused(false);
+            if (kiyasSira >= 0)
+            {
+                var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+                if (skills.Count != 1 || !skills.ContainsKey((SkillId)kiyasSira)) { skills.Clear(); skills[(SkillId)kiyasSira] = 6; }
+            }
+            if (Time.timeScale <= 0f) Time.timeScale = 1f;
+            kiyasAci += Time.deltaTime * 5f / 9f;
+            run.Player.transform.position = Zemin.Yere(kiyasMerkez + new Vector3(Mathf.Cos(kiyasAci), 0f, Mathf.Sin(kiyasAci)) * kiyasYaricap);
+            foreach (var k in kuklalar) if (k != null && k.index >= 0 && k.external) { k.hp = k.maxHp; k.stun = 1f; }
+        }
+
+        /// <summary>Yalnız verilen silah (SkillId sırası) 6. seviyede kalır, hasar sayaçları sıfırlanır.</summary>
+        static int kiyasSira = -1;
+        /// <summary>Sıradaki silaha geçer (köprü argüman almaz).</summary>
+        public static string SilahSiradaki() { kiyasSira = (kiyasSira + 1) % System.Enum.GetValues(typeof(SkillId)).Length; return SilahTek(kiyasSira); }
+        /// <summary>O anki silahın sayaçlarını sıfırlar (ısınmadan sonra).</summary>
+        public static string SilahSifirla() => SilahTek(System.Math.Max(0, kiyasSira));
+        public static string SilahSonucu() => SilahSonuc(System.Math.Max(0, kiyasSira));
+
+        public static string SilahTek(int i)
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+            skills.Clear();
+            skills[(SkillId)i] = 6;
+            var dmg = (float[])typeof(RunManager).GetField("damageBySkill", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+            System.Array.Clear(dmg, 0, dmg.Length);
+            kiyasOldurme = run.Kills;
+            return ((SkillId)i).ToString();
+        }
+
+        public static string SilahSonuc(int i)
+        {
+            var run = RunManager.Instance;
+            return $"{(SkillId)i}	{run.DamageOf((SkillId)i):0}	{run.Kills - kiyasOldurme}	{EnemyManager.Instance.Active.Count}";
+        }
+
+        /// <summary>Kor Zinciri'nin son atışındaki yol uzunluğu ve bekleme süresi.</summary>
+        public static string ZincirIz()
+        {
+            var c = Object.FindAnyObjectByType<ChainSkill>();
+            if (c == null) return "zincir yok";
+            var f = BindingFlags.NonPublic | BindingFlags.Instance;
+            var path = (System.Collections.IList)typeof(ChainSkill).GetField("path", f).GetValue(c);
+            return $"yol={path.Count} bekleme={typeof(ChainSkill).GetField("cooldown", f).GetValue(c)} seviye={RunManager.Instance.LevelOf(SkillId.Zincir)} hasar={RunManager.Instance.DamageOf(SkillId.Zincir):0} cdMul={RunManager.Instance.Stats.CooldownMul} dmgMul={RunManager.Instance.Stats.SkillDamageMul(SkillId.Zincir)} genelHasar={RunManager.Instance.Stats.DamageMul}";
+        }
+
         public static string Olumsuz()
         {
             var h = RunManager.Instance.PlayerHealth;

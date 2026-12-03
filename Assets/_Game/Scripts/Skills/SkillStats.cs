@@ -28,11 +28,11 @@ namespace KulSunagi
         public const float Range = 11f;
         /// <summary>Bir düşmandan diğerine sekebileceği en uzak mesafe.</summary>
         public const float HopRange = 5f;
-        public static int Hops(int level) => 2 + level / 2;
-        public static float Damage(int level) => 14f + 5f * level;
+        public static int Hops(int level) => 3 + level; // 2026-12-03 denge: kalabalıkta daha çok seker
+        public static float Damage(int level) => (14f + 5f * level) * 1.9f; // 2026-12-03 denge: kukla ölçümünde en zayıf silahtı
         /// <summary>h'inci sekmenin (0 = ilk vuruş) hasar çarpanı.</summary>
         public static float Falloff(int hop) => System.Math.Max(0.4f, 1f - 0.12f * hop);
-        public static float Cooldown(int level, float cooldownMul) => System.Math.Max(0.9f, 1.8f - 0.12f * level) * cooldownMul;
+        public static float Cooldown(int level, float cooldownMul) => System.Math.Max(0.7f, 1.6f - 0.15f * level) * cooldownMul;
     }
 
     /// <summary>Göktaşı: düşman kümelerine gökten düşen, yere değdiği yerde alan hasarı veren kor taşları.</summary>
@@ -63,7 +63,7 @@ namespace KulSunagi
     {
         public const float Speed = 15f;
         public static int Count(int level) => 1 + (level - 1) / 2;
-        public static float Damage(int level) => 16f + 7.5f * level;
+        public static float Damage(int level) => (16f + 7.5f * level) * 0.75f; // 2026-12-03 denge: kalabalıkta en güçlüydü
         public static float Cooldown(int level, float cooldownMul) => Math.Max(1.1f, 2.6f - 0.2f * level) * cooldownMul;
         public static float Range(int level) => 8.5f + 0.6f * level;
         public static float HitRadius(float areaMul) => 1.1f * areaMul;
@@ -80,7 +80,7 @@ namespace KulSunagi
         /// <summary>Dönüş hızı (radyan/sn).</summary>
         public const float TurnRate = 14f;
         public static int Count(int level) => 2 + level;
-        public static float Damage(int level) => 6f + 3f * level;
+        public static float Damage(int level) => (6f + 3f * level) * 0.85f; // 2026-12-03 denge: tek hedefte en güçlüydü
         public static float Cooldown(int level, float cooldownMul) => Math.Max(0.45f, 1.05f - 0.08f * level) * cooldownMul;
         public static int Pierce(int level) => 1 + level / 3;
     }
@@ -91,7 +91,7 @@ namespace KulSunagi
         public const float HitInterval = 0.45f;
         public static int Count(int level) => level + 1;
         public static float Radius(int level, float areaMul) => (3.0f + 0.25f * level) * areaMul;
-        public static float Damage(int level) => 7f + 4.5f * level;
+        public static float Damage(int level) => (7f + 4.5f * level) * 0.8f; // 2026-12-03 denge: %20 zayıf
         public static float AngularSpeed(int level) => 2.6f + 0.25f * level;
     }
 
@@ -101,7 +101,7 @@ namespace KulSunagi
         public const float Knockback = 7f;
         public static float Cooldown(int level, float cooldownMul) => Math.Max(1.2f, 3.0f - 0.25f * level) * cooldownMul;
         public static float Radius(int level, float areaMul) => (5f + 0.8f * level) * areaMul;
-        public static float Damage(int level) => 10f + 6f * level;
+        public static float Damage(int level) => (10f + 6f * level) * 0.8f; // 2026-12-03 denge: %20 zayıf
     }
 
     /// <summary>Yıldırım: menzildeki rastgele düşmanlara düşer.</summary>
@@ -110,7 +110,7 @@ namespace KulSunagi
         public const float Range = 20f;
         public static float Cooldown(int level, float cooldownMul) => Math.Max(0.95f, 2.2f - 0.2f * level) * cooldownMul;
         public static int Strikes(int level) => level;
-        public static float Damage(int level) => 20f + 7.5f * level;
+        public static float Damage(int level) => (20f + 7.5f * level) * 0.8f; // 2026-12-03 denge: %20 zayıf
         public static float Radius(float areaMul) => 2.0f * areaMul;
     }
 
@@ -120,7 +120,7 @@ namespace KulSunagi
         public const float TickInterval = 0.5f;
         public const int MaxPatches = 48;
         /// <summary>Bir yanma vuruşunun hasarı (her yarım saniyede).</summary>
-        public static float Damage(int level) => 4f + 2.5f * level;
+        public static float Damage(int level) => (4f + 2.5f * level) * 1.4f; // 2026-12-03 denge: %40 güçlü
         public static float Radius(int level, float areaMul) => (1.3f + 0.1f * level) * areaMul;
         public static float Duration(int level) => 2f + 0.3f * level;
         /// <summary>Yeni leke: oyuncu yarıçapın yarısından fazla yürüdüyse (şerit kesintisiz görünsün) ya da bir süredir yeni leke düşmediyse.</summary>

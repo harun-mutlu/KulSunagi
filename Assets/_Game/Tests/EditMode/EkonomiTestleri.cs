@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using NUnit.Framework;
 
 namespace KulSunagi.Tests
@@ -12,7 +12,7 @@ namespace KulSunagi.Tests
         public void TumGelistirmeler10ila12Bin() => Assert.That(TotalCost(), Is.InRange(10000, 12000));
 
         [Test]
-        public void ZaferliNormalKosu300Civari() => Assert.That(KulInfo.Earn(30000, 960f, 2, 2, true), Is.InRange(260, 340));
+        public void ZaferliNormalKosu300Civari() => Assert.That(KulInfo.Earn(146871, 1850f, 2, 2, true), Is.InRange(290, 330)); // 2026-12-03 bot zaferi 30:50, 3 harita
 
         [Test]
         public void OtuzKirkKosu() => Assert.That(TotalCost() / 300f, Is.InRange(30f, 40f));

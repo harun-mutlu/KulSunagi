@@ -143,13 +143,13 @@ namespace KulSunagi.Tests
         {
             Assert.AreEqual(0.88f, SparkBoltStats.Cooldown(1, 1f), 1e-5);
             Assert.AreEqual(0.53f, SparkBoltStats.Cooldown(6, 1f), 1e-5);
-            Assert.AreEqual(1, SparkBoltStats.Count(1));
-            Assert.AreEqual(2, SparkBoltStats.Count(2));
-            Assert.AreEqual(4, SparkBoltStats.Count(6));
-            Assert.AreEqual(13f, SparkBoltStats.Damage(1));
-            Assert.AreEqual(33f, SparkBoltStats.Damage(6));
-            Assert.AreEqual(1, SparkBoltStats.Pierce(3));
-            Assert.AreEqual(3, SparkBoltStats.Pierce(4));
+            Assert.AreEqual(2, SparkBoltStats.Count(1));
+            Assert.AreEqual(3, SparkBoltStats.Count(2));
+            Assert.AreEqual(5, SparkBoltStats.Count(6));
+            Assert.AreEqual(13.65f, SparkBoltStats.Damage(1), 1e-3f);
+            Assert.AreEqual(34.65f, SparkBoltStats.Damage(6), 1e-3f);
+            Assert.AreEqual(2, SparkBoltStats.Pierce(3));
+            Assert.AreEqual(4, SparkBoltStats.Pierce(4));
         }
 
         [Test]
@@ -304,7 +304,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual(2, BladeStats.Count(1));
             Assert.AreEqual(7, BladeStats.Count(6));
             Assert.AreEqual(3.25f, BladeStats.Radius(1, 1f), 1e-5);
-            Assert.AreEqual(11.5f, BladeStats.Damage(1));
+            Assert.AreEqual(9.2f, BladeStats.Damage(1), 1e-3f);
         }
 
         [Test]
@@ -313,7 +313,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual(2.75f, ShockStats.Cooldown(1, 1f), 1e-5);
             Assert.AreEqual(1.2f, ShockStats.Cooldown(10, 1f), 1e-5);
             Assert.AreEqual(5.8f, ShockStats.Radius(1, 1f), 1e-5);
-            Assert.AreEqual(16f, ShockStats.Damage(1));
+            Assert.AreEqual(12.8f, ShockStats.Damage(1), 1e-3f);
         }
 
         [Test]
@@ -322,7 +322,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual(2.0f, LightningStats.Cooldown(1, 1f), 1e-5);
             Assert.AreEqual(0.95f, LightningStats.Cooldown(9, 1f), 1e-5);
             Assert.AreEqual(3, LightningStats.Strikes(3));
-            Assert.AreEqual(27.5f, LightningStats.Damage(1));
+            Assert.AreEqual(22f, LightningStats.Damage(1), 1e-3f);
         }
     }
 }

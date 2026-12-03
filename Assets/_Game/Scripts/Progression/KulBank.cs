@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -117,7 +117,8 @@ namespace KulSunagi
         /// her tam dakika 5, ara boss 10, boss 40, zafer 60. Zaferli Normal koşu ≈ 310.
         /// </summary>
         public static int Earn(int kills, float seconds, int miniBosses, int bosses, bool won) =>
-            kills / 400 + (int)(seconds / 60f) * 5 + miniBosses * 10 + bosses * 40 + (won ? 60 : 0);
+            // 2026-12-03: 3 harita ve kalabalık sürüyle zaferli Normal koşu ~30 dk, ~147 bin öldürme → ~310 Kül
+            kills / 2000 + (int)(seconds / 24f) + miniBosses * 10 + bosses * 40 + (won ? 60 : 0);
 
     }
 
