@@ -175,6 +175,37 @@ namespace KulSunagi
             _ => 0f,
         };
 
+        /// <summary>Aldığı hasarın çarpanı: Obsidyen Golem zırhlı (yarısı), diğerleri tam. Kalkan kesmesiyle çarpımsal.</summary>
+        public static float ArmorMul(EnemyKind kind) => kind == EnemyKind.ObsidianGolem ? 0.5f : 1f;
+
+        /// <summary>Uzaktan büyü atanlar: İskelet Büyücü ve Kor Ruhu (durup yan kayar, mermi atar).</summary>
+        public static bool IsCaster(EnemyKind kind) => kind == EnemyKind.Mage || kind == EnemyKind.EmberSpirit;
+
+        /// <summary>Büyü mermisinin rengi: büyücü mor, Kor Ruhu ateş.</summary>
+        public static UnityEngine.Color CasterBoltColor(EnemyKind kind) => kind == EnemyKind.EmberSpirit
+            ? new UnityEngine.Color(1f, 0.45f, 0.1f) : new UnityEngine.Color(0.75f, 0.35f, 1f);
+
+        /// <summary>Ölünce bölünenler: örümcek yavrularına (Örümcek Anası 8), Magma Balçığı iki küçük balçığa. Diğerleri 0.</summary>
+        public static int SplitInto(EnemyKind kind, out EnemyKind child, bool champion = false)
+        {
+            switch (kind)
+            {
+                case EnemyKind.Spider: child = EnemyKind.SpiderSmall; return champion ? 8 : 2;
+                case EnemyKind.MagmaSlime: child = EnemyKind.MagmaSlimeSmall; return 2;
+                default: child = kind; return 0;
+            }
+        }
+
+        /// <summary>
+        /// Bölünme ve çağırma için kalan yer: canlı sayısı sınırın (<paramref name="maxAlive"/>, verilmezse MaxAliveAt) ve
+        /// sürü payının üstüne çıkmaz. İstenenden fazlası dönmez, eksiye düşmez.
+        /// </summary>
+        public static int SplitRoom(int alive, float t, int want, int maxAlive = -1)
+        {
+            int cap = (maxAlive >= 0 ? maxAlive : SpawnSchedule.MaxAliveAt(t)) + SwarmSchedule.Headroom;
+            return Math.Max(0, Math.Min(want, cap - alive));
+        }
+
         /// <summary>Elit sayılanlar: üç bölgenin üçer elitesi (sandık, Kül Öfkesi, Dev Avcısı, harita işareti).</summary>
         public static bool IsElite(EnemyKind kind) => kind switch
         {
@@ -205,8 +236,51 @@ namespace KulSunagi
         /// Kül Tazısı: lavdan doğmuş elit tazı. Uzaktan gerilip oyuncunun yerine sıçrar, indiği yeri kor patlamasıyla vurur.
         /// İşaretli halka sıçrayıştan önce belirir; atılmayla ya da kenara koşarak kaçılır.
         /// </summary>
+        /// <summary>Sıçrayan elitelerin (Kül Tazısı, Ayaz Avcısı) ortak değerleri: gerilir, iniş yeri işaretlenir, yay çizip iner.</summary>
+        public readonly struct LeapParams
+        {
+            public readonly float MinRange, MaxRange, Windup, Flight, Cooldown, Radius, Height, Stop, DamageMul;
+
+            public LeapParams(float minRange, float maxRange, float windup, float flight, float cooldown, float radius, float height, float stop, float damageMul)
+            {
+                MinRange = minRange; MaxRange = maxRange; Windup = windup; Flight = flight; Cooldown = cooldown;
+                Radius = radius; Height = height; Stop = stop; DamageMul = damageMul;
+            }
+
+            public bool CanStart(float distance, float timer) => timer <= 0f && distance > MinRange && distance < MaxRange;
+            /// <summary>Uçuşun k (0..1) anındaki yüksekliği: kalkış ve inişte sıfır, ortada <see cref="Height"/>.</summary>
+            public float Arc(float k) => 4f * k * (1f - k) * Height;
+            /// <summary>İniş noktası: oyuncunun <see cref="Stop"/> kadar önü, ama en fazla <see cref="MaxRange"/> uzağa.</summary>
+            public UnityEngine.Vector3 Landing(UnityEngine.Vector3 from, UnityEngine.Vector3 player)
+            {
+                var d = player - from; d.y = 0f;
+                float m = d.magnitude;
+                if (m < 0.0001f) return from;
+                return from + d / m * UnityEngine.Mathf.Clamp(m - Stop, 0f, MaxRange);
+            }
+        }
+
+        /// <summary>Türün sıçrayışı varsa değerleri.</summary>
+        public static bool LeapOf(EnemyKind kind, out LeapParams p)
+        {
+            switch (kind)
+            {
+                case EnemyKind.Hound: p = HoundLeap.Params; return true;
+                case EnemyKind.FrostStalker: p = StalkerLeap.Params; return true;
+                default: p = default; return false;
+            }
+        }
+
+        /// <summary>Ayaz Avcısı: tazıdan kısa ve alçak sıçrar; vurduğu oyuncuyu bir süre yavaşlatır.</summary>
+        public static class StalkerLeap
+        {
+            public const float FirstDelay = 2f, SlowDuration = 1.5f, SlowMul = 0.6f;
+            public static readonly LeapParams Params = new LeapParams(3f, 8f, 0.6f, 0.4f, 4f, 2.2f, 0.8f, HoundLeap.Stop, 1.2f);
+        }
+
         public static class HoundLeap
         {
+            public static readonly LeapParams Params = new LeapParams(MinRange, MaxRange, Windup, Flight, Cooldown, Radius, Height, Stop, DamageMul);
             public const float MinRange = 3.5f, MaxRange = 11f, Windup = 0.5f, Flight = 0.5f, Cooldown = 4.5f, FirstDelay = 2f;
             public const float Radius = 2.6f, Height = 1.8f;
             /// <summary>İnişte oyuncunun bu kadar önünde durur (üstüne çıkmasın).</summary>
@@ -255,12 +329,74 @@ namespace KulSunagi
         public const float KnightChargeDamage = 1.6f;
 
         /// <summary>Temas hasarı çarpanı: yalnız hücumdaki şövalye fazla vurur.</summary>
-        public static float ContactMul(EnemyKind kind, float charge) => kind == EnemyKind.Knight && charge > 0f ? KnightChargeDamage : 1f;
+        public static float ContactMul(EnemyKind kind, float charge) => kind == EnemyKind.Knight && charge > 0f ? KnightChargeDamage : kind == EnemyKind.ForestTroll ? TrollRock.MeleeMul : 1f;
 
         /// <summary>Havadaki tazı ısıramaz; vuruşunu inişte yapar.</summary>
-        public static bool ContactHits(EnemyKind kind, bool airborne) => !(kind == EnemyKind.Hound && airborne);
+        public static bool ContactHits(EnemyKind kind, bool airborne) => !((kind == EnemyKind.Hound || kind == EnemyKind.FrostStalker) && airborne);
 
         public static bool KnightCanCharge(float distance, float attackTimer) => attackTimer <= 0f && distance < KnightChargeRange && distance > 2f;
+
+        /// <summary>Kor Kraliçesi: her Interval saniyede gerilir (Windup), sonra çevresine küçük magma balçıkları döker.</summary>
+        public static class QueenBrood
+        {
+            public const float Interval = 6f, Windup = 0.8f, FirstDelay = 3f, Spread = 1.6f;
+            public const int Count = 4;
+            public const EnemyKind Child = EnemyKind.MagmaSlimeSmall;
+        }
+
+        /// <summary>Orman Trolü: orta mesafeden oyuncunun yerine kaya fırlatır (iniş yeri işaretli), yakında tokmakla vurur.</summary>
+        public static class TrollRock
+        {
+            public const float MinRange = 6f, MaxRange = 18f, Windup = 1.0f, Flight = 0.9f, Radius = 2.4f, Cooldown = 5.5f, FirstDelay = 2.5f, DamageMul = 1.3f;
+            /// <summary>Tokmak vuruşu temas hasarının bu katı.</summary>
+            public const float MeleeMul = 1.4f;
+            /// <summary>Yer halkasının görünme süresi (en az uyarı süresi, kaya inene kadar).</summary>
+            public static float WarnTime => UnityEngine.Mathf.Max(UyariKurallari.EnAz, Windup + Flight);
+            public static bool CanThrow(float distance, float timer) => timer <= 0f && distance >= MinRange && distance <= MaxRange;
+        }
+
+        /// <summary>Mantar Devi: yürürken arkasında zehir bulutu bırakır, ölünce büyük bir bulut patlar.</summary>
+        public static class MushroomCloud
+        {
+            public const float DropInterval = 1.2f, Life = 5f, Radius = 1.8f, TickInterval = 0.5f, TickDamageMul = 0.25f, DeathRadius = 4.5f, DeathLife = 6f;
+            public const int MaxClouds = 24;
+        }
+
+        /// <summary>Donmuş Kral: belli aralıkla gerilip çevresindeki halkada yerden iskelet çıkarır.</summary>
+        public static class KingSummon
+        {
+            public const float Interval = 8f, Windup = 1.0f, Ring = 2.5f, FirstDelay = 4f;
+            public const int Count = 3;
+            public const EnemyKind Child = EnemyKind.Minion;
+        }
+
+        /// <summary>Kefen Hayaleti: belli aralıkla soluklaşır (hasar almaz, vurmaz), sonra oyuncunun yakınında belirir.</summary>
+        public static class WraithPhase
+        {
+            public const float Interval = 6f, Duration = 1.5f, ReappearDistance = 4f, FirstDelay = 3f;
+            public static bool TakesDamage(float phaseTimer) => phaseTimer <= 0f;
+            /// <summary>Soluklaşma bitince belireceği nokta: oyuncudan <see cref="ReappearDistance"/> uzakta, verilen açıda.</summary>
+            public static UnityEngine.Vector3 ReappearAt(UnityEngine.Vector3 player, float angle) =>
+                player + new UnityEngine.Vector3(UnityEngine.Mathf.Cos(angle), 0f, UnityEngine.Mathf.Sin(angle)) * ReappearDistance;
+        }
+
+        /// <summary>Soluklaşmış hedefe hiçbir kaynaktan hasar geçmez.</summary>
+        public static float DamageAfterPhase(float amount, bool phased) => phased ? 0f : amount;
+
+        /// <summary>Engellerin içinden geçenler: yarasa (uçar) ve Kefen Hayaleti.</summary>
+        public static bool IgnoresObstacles(EnemyKind kind) => kind == EnemyKind.Bug || kind == EnemyKind.ShroudWraith;
+
+        /// <summary>Doğunca ilk saldırıya kadar gecikme; eksi ise düşmanın kendi rastgele gecikmesi (1,5-3 sn) kalır.</summary>
+        public static float FirstAttackDelay(EnemyKind kind) => kind switch
+        {
+            EnemyKind.BlightQueen => QueenBrood.FirstDelay,
+            EnemyKind.ForestTroll => TrollRock.FirstDelay,
+            EnemyKind.MushroomGiant => MushroomCloud.DropInterval,
+            EnemyKind.FrostStalker => StalkerLeap.FirstDelay,
+            EnemyKind.FrozenKing => KingSummon.FirstDelay,
+            EnemyKind.ShroudWraith => WraithPhase.FirstDelay,
+            _ => -1f,
+        };
 
         /// <summary>Ruh Ayısı Devi'nin Yer Sarsıntısı: yakına gelince doğrulup yere vurur, dışa zıplanarak geçilen bir şok dalgası yayar.</summary>
         public static class BearSlam
@@ -279,16 +415,27 @@ namespace KulSunagi
             public const int Count = 5;
             public const float Radius = 2.4f, Delay = UyariKurallari.EnAz, Stagger = 0.15f, Spread = 3.6f, DamageMul = 0.8f;
 
+            /// <summary>Kaç patlama: ara boss akrep 5, Kor Akrebi elitesi 3, diğerleri yağdırmaz.</summary>
+            public static int CountFor(EnemyKind kind, bool champion) => champion && IsScorpion(kind) ? Count : kind == EnemyKind.KorAkrebi ? 3 : 0;
+
             /// <summary>k'inci patlamanın oyuncuya göre konumu: ilki tam üstünde, gerisi çevresinde halka.</summary>
-            public static UnityEngine.Vector3 Offset(int k, float angle)
+            public static UnityEngine.Vector3 Offset(int k, float angle) => Offset(k, angle, Count);
+
+            /// <summary><paramref name="count"/> patlamalı yağmurda k'incinin konumu (halka count-1 parçaya bölünür).</summary>
+            public static UnityEngine.Vector3 Offset(int k, float angle, int count)
             {
                 if (k <= 0) return UnityEngine.Vector3.zero;
-                float a = angle + (k - 1) / (float)(Count - 1) * UnityEngine.Mathf.PI * 2f;
+                float a = angle + (k - 1) / (float)UnityEngine.Mathf.Max(1, count - 1) * UnityEngine.Mathf.PI * 2f;
                 return new UnityEngine.Vector3(UnityEngine.Mathf.Cos(a), 0f, UnityEngine.Mathf.Sin(a)) * Spread;
             }
 
             public static float DelayOf(int k) => Delay + k * Stagger;
         }
+
+        /// <summary>Akrep gibi davrananlar: sıradan akrep ve Kor Akrebi elitesi.</summary>
+        public static bool IsScorpion(EnemyKind kind) => kind == EnemyKind.Scorpion || kind == EnemyKind.KorAkrebi;
+        /// <summary>Geniş kuyruk vuruşu: ara boss akrep ve Kor Akrebi.</summary>
+        public static bool ScorpionBig(EnemyKind kind, bool champion) => champion || kind == EnemyKind.KorAkrebi;
 
         /// <summary>Akrep kuyruk vuruşunun menzil çarpanı (Kor Akrebi daha geniş vurur).</summary>
         public static float ScorpionReach(bool champion) => champion ? 2f : 1f;

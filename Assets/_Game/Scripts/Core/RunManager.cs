@@ -319,6 +319,8 @@ namespace KulSunagi
             BanishesLeft = BanishesOwned = KulBank.Shared.Rank(KulUpgrade.Ele);
 
             banned.Clear();
+            slowUntil = 0f;
+            speedBoostUntil = 0f;
             Atilma.Sifirla();
             PlayerHealth = new Health(Stats.MaxHealth, PlayerInvulnerability);
             skills.Clear();
@@ -474,7 +476,10 @@ namespace KulSunagi
         /// <summary>Geçici hız artışı (Kayıp Ruh'un Ruh Adımı).</summary>
         public void GrantSpeedBoost(float seconds) => speedBoostUntil = Mathf.Max(speedBoostUntil, Elapsed + seconds);
         public float SpeedBoostLeft => Mathf.Max(0f, speedBoostUntil - Elapsed);
-        public float MoveSpeedNow => Stats.MoveSpeed * (Elapsed < speedBoostUntil ? KayipRuhRules.SpeedBoost : 1f) * (OrumcekAglari.PlayerSlowed ? WebRules.SlowMul : 1f);
+        float slowUntil;
+        /// <summary>Oyuncuyu kısa süre yavaşlatır (Ayaz Avcısı inişi, Kefen Hayaleti dokunuşu).</summary>
+        public void SlowPlayer(float seconds) => slowUntil = Mathf.Max(slowUntil, Elapsed + seconds);
+        public float MoveSpeedNow => Stats.MoveSpeed * (Elapsed < speedBoostUntil ? KayipRuhRules.SpeedBoost : 1f) * (OrumcekAglari.PlayerSlowed ? WebRules.SlowMul : 1f) * (Elapsed < slowUntil ? EnemyRules.StalkerLeap.SlowMul : 1f);
 
         /// <summary>Oyuncuya hasar; vuruş işlendiyse (ya da kalkan yuttuysa) true.</summary>
         public bool DamagePlayer(float amount)

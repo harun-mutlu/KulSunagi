@@ -5,7 +5,7 @@ namespace KulSunagi
     /// <summary>İskeleti olmayan düşmanların kodla yapılan animasyonu: balçık zıplar, yarasa kanat çırpar.</summary>
     public sealed class ProceduralAnim : MonoBehaviour
     {
-        public enum Mode { Slime, Bat, Knight }
+        public enum Mode { Slime, Bat, Knight, Float, Wraith }
 
         public Mode mode;
         public Transform body;
@@ -14,9 +14,15 @@ namespace KulSunagi
         public Transform legLeft, legRight;
         public float hopSpeed = 7f;
         public float flyHeight = 1.4f;
+        /// <summary>Kor Ruhu: titreyen alev dilleri.</summary>
+        public Transform[] flames;
+        /// <summary>Kefen Hayaleti: rüzgârda salınan etek (gövdenin alt parçası).</summary>
+        public Transform skirt;
 
         Enemy enemy;
         Vector3 bodyBase, lastPos;
+        Vector3[] flameBase;
+        Quaternion skirtBase = Quaternion.identity;
         float phase, gait, pace, lean;
         /// <summary>Bir tam adım döngüsünde (sol + sağ) alınan yol, metre.</summary>
         const float Stride = 2.6f;
@@ -25,6 +31,12 @@ namespace KulSunagi
         {
             enemy = GetComponent<Enemy>();
             if (body) bodyBase = body.localPosition;
+            if (skirt) skirtBase = skirt.localRotation;
+            if (flames != null)
+            {
+                flameBase = new Vector3[flames.Length];
+                for (int i = 0; i < flames.Length; i++) flameBase[i] = flames[i] ? flames[i].localScale : Vector3.one;
+            }
         }
 
         void OnEnable()
@@ -51,6 +63,14 @@ namespace KulSunagi
             if (mode == Mode.Knight)
             {
                 KnightGait(dying, t);
+                return;
+            }
+
+            if (mode == Mode.Float || mode == Mode.Wraith)
+            {
+                FloatBob(dying, t);
+                if (mode == Mode.Wraith && skirt && !dying)
+                    skirt.localRotation = skirtBase * Quaternion.Euler(Mathf.Sin(t * 2.4f) * 9f, 0f, Mathf.Sin(t * 1.9f + 0.8f) * 7f);
                 return;
             }
 
@@ -84,6 +104,27 @@ namespace KulSunagi
                 float flap = Mathf.Sin(t * 22f) * 55f;
                 if (wingLeft) wingLeft.localRotation = Quaternion.Euler(0f, 0f, flap);
                 if (wingRight) wingRight.localRotation = Quaternion.Euler(0f, 0f, -flap);
+            }
+        }
+
+        /// <summary>Süzülme: gövde yerden yukarıda 0,15 m / 1,6 Hz salınır, alev dilleri titrer; ölünce söner.</summary>
+        void FloatBob(bool dying, float t)
+        {
+            if (dying)
+            {
+                float k = Mathf.Clamp01(enemy.deathTimer / 0.5f);
+                body.localPosition = bodyBase + Vector3.up * (k * 0.6f);
+                body.localScale = Vector3.one * Mathf.Max(0.02f, 1f - k);
+                return;
+            }
+            body.localPosition = bodyBase + Vector3.up * (Mathf.Sin(t * 1.6f * 2f * Mathf.PI) * 0.15f);
+            body.localRotation = Quaternion.Euler(0f, Mathf.Sin(t * 0.9f) * 12f, 0f);
+            if (flames == null || flameBase == null) return;
+            for (int i = 0; i < flames.Length; i++)
+            {
+                if (flames[i] == null) continue;
+                float f = 1f + Mathf.Sin(t * 9f + i * 1.7f) * 0.18f + Mathf.Sin(t * 23f + i) * 0.07f;
+                flames[i].localScale = Vector3.Scale(flameBase[i], new Vector3(1f / Mathf.Sqrt(f), f, 1f / Mathf.Sqrt(f)));
             }
         }
 

@@ -1,0 +1,5 @@
+Material	-	-	-	-	0.8000,0.8000,0.8000,1.0000	OPAQUE	0.5	0.0000,0.0000,0.0000	True
+tanga_mat	tanga_mat_renk.png	tanga_mat_normal.png	-	tanga_mat_mr.png	1.0000,1.0000,1.0000,1.0000	OPAQUE	0.5	0.0000,0.0000,0.0000	True
+troll_body_mat	troll_body_mat_renk.png	troll_body_mat_normal.png	-	troll_body_mat_mr.png	1.0000,1.0000,1.0000,1.0000	OPAQUE	0.5	0.0000,0.0000,0.0000	True
+hair_mat	hair_mat_renk.png	hair_mat_normal.png	-	hair_mat_mr.png	1.0000,1.0000,1.0000,1.0000	BLEND	0.5	0.0000,0.0000,0.0000	True
+weapon_mat	weapon_mat_renk.png	weapon_mat_normal.png	-	weapon_mat_mr.png	1.0000,1.0000,1.0000,1.0000	OPAQUE	0.5	0.0000,0.0000,0.0000	True

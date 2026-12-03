@@ -27,6 +27,18 @@ MonoBehaviour:
   dragonPrefab: {fileID: 4091570700141704895, guid: 8c516db7040253a4c8a0f2863dd47f01, type: 3}
   knightPrefab: {fileID: 3376297513001880176, guid: 136c655e06d36c6408c91786883d0db9, type: 3}
   houndPrefab: {fileID: 8137247323870110980, guid: b750cebc6af23fa4a93159c8d156199e, type: 3}
+  magmaSlimePrefab: {fileID: 5885019001057529279, guid: a7fb5f5056e01be498670e69e213839c, type: 3}
+  magmaSlimeSmallPrefab: {fileID: 8869654735263058441, guid: 2289a2c3d7ace3b4799f98dd0b6a32ec, type: 3}
+  emberSpiritPrefab: {fileID: 5247996919150319529, guid: 4a9dc0a7857f5f342a74bf7fb257dd75, type: 3}
+  golemPrefab: {fileID: 595747384726646706, guid: cd072ecf805e90b49b9013f13add33e3, type: 3}
+  korAkrebiPrefab: {fileID: 8723514659279926665, guid: 25692c71f9fc5914998fe888b80320e5, type: 3}
+  queenPrefab: {fileID: 6711186917126014821, guid: be53f593b5df5794fb7a47fa7bd0319f, type: 3}
+  trollPrefab: {fileID: 6497284061213614658, guid: bbacc5aebfa51c74ca661aef717f1683, type: 3}
+  mushroomPrefab: {fileID: 5390854056928998806, guid: c91115332ed946845b76caba7d95e753, type: 3}
+  stalkerPrefab: {fileID: 1016104874347615837, guid: afc503aa26da8914bb9388ec83559b14, type: 3}
+  frozenKingPrefab: {fileID: 3583592972365331341, guid: 8d192252fad34334a89800b9e7103f09, type: 3}
+  wraithPrefab: {fileID: 4797361559495839555, guid: d743063d256cd84419eeeeae24deef9c, type: 3}
+  magmaGiantPrefab: {fileID: 0}
   titleFont: {fileID: 12800000, guid: cb7bd878c360e9f4a82a8216d03e3183, type: 3}
   bodyFont: {fileID: 12800000, guid: 7b5c163cf6ab76f48a3cc0cbed8cbaf6, type: 3}
   cardFill: {fileID: 21300000, guid: ca79cdabbfafd594cb7b1d2a93743abd, type: 3}

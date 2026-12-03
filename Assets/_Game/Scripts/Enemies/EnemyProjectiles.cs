@@ -54,7 +54,10 @@ namespace KulSunagi
         public void Get(int i, out Vector3 pos, out Vector3 velocity) { pos = live[i].t.position; velocity = live[i].velocity; }
 
         /// <summary>Ok: hızlı, ince uzun, yeşilimsi; küre: yavaş mor büyü.</summary>
-        public void Fire(Vector3 from, Vector3 target, float speed, float damage, bool arrow)
+        /// <summary>Verilen renkte büyü küresi (Kor Ruhu ateş topu).</summary>
+        public void Fire(Vector3 from, Vector3 target, Color tint) => Fire(from, target, Speed, Damage, false, tint);
+
+        public void Fire(Vector3 from, Vector3 target, float speed, float damage, bool arrow, Color? tint = null)
         {
             GameAudio.Play(arrow ? "dagger" : "enemy_shot", 0.25f, 0.1f, 0.12f, arrow ? 0.7f : 0.8f);
             var o = pool.Count > 0 ? pool.Pop() : Create();
@@ -62,7 +65,7 @@ namespace KulSunagi
             dir.y = 0f;
             o.velocity = dir.normalized * speed;
             o.damage = damage;
-            o.color = arrow ? ArrowColor : Purple;
+            o.color = tint ?? (arrow ? ArrowColor : Purple);
             o.t.localScale = arrow ? new Vector3(0.16f, 0.16f, 0.95f) : Vector3.one * 0.45f;
             o.t.rotation = Quaternion.LookRotation(o.velocity.sqrMagnitude > 0.01f ? o.velocity : Vector3.forward, Vector3.up);
             mpb ??= new MaterialPropertyBlock();

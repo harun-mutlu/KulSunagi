@@ -673,7 +673,7 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>Balçık: Blender modeli + kodla zıplama animasyonu.</summary>
-        static GameObject BalcikPrefabi(string name, float scale, EnemyKind kind)
+        internal static GameObject BalcikPrefabi(string name, float scale, EnemyKind kind, Material govde = null, Mesh govdeMesh = null)
         {
             var root = new GameObject(name);
             root.AddComponent<Enemy>().kind = kind;
@@ -685,10 +685,19 @@ namespace KulSunagi.Editor
             model.transform.localScale = Vector3.one * scale;
             // Blender'da gözler -Y'de; FBX dönüşümünden sonra Unity'de zaten +Z'ye (ileri) bakıyor.
             model.transform.localRotation = Quaternion.identity;
+            if (govde != null)
+                foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = r.sharedMaterials;
+                    bool bizim = false;
+                    for (int i = 0; i < mats.Length; i++) if (mats[i] != null && mats[i].name == "Balcik") { mats[i] = govde; bizim = true; }
+                    r.sharedMaterials = mats;
+                    if (bizim && govdeMesh != null && r.TryGetComponent<MeshFilter>(out var mf)) mf.sharedMesh = govdeMesh;
+                }
             var anim = root.AddComponent<ProceduralAnim>();
             anim.mode = ProceduralAnim.Mode.Slime;
             anim.body = body;
-            anim.hopSpeed = kind == EnemyKind.SpiderSmall ? 10f : 7f;
+            anim.hopSpeed = kind == EnemyKind.SpiderSmall || kind == EnemyKind.MagmaSlimeSmall ? 10f : 7f;
             return KaydetPrefab(root, name);
         }
 
@@ -723,7 +732,7 @@ namespace KulSunagi.Editor
             return KaydetPrefab(root, "Yarasa");
         }
 
-        static GameObject KaydetPrefab(GameObject root, string name)
+        internal static GameObject KaydetPrefab(GameObject root, string name)
         {
             foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.On;
             AssetDatabase.SaveAssets();

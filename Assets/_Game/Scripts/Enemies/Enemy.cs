@@ -40,6 +40,10 @@ namespace KulSunagi
         /// <summary>Meydan Okuma Sunağı'nın çağırdığı elit ise o denemenin numarası (0: değil).</summary>
         [HideInInspector] public int trialId;
         [HideInInspector] public float affixTimer, affixPulse;
+        /// <summary>Kor Yağmuru zamanlayıcısı (elite özelliğinin zamanlayıcısıyla çakışmasın).</summary>
+        [HideInInspector] public float rainTimer;
+        /// <summary>Kefen Hayaleti soluklaşma süresi; sıfırdan büyükken hasar almaz, vurmaz.</summary>
+        [HideInInspector] public float phaseTimer;
         bool tinted;
         /// <summary>Bir sonraki temas vuruşunun en erken zamanı (koşu süresi).</summary>
         [HideInInspector] public float nextContact;
@@ -163,6 +167,7 @@ namespace KulSunagi
             stun = 0f;
             deathTimer = 0f;
             attackTimer = Random.Range(1.5f, 3f);
+            phaseTimer = 0f;
             phase = Random.value * 10f;
             external = false;
             mpb?.Clear();

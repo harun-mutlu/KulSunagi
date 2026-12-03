@@ -103,6 +103,16 @@ namespace KulSunagi
         readonly List<Enemy> pendingBlasts = new List<Enemy>();
         /// <summary>Kor Dolu elitlerin ölüm patlamaları: (yer, kalan süre, hasar).</summary>
         readonly List<(Enemy e, float left)> bearSlams = new List<(Enemy, float)>();
+        readonly List<(Enemy e, float left)> queenBroods = new List<(Enemy, float)>();
+        readonly List<(Enemy e, float left)> kingSummons = new List<(Enemy, float)>();
+        readonly List<(Enemy e, Vector3 from, Vector3 to, float left)> trollRocks = new List<(Enemy, Vector3, Vector3, float)>();
+        /// <summary>Mantar Devi'nin zehir bulutları (koşu bitince, bölge değişince temizlenir).</summary>
+        public readonly ZehirBulutlari Bulutlar = new ZehirBulutlari();
+        float cloudTick;
+        static readonly Color Frost = new Color(0.55f, 0.85f, 1f);
+        static readonly Color RockDust = new Color(0.62f, 0.52f, 0.4f);
+        static readonly Color Poison = new Color(0.55f, 0.85f, 0.3f);
+        static readonly Color WraithPhased = new Color(0.3f, 0.35f, 0.45f);
         static readonly Color BearGlow = new Color(0.55f, 0.95f, 1f);
         readonly List<(Vector3 pos, float left, float damage, float radius)> affixBlasts = new List<(Vector3, float, float, float)>();
         readonly List<Enemy> blastHits = new List<Enemy>();
@@ -291,7 +301,7 @@ namespace KulSunagi
                 float d = Mathf.Sqrt(dx * dx + dz * dz);
                 if (d < 0.0001f) d = 0.0001f;
                 // Yol: düz çizgi uçurumla kesiliyorsa yamaçtan/kaya yolundan dolanır (yarasa uçar)
-                if (akis != null && e.kind != EnemyKind.Bug && akis.Yon(p, out var yolYon, out float yol) && yol > d * 1.08f + 2f)
+                if (akis != null && !EnemyRules.IgnoresObstacles(e.kind) && akis.Yon(p, out var yolYon, out float yol) && yol > d * 1.08f + 2f)
                 {
                     dx = yolYon.x * d;
                     dz = yolYon.y * d;
@@ -299,10 +309,11 @@ namespace KulSunagi
 
                 float vx = 0f, vz = 0f;
                 bool airborne = false, landed = false;
+                bool leaps = EnemyRules.LeapOf(e.kind, out var leap);
                 if (e.stun > 0f) e.stun -= dt;
-                else if (e.kind == EnemyKind.Mage)
+                else if (EnemyRules.IsCaster(e.kind))
                 {
-                    // Büyücü: belli mesafede durur, yan yan kayar, büyü atar
+                    // Büyücü ve Kor Ruhu: belli mesafede durur, yan yan kayar, büyü atar
                     float toward = d > MageRange ? 1f : d < MagePreferred ? -0.7f : 0f;
                     float side = Mathf.Sin(run.Elapsed * 0.8f + e.phase) * 0.6f;
                     vx = (dx / d * toward - dz / d * side) * e.speed;
@@ -312,26 +323,27 @@ namespace KulSunagi
                     {
                         e.attackTimer = 3.2f;
                         e.PlayAttack();
-                        if (EnemyProjectiles.Instance) EnemyProjectiles.Instance.Fire(p + Vector3.up * 1.3f + new Vector3(dx, 0f, dz) / d * 0.6f, player);
+                        if (EnemyProjectiles.Instance) EnemyProjectiles.Instance.Fire(p + Vector3.up * 1.3f + new Vector3(dx, 0f, dz) / d * 0.6f, player, EnemyRules.CasterBoltColor(e.kind));
                     }
                 }
-                else if (e.kind == EnemyKind.Scorpion)
+                else if (EnemyRules.IsScorpion(e.kind))
                 {
-                    // Akrep: yaklaşır, menzile girince durup kuyruğuyla alan saldırısı yapar
+                    // Akrep: yaklaşır, menzile girince durup kuyruğuyla alan saldırısı yapar (Kor Akrebi geniş vurur, kor yağdırır)
+                    bool big = EnemyRules.ScorpionBig(e.kind, e.champion);
                     e.attackTimer -= dt;
-                    if (e.attackTimer <= 0f && d < ScorpionAttackRange * EnemyRules.ScorpionReach(e.champion))
+                    if (e.attackTimer <= 0f && d < ScorpionAttackRange * EnemyRules.ScorpionReach(big))
                     {
                         e.attackTimer = 3.5f;
                         e.stun = ScorpionAttackWindup + 0.5f;
                         e.PlayAttack();
                         pendingSlams.Add((e, ScorpionAttackWindup));
-                        DangerZones.Mark(p, ScorpionAttackRadius * EnemyRules.ScorpionReach(e.champion), ScorpionAttackWindup);
-                        if (Effects.Instance) Effects.Instance.Warn(p, ScorpionAttackRadius * EnemyRules.ScorpionReach(e.champion), new Color(1f, 0.45f, 0.15f), ScorpionAttackWindup);
+                        DangerZones.Mark(p, ScorpionAttackRadius * EnemyRules.ScorpionReach(big), ScorpionAttackWindup);
+                        if (Effects.Instance) Effects.Instance.Warn(p, ScorpionAttackRadius * EnemyRules.ScorpionReach(big), new Color(1f, 0.45f, 0.15f), ScorpionAttackWindup);
                     }
                     else
                     {
                         vx = dx / d * e.speed; vz = dz / d * e.speed;
-                        if (e.champion) KorYagmuruTick(e, run, player, d, dt);
+                        if (EnemyRules.KorYagmuru.CountFor(e.kind, e.champion) > 0) KorYagmuruTick(e, run, player, d, dt);
                     }
                 }
                 else if (e.kind == EnemyKind.Archer)
@@ -404,9 +416,10 @@ namespace KulSunagi
                     }
                     else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
                 }
-                else if (e.kind == EnemyKind.Hound)
+                else if (leaps)
                 {
-                    // Kül Tazısı: menzile girince gerilir (iniş yeri işaretlenir), sonra oyuncunun yerine sıçrar, inince kor patlar
+                    // Kül Tazısı ve Ayaz Avcısı: menzile girince gerilir (iniş yeri işaretlenir), sonra oyuncunun yerine sıçrar, inince vurur
+                    var glow = e.kind == EnemyKind.FrostStalker ? Frost : Ember;
                     e.attackTimer -= dt;
                     if (e.charge < 0f)
                     {
@@ -414,36 +427,96 @@ namespace KulSunagi
                         if (e.charge >= 0f)
                         {
                             e.leapFrom = p;
-                            e.charge = EnemyRules.HoundLeap.Flight;
+                            e.charge = leap.Flight;
                             GameAudio.Play("dash", 0.45f, 0.1f, 0.1f, 0.55f);
                         }
                     }
                     else if (e.charge > 0f)
                     {
                         e.charge = Mathf.Max(0f, e.charge - dt);
-                        float k = 1f - e.charge / EnemyRules.HoundLeap.Flight;
+                        float k = 1f - e.charge / leap.Flight;
                         var want = Vector3.Lerp(e.leapFrom, e.chargeDir, k);
                         vx = (want.x - p.x) / dt;
                         vz = (want.z - p.z) / dt;
                         airborne = e.charge > 0f;
                         landed = e.charge <= 0f;
-                        if (Effects.Instance && Mathf.Repeat(e.charge, 0.08f) < dt) Effects.Instance.Burst(p + Vector3.up * (0.6f + EnemyRules.HoundLeap.Arc(k)), Ember, 3);
+                        if (Effects.Instance && Mathf.Repeat(e.charge, 0.08f) < dt) Effects.Instance.Burst(p + Vector3.up * (0.6f + leap.Arc(k)), glow, 3);
                     }
-                    else if (EnemyRules.HoundLeap.CanStart(d, e.attackTimer))
+                    else if (leap.CanStart(d, e.attackTimer))
                     {
-                        e.attackTimer = EnemyRules.HoundLeap.Cooldown;
-                        e.charge = -EnemyRules.HoundLeap.Windup;
-                        e.chargeDir = EnemyRules.HoundLeap.Landing(p, player);
+                        e.attackTimer = leap.Cooldown;
+                        e.charge = -leap.Windup;
+                        e.chargeDir = leap.Landing(p, player);
                         e.PlayAttack();
-                        float warn = EnemyRules.HoundLeap.Windup + EnemyRules.HoundLeap.Flight;
-                        DangerZones.Mark(e.chargeDir, EnemyRules.HoundLeap.Radius, warn);
-                        if (Effects.Instance) Effects.Instance.Warn(Zemin.EfektNoktasi(e.chargeDir), EnemyRules.HoundLeap.Radius, Ember, warn);
+                        // Yer halkası en az uyarı süresi görünür (sıçrayış daha kısa sürse de)
+                        float warn = Mathf.Max(UyariKurallari.EnAz, leap.Windup + leap.Flight);
+                        DangerZones.Mark(e.chargeDir, leap.Radius, warn);
+                        if (Effects.Instance) Effects.Instance.Warn(Zemin.EfektNoktasi(e.chargeDir), leap.Radius, glow, warn);
                     }
                     else
                     {
                         float go = EnemyRules.HoundLeap.Approach(d, e.radius) * e.speed;
                         vx = dx / d * go; vz = dz / d * go;
                     }
+                }
+                else if (e.kind == EnemyKind.ForestTroll)
+                {
+                    // Orman Trolü: orta mesafede durup kaya fırlatır (iniş yeri oyuncunun o anki yeri), yakında tokmakla vurur
+                    e.attackTimer -= dt;
+                    if (EnemyRules.TrollRock.CanThrow(d, e.attackTimer) && !run.IsChoosing)
+                    {
+                        e.attackTimer = EnemyRules.TrollRock.Cooldown;
+                        e.stun = EnemyRules.TrollRock.Windup;
+                        e.PlayAttack();
+                        var target = new Vector3(player.x, 0f, player.z);
+                        trollRocks.Add((e, p, target, EnemyRules.TrollRock.Windup + EnemyRules.TrollRock.Flight));
+                        DangerZones.Mark(target, EnemyRules.TrollRock.Radius, EnemyRules.TrollRock.WarnTime);
+                        if (Effects.Instance) Effects.Instance.Warn(Zemin.EfektNoktasi(target), EnemyRules.TrollRock.Radius, RockDust, EnemyRules.TrollRock.WarnTime);
+                    }
+                    else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
+                }
+                else if (e.kind == EnemyKind.MushroomGiant)
+                {
+                    // Mantar Devi: kovalar, yürüdüğü yere zehir bulutu bırakır
+                    vx = dx / d * e.speed; vz = dz / d * e.speed;
+                    e.attackTimer -= dt;
+                    if (e.attackTimer <= 0f)
+                    {
+                        e.attackTimer = EnemyRules.MushroomCloud.DropInterval;
+                        BulutBirak(new Vector3(p.x, 0f, p.z), EnemyRules.MushroomCloud.Radius, EnemyRules.MushroomCloud.Life, e.damage * EnemyRules.MushroomCloud.TickDamageMul);
+                    }
+                }
+                else if (e.kind == EnemyKind.FrozenKing)
+                {
+                    // Donmuş Kral: ağır ağır gelir, belli aralıkla gerilip çevresinde yerden iskelet çıkarır
+                    e.attackTimer -= dt;
+                    if (e.attackTimer <= 0f && !run.IsChoosing)
+                    {
+                        e.attackTimer = EnemyRules.KingSummon.Interval;
+                        e.stun = EnemyRules.KingSummon.Windup;
+                        e.PlayAttack();
+                        kingSummons.Add((e, EnemyRules.KingSummon.Windup));
+                        if (Effects.Instance) Effects.Instance.Warn(Zemin.EfektNoktasi(p), EnemyRules.KingSummon.Ring + 0.8f, Frost, EnemyRules.KingSummon.Windup);
+                    }
+                    else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
+                }
+                else if (e.kind == EnemyKind.ShroudWraith)
+                {
+                    // Kefen Hayaleti: engellerden geçerek süzülür; belli aralıkla soluklaşır, sonra oyuncunun yakınında belirir
+                    e.attackTimer -= dt;
+                    if (e.phaseTimer > 0f)
+                    {
+                        e.phaseTimer -= dt;
+                        if (e.phaseTimer <= 0f) { HayaletBelir(e, ref p, player); continue; }
+                    }
+                    else if (e.attackTimer <= 0f && !run.IsChoosing)
+                    {
+                        e.attackTimer = EnemyRules.WraithPhase.Interval + EnemyRules.WraithPhase.Duration;
+                        e.phaseTimer = EnemyRules.WraithPhase.Duration;
+                        e.SetTint(WraithPhased);
+                        if (Effects.Instance) Effects.Instance.Burst(p + Vector3.up * 1.2f, Frost, 14);
+                    }
+                    vx = dx / d * e.speed; vz = dz / d * e.speed;
                 }
                 else if (e.kind == EnemyKind.Elite && e.champion)
                 {
@@ -460,6 +533,20 @@ namespace KulSunagi
                         {
                             Effects.Instance.Warn(p, EnemyRules.BearSlam.Radius, BearGlow, EnemyRules.BearSlam.Windup);
                         }
+                    }
+                    else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
+                }
+                else if (e.kind == EnemyKind.BlightQueen)
+                {
+                    // Kor Kraliçesi: ağır ağır yaklaşır, belli aralıkla gerilip çevresine küçük balçıklar döker
+                    e.attackTimer -= dt;
+                    if (e.attackTimer <= 0f && !run.IsChoosing)
+                    {
+                        e.attackTimer = EnemyRules.QueenBrood.Interval;
+                        e.stun = EnemyRules.QueenBrood.Windup;
+                        e.PlayAttack();
+                        queenBroods.Add((e, EnemyRules.QueenBrood.Windup));
+                        if (Effects.Instance) Effects.Instance.Burst(p + Vector3.up * 1.4f, Ember, 12);
                     }
                     else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
                 }
@@ -489,7 +576,7 @@ namespace KulSunagi
 
                 EngelMk.Begin();
                 // Aşılmaz engeller: önündeki kayanın/mezarın teğetinden dolanır (yarasalar uçar, geçer)
-                if (Engeller.Sayi > 0 && e.kind != EnemyKind.Bug && !airborne && !landed)
+                if (Engeller.Sayi > 0 && !EnemyRules.IgnoresObstacles(e.kind) && !airborne && !landed)
                 {
                     float sp = Mathf.Sqrt(vx * vx + vz * vz);
                     if (sp > 0.01f)
@@ -533,7 +620,7 @@ namespace KulSunagi
                 p.x += mx;
                 p.z += mz;
                 p = RunConfig.ClampToArena(p, e.radius);
-                if (Engeller.Sayi > 0 && e.kind != EnemyKind.Bug)
+                if (Engeller.Sayi > 0 && !EnemyRules.IgnoresObstacles(e.kind))
                 {
                     var q = Engeller.DisariIt(new Vector2(p.x, p.z), e.radius);
                     p.x = q.x; p.z = q.y;
@@ -541,12 +628,12 @@ namespace KulSunagi
                 float zemin = Zemin.Yukseklik(p.x, p.z);
                 // Yer birden alçalınca düşer (oyuncunun peşinden uçurumdan atlar)
                 p.y = airborne || e.kind == EnemyKind.Bug ? zemin : Tirmanma.Yukseklik(p.y, ref e.fallV, zemin, dt);
-                if (airborne) p.y += EnemyRules.HoundLeap.Arc(1f - e.charge / EnemyRules.HoundLeap.Flight);
-                if (landed) HoundLand(run, e, p, player, playerLow);
+                if (airborne) p.y += leap.Arc(1f - e.charge / leap.Flight);
+                if (landed) LeapLand(run, e, p, player, playerLow, leap);
                 EngelMk.End();
                 e.knockback *= knockDecay;
                 // Takılan mob: 3 sn ilerleyemeyen ekran dışı mob yolu kısaltan yakın bir noktaya alınır
-                if (e.kind != EnemyKind.Bug && TakilmaKurallari.Say(ref e.takilmaCapa, ref e.takilmaSure, p, dt, e.stun > 0f || airborne ? 0f : d))
+                if (!EnemyRules.IgnoresObstacles(e.kind) && TakilmaKurallari.Say(ref e.takilmaCapa, ref e.takilmaSure, p, dt, e.stun > 0f || airborne ? 0f : d))
                     Kurtar(e, ref p);
                 YerlesMk.Begin();
                 e.pos = p;
@@ -554,8 +641,9 @@ namespace KulSunagi
                 else t.position = p;
                 YerlesMk.End();
 
-                if (e.kind != EnemyKind.Exploder && d < e.radius + 0.6f && (playerLow || e.kind == EnemyKind.Bug) && Tirmanma.AyniKatta(p.y, player.y) && EnemyRules.ContactHits(e.kind, airborne) && run.Elapsed >= e.nextContact && run.DamagePlayer(e.damage * EnemyRules.ContactMul(e.kind, e.charge)))
+                if (e.kind != EnemyKind.Exploder && d < e.radius + 0.6f && (playerLow || e.kind == EnemyKind.Bug) && Tirmanma.AyniKatta(p.y, player.y) && EnemyRules.ContactHits(e.kind, airborne) && e.phaseTimer <= 0f && run.Elapsed >= e.nextContact && run.DamagePlayer(e.damage * EnemyRules.ContactMul(e.kind, e.charge)))
                 {
+                    if (e.kind == EnemyKind.ShroudWraith) run.SlowPlayer(EnemyRules.StalkerLeap.SlowDuration);
                     e.nextContact = run.Elapsed + EnemyRules.ContactCooldown(e.kind, e.champion);
                     // Diken Zırh: vuran düşman aldığın hasarın 5 katını yer (döngü bitince işlenir)
                     if (run.Stats.IsEvolved(PassiveId.Zirh) && run.LastDealt > 0f) thorns.Add((e, run.LastDealt * PasifEvrimInfo.DikenKat));
@@ -585,10 +673,10 @@ namespace KulSunagi
                 Within(bp, EnemyRules.BlastRadius, blastHits);
                 float splash = 18f * SpawnSchedule.HealthMultiplier(run.Elapsed);
                 foreach (var o in blastHits)
-                    if (o != b && !EnemyRules.IsBoss(o.kind) && o.index >= 0)
+                    if (o != b && !EnemyRules.IsBoss(o.kind) && o.index >= 0 && EnemyRules.WraithPhase.TakesDamage(o.phaseTimer))
                     {
                         var away = o.transform.position - bp; away.y = 0f;
-                        o.hp -= splash;
+                        o.hp -= splash * EnemyRules.ArmorMul(o.kind);
                         o.Flash();
                         o.knockback += away.normalized * 8f * KnockMul(o);
                         if (o.hp <= 0f) Kill(o, run);
@@ -627,6 +715,96 @@ namespace KulSunagi
                 FollowCamera.Shake(0.22f);
             }
 
+            // Kor Kraliçesi doğurması: gerilme bitince canlı sınırına sığan kadar küçük balçık
+            for (int i = queenBroods.Count - 1; i >= 0; i--)
+            {
+                var (q, left) = queenBroods[i];
+                left -= dt;
+                if (q.index < 0) { queenBroods.RemoveAt(i); continue; }
+                if (left > 0f) { queenBroods[i] = (q, left); continue; }
+                queenBroods.RemoveAt(i);
+                var qp = q.transform.position;
+                int yavru = EnemyRules.SplitRoom(active.Count, run.Elapsed, EnemyRules.QueenBrood.Count, ZorlukKurallari.MaxAlive(run.Elapsed, run.Difficulty));
+                float a0 = Random.value * Mathf.PI * 2f;
+                for (int k = 0; k < yavru; k++)
+                {
+                    float a = a0 + k * Mathf.PI * 2f / EnemyRules.QueenBrood.Count;
+                    var off = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (EnemyRules.QueenBrood.Spread + q.radius);
+                    var child = Spawn(EnemyRules.QueenBrood.Child, RunConfig.ClampToArena(qp + off, 1f));
+                    child.knockback = off.normalized * 5f;
+                }
+                if (Effects.Instance) Effects.Instance.SparkCircle(qp + Vector3.up * 0.3f, EnemyRules.QueenBrood.Spread + q.radius, Ember, 16);
+            }
+
+            // Donmuş Kral çağırması: gerilme bitince halkada yerden iskeletler (canlı sınırına sığan kadar)
+            for (int i = kingSummons.Count - 1; i >= 0; i--)
+            {
+                var (kg, left) = kingSummons[i];
+                left -= dt;
+                if (kg.index < 0) { kingSummons.RemoveAt(i); continue; }
+                if (left > 0f) { kingSummons[i] = (kg, left); continue; }
+                kingSummons.RemoveAt(i);
+                var kp = kg.transform.position;
+                int iskelet = EnemyRules.SplitRoom(active.Count, run.Elapsed, EnemyRules.KingSummon.Count, ZorlukKurallari.MaxAlive(run.Elapsed, run.Difficulty));
+                float b0 = Random.value * Mathf.PI * 2f;
+                for (int k = 0; k < iskelet; k++)
+                {
+                    float a = b0 + k * Mathf.PI * 2f / EnemyRules.KingSummon.Count;
+                    var at = RunConfig.ClampToArena(kp + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (EnemyRules.KingSummon.Ring + kg.radius), 1f);
+                    var sk = Spawn(EnemyRules.KingSummon.Child, at);
+                    sk.PlaySpawn();
+                    if (Effects.Instance) Effects.Instance.Burst(at + Vector3.up * 0.2f, Frost, 8);
+                }
+            }
+
+            // Trol kayaları: gerilmeden sonra yay çizerek uçar, inince iniş halkasını vurur
+            for (int i = trollRocks.Count - 1; i >= 0; i--)
+            {
+                var (tr, from, to, left) = trollRocks[i];
+                left -= dt;
+                if (left > 0f)
+                {
+                    trollRocks[i] = (tr, from, to, left);
+                    float k = 1f - left / EnemyRules.TrollRock.Flight;
+                    if (k > 0f && Effects.Instance && Mathf.Repeat(left, 0.06f) < dt)
+                    {
+                        var at = Vector3.Lerp(from, to, k) + Vector3.up * (1.8f + 4f * k * (1f - k) * 4f);
+                        Effects.Instance.Burst(at, RockDust, 3);
+                    }
+                    continue;
+                }
+                trollRocks.RemoveAt(i);
+                float rockDmg = (tr != null ? tr.damage : 0f) * EnemyRules.TrollRock.DamageMul;
+                if (playerLow && new Vector2(player.x - to.x, player.z - to.z).magnitude < EnemyRules.TrollRock.Radius) run.DamagePlayer(rockDmg);
+                if (Effects.Instance)
+                {
+                    var g = Zemin.EfektNoktasi(to);
+                    Effects.Instance.Burst(g + Vector3.up * 0.3f, RockDust, 22);
+                    Effects.Instance.SparkCircle(g + Vector3.up * 0.2f, EnemyRules.TrollRock.Radius, RockDust, 16);
+                }
+                GameAudio.Play("boss_slam", 0.4f, 0.1f, 0.06f, 1.2f);
+                FollowCamera.Shake(0.12f);
+            }
+
+            // Zehir bulutları: süre, çizim (seyrek sis), içinde duran oyuncuya aralıklı hasar
+            Bulutlar.Tick(dt);
+            if (Bulutlar.Count > 0)
+            {
+                cloudTick -= dt;
+                if (cloudTick <= 0f)
+                {
+                    cloudTick = EnemyRules.MushroomCloud.TickInterval;
+                    if (playerLow && Bulutlar.Inside(player, out float zehir)) run.DamagePlayer(zehir);
+                    if (Effects.Instance)
+                        for (int c = 0; c < Bulutlar.Count; c++)
+                        {
+                            var bl = Bulutlar[c];
+                            var off = Random.insideUnitCircle * bl.radius * 0.8f;
+                            Effects.Instance.Burst(bl.pos + new Vector3(off.x, 0.3f, off.y), c % 2 == 0 ? Poison : new Color(0.55f, 0.35f, 0.75f), 3);
+                        }
+                }
+            }
+
             // Akrep alan saldırıları: hazırlık süresi dolunca vurur
             for (int i = pendingSlams.Count - 1; i >= 0; i--)
             {
@@ -636,7 +814,7 @@ namespace KulSunagi
                 if (left > 0f) { pendingSlams[i] = (s, left); continue; }
                 pendingSlams.RemoveAt(i);
                 var sp = s.transform.position;
-                if ((new Vector2(player.x - sp.x, player.z - sp.z)).magnitude < ScorpionAttackRadius * EnemyRules.ScorpionReach(s.champion) && playerLow) run.DamagePlayer(s.damage * EnemyRules.ScorpionSlamMul(s.champion));
+                if ((new Vector2(player.x - sp.x, player.z - sp.z)).magnitude < ScorpionAttackRadius * EnemyRules.ScorpionReach(EnemyRules.ScorpionBig(s.kind, s.champion)) && playerLow) run.DamagePlayer(s.damage * EnemyRules.ScorpionSlamMul(EnemyRules.ScorpionBig(s.kind, s.champion)));
                 if (s.champion && Effects.Instance) Effects.Instance.SparkCircle(sp + Vector3.up * 0.3f, ScorpionAttackRadius * 1.6f, new Color(1f, 0.45f, 0.1f), 24);
                 if (Effects.Instance) Effects.Instance.Burst(sp + Vector3.up * 0.3f, new Color(0.5f, 0.38f, 0.26f), 18);
                 FollowCamera.Shake(0.08f);
@@ -705,10 +883,13 @@ namespace KulSunagi
             e.fuse = 0f;
             e.slow = 0f;
             e.affixTimer = EnemyRules.KorYagmuru.FirstDelay;
+            e.rainTimer = EnemyRules.KorYagmuru.FirstDelay;
             e.charge = 0f;
             e.index = active.Count;
             active.Add(e);
             e.gameObject.SetActive(true);
+            float first = EnemyRules.FirstAttackDelay(kind);
+            if (first >= 0f) e.attackTimer = first;
             e.GolgeAyarla();
             e.sizeMul = 1f;
             e.transform.localScale = e.baseScale;
@@ -794,6 +975,7 @@ namespace KulSunagi
         public void Damage(Enemy e, float amount, Vector3 knock, SkillId? source = null)
         {
             if (e.index < 0) return;
+            if (!EnemyRules.WraithPhase.TakesDamage(e.phaseTimer)) return;
             var run = RunManager.Instance;
             var stats = run.Stats;
             float dmg = amount * stats.DamageMul;
@@ -812,6 +994,7 @@ namespace KulSunagi
             bool crit = stats.CritChance > 0f && Random.value < stats.CritChance;
             if (crit) dmg *= stats.CritMul;
             dmg *= EliteAffixRules.DamageTakenMul(e.affix);
+            dmg *= EnemyRules.ArmorMul(e.kind);
             if (source.HasValue) run.RecordDamage(source.Value, Mathf.Min(dmg, Mathf.Max(e.hp, 0f)));
             run.Leech(Mathf.Min(dmg, Mathf.Max(e.hp, 0f)));
             e.hp -= dmg;
@@ -854,6 +1037,7 @@ namespace KulSunagi
 
             var pos = e.transform.position;
             run.AddKill();
+            if (e.kind == EnemyKind.MushroomGiant) BulutBirak(new Vector3(pos.x, 0f, pos.z), EnemyRules.MushroomCloud.DeathRadius, EnemyRules.MushroomCloud.DeathLife, e.damage * EnemyRules.MushroomCloud.TickDamageMul);
             if (KulOfkesi.Instance) KulOfkesi.Instance.OnKill(e);
             if (EliteAffixRules.Has(e.affix, EliteAffix.KorDolu))
             {
@@ -881,19 +1065,24 @@ namespace KulSunagi
                     }
                 }
             }
-            if (e.kind == EnemyKind.Spider)
-                for (int k = 0; k < (e.champion ? 8 : 2); k++)
+            int split = EnemyRules.SplitInto(e.kind, out var childKind, e.champion);
+            if (split > 0)
+            {
+                if (run != null) split = EnemyRules.SplitRoom(active.Count, run.Elapsed, split, ZorlukKurallari.MaxAlive(run.Elapsed, run.Difficulty));
+                for (int k = 0; k < split; k++)
                 {
                     var off = Random.insideUnitCircle.normalized * (e.champion ? 2.5f : 0.9f);
-                    var child = Spawn(EnemyKind.SpiderSmall, pos + new Vector3(off.x, 0f, off.y));
+                    var child = Spawn(childKind, pos + new Vector3(off.x, 0f, off.y));
                     child.knockback = new Vector3(off.x, 0f, off.y) * 6f;
                 }
+            }
             if (Effects.Instance)
             {
                 var chunk = e.kind == EnemyKind.Spider || e.kind == EnemyKind.SpiderSmall ? new Color(0.38f, 0.3f, 0.22f)
                           : e.kind == EnemyKind.Bug ? new Color(0.55f, 0.75f, 0.3f)
-                          : e.kind == EnemyKind.Scorpion ? new Color(0.65f, 0.45f, 0.25f)
-                          : e.kind == EnemyKind.Hound ? new Color(0.16f, 0.12f, 0.12f) : new Color(0.93f, 0.9f, 0.8f);
+                          : EnemyRules.IsScorpion(e.kind) ? new Color(0.65f, 0.45f, 0.25f)
+                          : e.kind == EnemyKind.Hound ? new Color(0.16f, 0.12f, 0.12f)
+                          : e.kind == EnemyKind.MagmaSlime || e.kind == EnemyKind.MagmaSlimeSmall ? new Color(1f, 0.4f, 0.1f) : new Color(0.93f, 0.9f, 0.8f);
                 Effects.Instance.Burst(pos + Vector3.up * 0.9f, chunk, EnemyRules.IsElite(e.kind) || EnemyRules.IsBoss(e.kind) ? 40 : 10);
                 if (e.kind == EnemyKind.Hound) Effects.Instance.SparkCircle(pos + Vector3.up * 0.3f, 3f, Ember, 18);
                 if (e.kind != EnemyKind.Minion) Effects.Instance.Ring(pos + Vector3.up * 0.1f, 4f + e.radius * 2f, new Color(0.8f, 0.5f, 1f), 0.5f);
@@ -912,14 +1101,35 @@ namespace KulSunagi
         }
 
         /// <summary>Kül Tazısı inişi: işaretli halkanın içindeki oyuncuya kor patlaması, toz ve kıvılcım.</summary>
-        void HoundLand(RunManager run, Enemy e, Vector3 p, Vector3 player, bool playerLow)
+        /// <summary>Zehir bulutu bırakır (Dev Mantar yürürken ve ölünce); tehlike halkası da çizilir.</summary>
+        void BulutBirak(Vector3 pos, float radius, float life, float damage)
         {
-            float r = EnemyRules.HoundLeap.Radius;
+            Bulutlar.Add(pos, radius, life, damage);
+            DangerZones.Mark(pos, radius, life);
+        }
+
+        /// <summary>Kefen Hayaleti soluklaşma bitince oyuncunun yakınında belirir.</summary>
+        void HayaletBelir(Enemy e, ref Vector3 p, Vector3 player)
+        {
+            var q = RunConfig.ClampToArena(EnemyRules.WraithPhase.ReappearAt(player, Random.value * Mathf.PI * 2f), 2f);
+            p = Zemin.Yere(q);
+            e.fallV = 0f;
+            e.knockback = Vector3.zero;
+            e.takilmaCapa = p;
+            e.transform.position = p;
+            e.ClearTint();
+            if (Effects.Instance) Effects.Instance.Burst(p + Vector3.up * 1.2f, Frost, 18);
+        }
+
+        void LeapLand(RunManager run, Enemy e, Vector3 p, Vector3 player, bool playerLow, EnemyRules.LeapParams leap)
+        {
+            float r = leap.Radius;
+            bool frost = e.kind == EnemyKind.FrostStalker;
             var flat = new Vector2(player.x - p.x, player.z - p.z);
-            if (playerLow && flat.magnitude < r) run.DamagePlayer(e.damage * EnemyRules.HoundLeap.DamageMul);
+            if (playerLow && flat.magnitude < r && run.DamagePlayer(e.damage * leap.DamageMul) && frost) run.SlowPlayer(EnemyRules.StalkerLeap.SlowDuration);
             if (Effects.Instance)
             {
-                Effects.Instance.SparkCircle(p + Vector3.up * 0.2f, r, Ember, 20);
+                Effects.Instance.SparkCircle(p + Vector3.up * 0.2f, r, frost ? Frost : Ember, 20);
                 Effects.Instance.Burst(p + Vector3.up * 0.4f, new Color(0.3f, 0.25f, 0.22f), 14);
             }
             GameAudio.Play("shock", 0.4f, 0.1f, 0.1f, 0.6f);
@@ -998,17 +1208,18 @@ namespace KulSunagi
         /// <summary>Kor Akrebi uzaktayken oyuncunun çevresine kor yağdırır (atılarak ya da koşarak kaçılır).</summary>
         void KorYagmuruTick(Enemy e, RunManager run, Vector3 player, float d, float dt)
         {
-            e.affixTimer -= dt;
-            if (e.affixTimer > 0f || d > EnemyRules.KorYagmuru.Range || run.IsChoosing) return;
-            e.affixTimer = EnemyRules.KorYagmuru.Interval;
+            e.rainTimer -= dt;
+            if (e.rainTimer > 0f || d > EnemyRules.KorYagmuru.Range || run.IsChoosing) return;
+            e.rainTimer = EnemyRules.KorYagmuru.Interval;
             e.PlayAttack();
             e.stun = 0.7f;
             float angle = Random.Range(0f, Mathf.PI * 2f);
             var fx = Effects.Instance;
             var ground = new Vector3(player.x, 0f, player.z);
-            for (int k = 0; k < EnemyRules.KorYagmuru.Count; k++)
+            int count = EnemyRules.KorYagmuru.CountFor(e.kind, e.champion);
+            for (int k = 0; k < count; k++)
             {
-                var pos = RunConfig.ClampToArena(ground + EnemyRules.KorYagmuru.Offset(k, angle), 1f);
+                var pos = RunConfig.ClampToArena(ground + EnemyRules.KorYagmuru.Offset(k, angle, count), 1f);
                 float delay = EnemyRules.KorYagmuru.DelayOf(k);
                 affixBlasts.Add((pos, delay, e.damage * EnemyRules.KorYagmuru.DamageMul, EnemyRules.KorYagmuru.Radius));
                 DangerZones.Mark(pos, EnemyRules.KorYagmuru.Radius, delay);
@@ -1041,6 +1252,10 @@ namespace KulSunagi
             foreach (var e in dying) { e.gameObject.SetActive(false); pools[(int)e.kind].Push(e); }
             dying.Clear();
             affixBlasts.Clear();
+            Bulutlar.Clear();
+            trollRocks.Clear();
+            kingSummons.Clear();
+            queenBroods.Clear();
         }
 
         /// <summary>Sahadaki bütün düşmanları öldürür (boss düşünce).</summary>

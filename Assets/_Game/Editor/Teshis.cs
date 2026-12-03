@@ -810,6 +810,51 @@ namespace KulSunagi.Editor
             return "Örümcek, böcek, büyücü, haydut, akrep, ayı getirildi.";
         }
 
+        /// <summary>Play modunda: lav mobları ve bölge elitelerini oyuncunun önüne yayar.</summary>
+        public static string LavEliteleriGetir()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position;
+            var fwd = Vector3.ProjectOnPlane(Camera.main.transform.forward, Vector3.up).normalized;
+            var right = Vector3.Cross(Vector3.up, fwd);
+            var turler = new[] { EnemyKind.MagmaSlime, EnemyKind.EmberSpirit, EnemyKind.ObsidianGolem, EnemyKind.KorAkrebi, EnemyKind.BlightQueen,
+                EnemyKind.ForestTroll, EnemyKind.MushroomGiant, EnemyKind.FrostStalker, EnemyKind.FrozenKing, EnemyKind.ShroudWraith };
+            for (int i = 0; i < turler.Length; i++)
+            {
+                int sira = i / 5, k = i % 5 - 2;
+                EnemyManager.Instance.Spawn(turler[i], p + fwd * (9f + sira * 6f) + right * (k * 4.5f));
+            }
+            return string.Join(", ", turler) + " getirildi.";
+        }
+
+        /// <summary>Play modunda: her canlı düşmanın türü, uzaklığı, oyuncuya göre yön açısı, animatör durumu ve görünürlüğü.</summary>
+        public static string DusmanDurumu()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position;
+            var sb = new System.Text.StringBuilder($"zaman {Time.timeScale}, can {run.PlayerHealth.Current:0} | ");
+            foreach (var e in EnemyManager.Instance.Active)
+            {
+                if (e == null || !e.isActiveAndEnabled) continue;
+                var d = p - e.transform.position; d.y = 0;
+                float aci = Vector3.SignedAngle(Vector3.ProjectOnPlane(e.transform.forward, Vector3.up), d, Vector3.up);
+                var a = e.GetComponentInChildren<Animator>();
+                string anim = "-";
+                if (a != null && a.runtimeAnimatorController != null)
+                {
+                    var ci = a.GetCurrentAnimatorClipInfo(0);
+                    anim = (ci.Length > 0 ? ci[0].clip.name : "?") + $"@{a.GetCurrentAnimatorStateInfo(0).normalizedTime:0.0} hız{a.speed:0.0}";
+                }
+                var rs = e.GetComponentsInChildren<Renderer>();
+                int gor = 0; foreach (var r in rs) if (r.enabled && r.isVisible) gor++;
+                var b = rs.Length > 0 ? rs[0].bounds.size : Vector3.zero;
+                sb.Append($"{e.kind} {d.magnitude:0.0}m açı {aci:0} anim {anim} görünen {gor}/{rs.Length} boy {b.y:0.0} | ");
+            }
+            return sb.ToString();
+        }
+
         public static string EjderhaKur() => SahneKurucu.EjderhaKur();
 
         static string AraBoss(RegionId r)

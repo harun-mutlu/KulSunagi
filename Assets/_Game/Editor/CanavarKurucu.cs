@@ -242,7 +242,7 @@ namespace KulSunagi.Editor
         /// Canavar prefabı: kök (Enemy) → [uçanlar için "Ucus" pivotu] → model. Model, en büyük boyutu
         /// <paramref name="size"/> metre olacak şekilde ölçeklenir ve tabanı yere oturtulur.
         /// </summary>
-        static GameObject CanavarPrefabi(string fbxName, float size, EnemyKind kind, string run, string attack, string death, string[] loops,
+        internal static GameObject CanavarPrefabi(string fbxName, float size, EnemyKind kind, string run, string attack, string death, string[] loops,
                                          bool flying = false, float yaw = 0f, string prefabName = null)
         {
             var fbx = $"{Monsters}/{fbxName}.fbx";
