@@ -217,7 +217,10 @@ namespace KulSunagi.Editor
         public static string HaritaModelleriniAl() => HaritaModelleri.Al();
 
         /// <summary>
-        /// Işıma rengi olan her URP Lit malzemede _EMISSION anahtarını açar (anahtar diske yazılmamışsa malzeme hiç parlamıyordu).
+        /// Işıma rengi olan her URP Lit malzemede _EMISSION anahtarını açar ve GI bayrağını RealtimeEmissive yapar.
+        /// URP malzemeyi her yüklediğinde (ValidateMaterial) anahtarı bu bayraktan yeniden hesaplar: bayrak None kalırsa
+        /// anahtar her derlemeden sonra kapanıyor, çatlaklar ve vuruş parlaması sönüyordu. Eşik 0,002: vuruş parlaması için
+        /// bırakılan 0,003'lük ışımalar da kapsanır.
         /// </summary>
         public static string IsimaAnahtarlari()
         {
@@ -226,9 +229,11 @@ namespace KulSunagi.Editor
             {
                 var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
                 if (m == null || m.shader == null || !m.shader.name.StartsWith("Universal Render Pipeline/Lit") || !m.HasProperty("_EmissionColor")) continue;
-                if (m.GetColor("_EmissionColor").maxColorComponent < 0.01f || m.IsKeywordEnabled("_EMISSION")) continue;
+                if (m.GetColor("_EmissionColor").maxColorComponent < 0.002f) continue;
+                bool bayrak = (m.globalIlluminationFlags & MaterialGlobalIlluminationFlags.AnyEmissive) != 0;
+                if (bayrak && m.IsKeywordEnabled("_EMISSION")) continue;
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                 m.EnableKeyword("_EMISSION");
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
                 EditorUtility.SetDirty(m);
                 n++;
             }

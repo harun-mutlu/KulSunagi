@@ -154,9 +154,21 @@ namespace KulSunagi.Editor
             k.SetColor("_BaseColor", new Color(c.r * ton.r, c.g * ton.g, c.b * ton.b, c.a));
             k.EnableKeyword("_EMISSION");
             k.SetColor("_EmissionColor", isima);
-            k.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            k.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             AssetDatabase.CreateAsset(k, yol);
             return k;
+        }
+
+        /// <summary>Magma Devi: dokuları 1024'e küçültür, Humanoid prefabı kurar, RunConfig'e bağlar.</summary>
+        public static string MagmaDeviKur()
+        {
+            int kucuk = 0;
+            foreach (var f in Directory.GetFiles(Dokular + "/MagmaDevi", "*.png"))
+                if (DokuIsleme.Kucult(f.Replace(Path.DirectorySeparatorChar, '/'), 1024)) kucuk++;
+            AssetDatabase.Refresh();
+            var p = SahneKurucu.MagmaDeviPrefabi(out var rapor);
+            var cfg = Ayarlar(); cfg.magmaGiantPrefab = p; EditorUtility.SetDirty(cfg); AssetDatabase.SaveAssets();
+            return $"Prefab: MagmaDevi, {kucuk} doku küçüldü | {rapor} | " + SahneKurucu.IsimaAnahtarlari();
         }
 
         /// <summary>Lav prefablarının küçük resimleri (D:/OyunGelistirme/Proje/komut/lav_*.png), görünüş kontrolü için.</summary>

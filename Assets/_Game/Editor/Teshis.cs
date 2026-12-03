@@ -980,6 +980,45 @@ namespace KulSunagi.Editor
             return sb.ToString();
         }
 
+        /// <summary>Verilen prefabın malzemelerinin ışıma/metal ayrıntıları (editörde).</summary>
+        public static string MalzemeAyrinti(string prefab)
+        {
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Data/Prefabs/{prefab}.prefab");
+            if (go == null) return "prefab yok";
+            var sb = new StringBuilder();
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    var em = m.GetTexture("_EmissionMap"); var mg = m.GetTexture("_MetallicGlossMap");
+                    sb.Append($"{r.name}/{m.name} @{AssetDatabase.GetAssetPath(m)}#{m.GetInstanceID()}: kw[{string.Join(",", m.shaderKeywords)}] emis={m.GetColor("_EmissionColor")} emMap={(em ? em.name : "-")} metal={m.GetFloat("_Metallic")} smooth={m.GetFloat("_Smoothness")} mgMap={(mg ? mg.name : "-")} workflow={m.GetFloat("_WorkflowMode")} gi={m.globalIlluminationFlags} | ");
+                }
+            return sb.ToString();
+        }
+
+        /// <summary>Play modunda: oyuncuyu sahadaki bossun 8 m önüne ışınlar.</summary>
+        public static string BossaIsinla()
+        {
+            var b = BossDirector.Instance?.Boss;
+            if (b == null) return "boss yok";
+            Isinla(b.transform.position + b.transform.forward * 8f);
+            return "ışınlandı";
+        }
+
+        /// <summary>Play modunda (Bölüm): sıradaki büyük boss Magma Devi olsun, uyarının hemen öncesine sar, oyuncu ölümsüz.</summary>
+        public static string MagmaDeviDene()
+        {
+            var run = RunManager.Instance;
+            var bd = BossDirector.Instance;
+            if (run == null || bd == null) return "Play modunda değil.";
+            typeof(BossDirector).GetField("bossIndex", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bd, 0);
+            typeof(RunManager).GetProperty("Elapsed").SetValue(run, ModeRules.BossTime(run.Mode, 0) - BossDirector.WarningTime - 1f);
+            Karsilasmaya(bd, BossSirasi.Sira(run.Mode, 0, true), ModeRules.BossTime(run.Mode, 0));
+            typeof(EnemyManager).GetField("nextElite", BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(EnemyManager.Instance, run.Elapsed + 60f);
+            Olumsuz();
+            return $"sıradaki: {bd.CurrentName}, süre {run.Elapsed}";
+        }
+
         /// <summary>Play modunda: sıradaki boss ejderha olsun ve uyarının hemen öncesine sar.</summary>
         public static string EjderhayaIsinla()
         {
@@ -1038,6 +1077,20 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>Sahadaki bossu öldürür (zincir: Kemik Lordu → ejderha).</summary>
+        /// <summary>Magma Devi'nin saldırı sayacı, sıradaki saldırısı, birikinti sayısı ve ışıma durumu.</summary>
+        public static string MagmaDurumu()
+        {
+            var bd = BossDirector.Instance;
+            if (bd == null) return "play yok";
+            var f = typeof(BossDirector).GetField("bossMagma", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(bd);
+            var t = f.GetType();
+            object G(string n) => t.GetField(n).GetValue(f);
+            string em = "-";
+            if (bd.Boss != null) { var r = bd.Boss.GetComponentInChildren<Renderer>(); if (r) em = r.sharedMaterial.IsKeywordEnabled("_EMISSION") + " " + r.sharedMaterial.GetColor("_EmissionColor"); }
+            var st = typeof(BossDirector).GetField("state", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(bd);
+            return $"durum={st} ts={Time.timeScale} over={RunManager.Instance.IsOver} boss={(bd.Boss ? bd.Boss.name : "yok")} idx={(bd.Boss ? bd.Boss.index : -9)} sayac={G("counter")} saldiri={G("attack")} t={G("t")} cd={G("cd")} yagmur={((System.Collections.ICollection)G("rain")).Count} birikinti={bd.LavHavuzlari.Count} isima={em}";
+        }
+
         public static string BossuOldur()
         {
             var bd = BossDirector.Instance;

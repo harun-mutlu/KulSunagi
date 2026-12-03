@@ -225,6 +225,16 @@ namespace KulSunagi
 
         public void PlayAttack() { if (vatAktif) VatOyna(VatVeri.Saldiri); else if (anim && anim.isInitialized) anim.SetTrigger(AttackHash); }
         public void PlaySpawn() { if (vatAktif) VatOyna(VatVeri.Dogus); else if (anim && anim.isInitialized) anim.SetTrigger(SpawnHash); }
+        /// <summary>Animatörde adlı bir tetik (Magma Devi: Vurus, Halka, Cagir); tetik yoksa saldırı klibine düşer.</summary>
+        public void PlayTrigger(string name)
+        {
+            if (vatAktif || !anim || !anim.isInitialized) { PlayAttack(); return; }
+            foreach (var p in anim.parameters)
+                if (p.name == name && p.type == AnimatorControllerParameterType.Trigger) { anim.SetTrigger(name); return; }
+            anim.SetTrigger(AttackHash);
+        }
+        /// <summary>Kendi ışımasını k katına indirir (0 = söndü); havuza dönünce sıfırlanır.</summary>
+        public void FadeEmission(float k) => SetEmission(baseEmission * Mathf.Clamp01(k));
 
         /// <summary>Modelin rengini değiştirir (bölge ara bossları); havuza dönünce sıfırlanır.</summary>
         public void SetTint(Color c)

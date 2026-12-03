@@ -23,7 +23,14 @@ Canavarlar (CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)
   "Lich" - Spinnee - https://sketchfab.com/3d-models/lich-4ad4ece50273473ba1d843797b8f4fa6 (İskelet Büyücü)
   "Ancient Undead Egyptian Warrior - Rigged & Animated" - fabip - https://sketchfab.com/3d-models/ancient-undead-egyptian-warrior-rigged-animated-250d1e5c12ae413884813bb25860ef9d (iskelet sürüsü)
   "Soulkeeper" - Efarys - https://sketchfab.com/3d-models/soulkeeper-cb2aa37bf09549e39ee5f5531145e109 (Kemik Lordu'nun kılıcı)
-  Değişiklikler: sadeleştirildi (poligon azaltma), animasyon adları düzenlendi, oyun için ölçeklendi, renk varyasyonları eklendi.
+  "Low Poly Rock Golem" - Dwight (RNA-Studio) - https://sketchfab.com/3d-models/low-poly-rock-golem-f523dae018ef41368bba6d105e598c57 (Obsidyen Golem)
+  "Fireborne Blight Queen" - HighPolyDensity - https://sketchfab.com/3d-models/fireborne-blight-queen-0f65f0ee9ae9425bb6154c4a95a9c62a (Kor Kraliçesi)
+  "lava monster" - Satwik.Bandi - https://sketchfab.com/3d-models/lava-monster-2e2a1eac6f834857af5347a0662b075d (Magma Devi)
+  "Troll" - SJunior3d - https://sketchfab.com/3d-models/troll-bceb1cb47186457c8571a23e6aff1b8e (Orman Trolü)
+  "Mushroom Boss - game ready with animations" - iamjohnhult - https://sketchfab.com/3d-models/mushroom-boss-game-ready-with-animations-ee611e4925e94a98baa4cfd3d89d3449 (Mantar Devi)
+  "Four Legged Predator" - Timsblends - https://sketchfab.com/3d-models/four-legged-predator-7f68f9daa698433299092bfecaae4e9e (Ayaz Avcısı)
+  "Armored King" - Calviking073 - https://sketchfab.com/3d-models/armored-king-e3978fb660cf47278485d44eeba488ef (Donmuş Kral)
+  Değişiklikler: sadeleştirildi (poligon azaltma), animasyon adları düzenlendi, oyun için ölçeklendi, renk varyasyonları eklendi; Magma Devi'ye yeni saldırı animasyonları yapıldı, Golem ve Donmuş Kral dokuları yeniden tonlandı.
 
 Animasyonlar
   Universal Animation Library (Standard) - Quaternius (quaternius.com) - CC0

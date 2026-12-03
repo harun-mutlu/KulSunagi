@@ -179,6 +179,7 @@ namespace KulSunagi
         /// <summary>Harita değişti: yol alanı yeni araziden baştan kurulur.</summary>
         public void HaritaDegisti()
         {
+            if (BossDirector.Instance) BossDirector.Instance.LavTemizle();
             akis = null;
             akisEngelSurum = -1;
             akisHedef = new Vector3(1e6f, 0f, 0f);
@@ -1256,6 +1257,7 @@ namespace KulSunagi
             trollRocks.Clear();
             kingSummons.Clear();
             queenBroods.Clear();
+            if (BossDirector.Instance) BossDirector.Instance.LavTemizle();
         }
 
         /// <summary>Sahadaki bütün düşmanları öldürür (boss düşünce).</summary>

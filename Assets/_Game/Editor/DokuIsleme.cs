@@ -36,6 +36,31 @@ namespace KulSunagi.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(hedef);
         }
 
+        /// <summary>Kaynak PNG'yi yerinde <paramref name="enBuyuk"/> piksele küçültür (ham veri, renk uzayı dönüşümü yok). Küçükse dokunmaz.</summary>
+        public static bool Kucult(string yol, int enBuyuk)
+        {
+            var src = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            if (!src.LoadImage(File.ReadAllBytes(yol))) throw new System.Exception("Doku okunamadı: " + yol);
+            if (src.width <= enBuyuk && src.height <= enBuyuk) { Object.DestroyImmediate(src); return false; }
+            float k = enBuyuk / (float)Mathf.Max(src.width, src.height);
+            int w = Mathf.RoundToInt(src.width * k), h = Mathf.RoundToInt(src.height * k);
+            var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            src.filterMode = FilterMode.Bilinear;
+            Graphics.Blit(src, rt);
+            var onceki = RenderTexture.active;
+            RenderTexture.active = rt;
+            var dst = new Texture2D(w, h, TextureFormat.RGBA32, false, true);
+            dst.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            dst.Apply();
+            RenderTexture.active = onceki;
+            RenderTexture.ReleaseTemporary(rt);
+            File.WriteAllBytes(yol, dst.EncodeToPNG());
+            Object.DestroyImmediate(src);
+            Object.DestroyImmediate(dst);
+            AssetDatabase.ImportAsset(yol, ImportAssetOptions.ForceUpdate);
+            return true;
+        }
+
         /// <summary>Gri ile renk arasında: 0 tamamen gri, 1 aynı renk.</summary>
         public static Color Doygunluk(Color c, float k)
         {

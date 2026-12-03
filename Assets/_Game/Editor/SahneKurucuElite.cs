@@ -195,7 +195,7 @@ namespace KulSunagi.Editor
                         m.EnableKeyword("_EMISSION");
                         m.SetTexture("_EmissionMap", em);
                         m.SetColor("_EmissionColor", isimaRengi ?? Color.white);
-                        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                        m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                     }
                     EditorUtility.SetDirty(m);
                     n++;

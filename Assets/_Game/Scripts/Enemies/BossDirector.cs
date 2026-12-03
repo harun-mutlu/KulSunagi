@@ -8,7 +8,7 @@ namespace KulSunagi
     /// Bosslar ve ara bosslar, üst üste gelmez: ilki 5:00'te, her biri öldükten 5 dk sonra sıradaki (bkz. <see cref="BossSirasi"/>).
     /// Bölüm: ara boss, ara boss, Kemik Lordu, Kül Ejderhası (ölünce zafer). Sonsuz: ara boss ve büyük boss sırayla, giderek güçlenir.
     /// </summary>
-    public sealed class BossDirector : MonoBehaviour
+    public sealed partial class BossDirector : MonoBehaviour
     {
         public const float WarningTime = 4f;
         const float RiseDuration = 2f;
@@ -113,6 +113,7 @@ namespace KulSunagi
             UpdateWebs(run, enemies, dt);
             UpdateShockwaves(run, player, dt);
             UpdateDashHazards(run, fx, player, dt);
+            UpdateMagma(run, fx, player, dt);
 
             switch (state)
             {
@@ -152,6 +153,7 @@ namespace KulSunagi
                         Boss.hp = Boss.maxHp = Boss.maxHp * late * ModeRules.BossHealthScale(bossIndex) * ModeRules.StageBossHealthMul(run.Mode, bossKind) * ModeRules.BossHealthBuff(bossKind);
                         Boss.damage *= LateDamage(run.Elapsed);
                         slamCd = SlamCooldown;
+                        bossMagma.Reset();
                         ringCd = DashHazardRules.RingCooldown * 0.6f;
                         windup = -1f;
                         attackTimer = -1f;
@@ -353,7 +355,7 @@ namespace KulSunagi
         }
 
         /// <summary>Magma Devi dövüşü (Görev 14'e kadar Kemik Lordu saldırılarıyla).</summary>
-        void MagmaFight(RunManager run, EnemyManager enemies, Effects fx, Vector3 player, float dt) => LordFight(run, fx, player, dt);
+        void MagmaFight(RunManager run, EnemyManager enemies, Effects fx, Vector3 player, float dt) => MagmaTick(bossMagma, Boss, false, run, fx, player, dt);
 
         void LordFight(RunManager run, Effects fx, Vector3 player, float dt)
         {
@@ -635,6 +637,7 @@ namespace KulSunagi
             chargeCd = MiniAttackRules.ChargeFirst;
             marksCd = MiniAttackRules.MarksFirst;
             chargeT = -1f;
+            miniMagma.Reset();
             // Can ve hasar türden bağımsız: o anki elitin ölçüsü (denge testleri buna göre)
             var elite = EnemyManager.Types[(int)EnemyKind.Elite];
             e.hp = e.maxHp = elite.hp * SpawnSchedule.HealthMultiplier(run.Elapsed) * RegionInfo.HealthMul(region) * ModeRules.MiniBossHealth;
@@ -658,7 +661,12 @@ namespace KulSunagi
         }
 
         /// <summary>Ara boss öldü: 5 dk sonra sıradaki karşılaşma.</summary>
-        public void OnMiniBossKilled(Enemy e) { if (e == Mini && RunManager.Instance != null) MiniBitti(RunManager.Instance); }
+        public void OnMiniBossKilled(Enemy e)
+        {
+            if (e != Mini || RunManager.Instance == null) return;
+            if (e.kind == EnemyKind.MagmaGiant) MagmaDeath(e, Effects.Instance);
+            MiniBitti(RunManager.Instance);
+        }
 
         void MiniBitti(RunManager run)
         {
@@ -682,6 +690,7 @@ namespace KulSunagi
         {
             var e = Mini;
             if (e.index < 0) return;
+            if (e.kind == EnemyKind.MagmaGiant) { MagmaTick(miniMagma, e, true, run, fx, player, dt); return; }
             var pf = Flat(player);
             if (chargeT >= 0f) { MiniCharge(run, fx, pf, dt); return; }
             chargeCd -= dt;
@@ -816,6 +825,7 @@ namespace KulSunagi
                 fx.Ring(p + Vector3.up * 0.15f, 18f, c, 1f, 1f);
                 fx.LightFlash(p + Vector3.up * 3f, c, 14f, 26f, 1.2f);
             }
+            if (e.kind == EnemyKind.MagmaGiant) MagmaDeath(e, fx);
             BossDefeated?.Invoke();
         }
 

@@ -242,7 +242,7 @@ namespace KulSunagi.Editor
             {
                 m.EnableKeyword("_EMISSION");
                 m.SetColor("_EmissionColor", emission.Value);
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             }
             else m.DisableKeyword("_EMISSION");
             m.enableInstancing = true;
