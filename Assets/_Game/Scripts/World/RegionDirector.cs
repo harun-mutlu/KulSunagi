@@ -81,6 +81,7 @@ namespace KulSunagi
             var fillGo = GameObject.Find("DolguIsigi");
             fill = fillGo ? fillGo.GetComponent<Light>() : null;
             cam = Camera.main;
+            HaritaKoku.Etkinlestir(RegionId.KulluOrman);
             CloneWorldMaterials();
             BuildVolume();
             groundMist = new GameObject("YerSisi").AddComponent<YerSisi>();
@@ -95,19 +96,17 @@ namespace KulSunagi
 
         // ---------- Kurulum ----------
 
-        /// <summary>Arazi verisini ve katmanlarını bu oturum için kopyalar (varlık dosyaları değişmez); bölge tonu katmanlara uygulanır.</summary>
-        void CloneTerrain()
+        /// <summary>Her haritanın arazi verisini ve katmanlarını bu oturum için kopyalar (varlık dosyaları değişmez); bölge tonu katmanlara uygulanır.</summary>
+        void CloneTerrain(Terrain t, List<TerrainLayer> layers, List<Color> bases)
         {
-            var t = Terrain.activeTerrain;
             if (t == null || t.terrainData == null) return;
             var data = Instantiate(t.terrainData);
             var src = data.terrainLayers;
-            groundLayers = new TerrainLayer[src.Length];
-            groundLayerBase = new Color[src.Length];
+            var own = new TerrainLayer[src.Length];
             for (int i = 0; i < src.Length; i++)
             {
                 var s = src[i];
-                groundLayers[i] = new TerrainLayer
+                own[i] = new TerrainLayer
                 {
                     diffuseTexture = s.diffuseTexture, normalMapTexture = s.normalMapTexture, maskMapTexture = s.maskMapTexture,
                     tileSize = s.tileSize, tileOffset = s.tileOffset, normalScale = s.normalScale, metallic = s.metallic, smoothness = s.smoothness,
@@ -115,9 +114,10 @@ namespace KulSunagi
                     maskMapRemapMin = s.maskMapRemapMin, maskMapRemapMax = s.maskMapRemapMax,
                 };
                 var m = s.diffuseRemapMax;
-                groundLayerBase[i] = new Color(m.x, m.y, m.z);
+                layers.Add(own[i]);
+                bases.Add(new Color(m.x, m.y, m.z));
             }
-            data.terrainLayers = groundLayers;
+            data.terrainLayers = own;
             t.terrainData = data;
             var col = t.GetComponent<TerrainCollider>();
             if (col) col.terrainData = data;
@@ -137,10 +137,14 @@ namespace KulSunagi
                 return c;
             }
 
-            CloneTerrain();
-            var world = GameObject.Find("Dunya");
-            if (world != null)
+            var layers = new List<TerrainLayer>();
+            var bases = new List<Color>();
+            var roots = new List<Transform>();
+            foreach (var k in HaritaKoku.Hepsi) roots.Add(k.transform);
+            if (roots.Count == 0) { var d = GameObject.Find("Dunya"); if (d != null) roots.Add(d.transform); }
+            foreach (var world in roots)
             {
+                foreach (var t in world.GetComponentsInChildren<Terrain>(true)) CloneTerrain(t, layers, bases);
                 foreach (var r in world.GetComponentsInChildren<Renderer>(true))
                 {
                     if (r is ParticleSystemRenderer || r is LineRenderer) continue;
@@ -157,8 +161,10 @@ namespace KulSunagi
                     r.sharedMaterials = mats;
                 }
             }
-            var scatter = FindFirstObjectByType<InstancedScatter>();
-            if (scatter != null) scatter.ReplaceMaterials(m => Clone(m, grassMats));
+            groundLayers = layers.ToArray();
+            groundLayerBase = bases.ToArray();
+            foreach (var scatter in FindObjectsByType<InstancedScatter>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                scatter.ReplaceMaterials(m => Clone(m, grassMats));
         }
 
         void BuildVolume()
@@ -384,6 +390,12 @@ namespace KulSunagi
         public string DebugSetRegion(RegionId r)
         {
             Current = r;
+            if (HaritaKoku.Etkinlestir(r))
+            {
+                if (EnemyManager.Instance) EnemyManager.Instance.HaritaDegisti();
+                if (ChestManager.Instance) ChestManager.Instance.HaritaDegisti();
+                foreach (var a in Altar.All) a.ResetForRegion();
+            }
             wind.Reset();
             spirit.Reset();
             ApplyPalette(RegionInfo.Palette(Current));
@@ -536,6 +548,13 @@ namespace KulSunagi
             lavaTimer = 3f;
             if (EnemyManager.Instance) EnemyManager.Instance.DespawnAll();
             if (EnemyProjectiles.Instance) EnemyProjectiles.Instance.Clear();
+            // Her bölgenin kendi haritası: kökler değişir, yol alanı ve sandıklar yeni araziye uyar
+            if (HaritaKoku.Etkinlestir(Current))
+            {
+                if (EnemyManager.Instance) EnemyManager.Instance.HaritaDegisti();
+                if (ChestManager.Instance) ChestManager.Instance.HaritaDegisti();
+            }
+            lavTick = 0f;
             foreach (var a in Altar.All) a.ResetForRegion();
             run.Player.Teleport(Zemin.BaslangicNoktasi);
             if (FollowCamera.Instance) FollowCamera.Instance.SnapToTarget();
@@ -597,6 +616,7 @@ namespace KulSunagi
             if (portal != null) UpdatePortal(run, dt);
             UpdateBloodMoon();
             if (Current == RegionId.LavSunagi) UpdateLava(run, dt);
+            if (Zemin.Harita.lav) UpdateLavaRiver(run, dt);
             if (KayipRuhRules.Bolgede(Current)) spirit.Tick(run, dt);
             if (Current == RegionId.DonmusMezarlik) wind.Tick(run, dt);
             else if (run.Player.ExternalPush != Vector3.zero) run.Player.ExternalPush = Vector3.zero;
@@ -607,6 +627,30 @@ namespace KulSunagi
         public KayipRuh Spirit => spirit;
         public string DebugSpirit(bool force) { if (force) spirit.ForceSoon(); return spirit.Debug; }
         public string DebugWind(bool force) { if (force) wind.ForceSoon(); return wind.Debug; }
+
+        float lavTick;
+
+        /// <summary>Lav nehrine basan oyuncu her yarım saniyede yanar (köprüler ve kıyı güvenli; havadayken yanmaz).</summary>
+        void UpdateLavaRiver(RunManager run, float dt)
+        {
+            var p = run.Player.transform.position;
+            bool yerde = p.y < Zemin.Yukseklik(p.x, p.z) + 0.35f;
+            if (!yerde || !Zemin.LavdaMi(p.x, p.z)) { lavTick = Mathf.Max(0f, lavTick - dt); return; }
+            lavTick -= dt;
+            if (lavTick > 0f) return;
+            lavTick = LavRiverInterval;
+            float dmgScale = Mathf.Max(1f, SpawnSchedule.DamageMultiplier(run.Elapsed));
+            run.DamagePlayer(LavRiverDamage * dmgScale);
+            var fx = Effects.Instance;
+            if (fx)
+            {
+                fx.Sparks(p + Vector3.up * 0.3f, new Color(1f, 0.45f, 0.12f), 14);
+                fx.Burst(p + Vector3.up * 0.2f, new Color(0.25f, 0.1f, 0.06f), 6);
+            }
+        }
+
+        /// <summary>Lav nehri: yarım saniyede bir hasar.</summary>
+        public const float LavRiverInterval = 0.5f, LavRiverDamage = 9f;
 
         /// <summary>Lav Sunağı: oyuncunun yanında ve önünde kızaran halkalar, kısa süre sonra patlar.</summary>
         void UpdateLava(RunManager run, float dt)

@@ -11,7 +11,7 @@ namespace KulSunagi.Editor
     /// (yeşil çam, meşe, yanık ölü ağaç), kayalar, kütükler, eğreltiler; simge yapılar (Kül Ağacı, dikili taşlar,
     /// oduncu köyü, dere köprüleri), kor çatlakları ve sunaklar. Ağaç ve bitkiler Quaternius Stylized Nature MegaKit (CC0).
     /// </summary>
-    public static class DunyaKurucu
+    public static partial class DunyaKurucu
     {
         public const string Env = "Assets/_Game/Art/Environment";
         const string Data = "Assets/_Game/Data";
@@ -71,11 +71,12 @@ namespace KulSunagi.Editor
                     for (float u = -6f; u <= t.RampaBoyu + 10f; u += 3f) dolu.Ekle(t.Merkez + d * (kenar + u), HaritaVerisi.RampaGen * 0.5f + 1.5f);
                 }
             }
-            for (int i = 1; i < H.dere.Length; i++)
-            {
-                float boy = Vector2.Distance(H.dere[i - 1], H.dere[i]);
-                for (float u = 0f; u <= boy; u += 3f) dolu.Ekle(Vector2.Lerp(H.dere[i - 1], H.dere[i], u / boy), H.dereGen * 0.5f + 1f);
-            }
+            foreach (var dere in H.dereler)
+                for (int i = 1; i < dere.Length; i++)
+                {
+                    float boy = Vector2.Distance(dere[i - 1], dere[i]);
+                    for (float u = 0f; u <= boy; u += 3f) dolu.Ekle(Vector2.Lerp(dere[i - 1], dere[i], u / boy), H.dereGen * 0.5f + 1f);
+                }
 
             // 1) Simge yapılar ve sunaklar (alanları sonra boş kalır)
             foreach (var s in H.simgeler)
@@ -85,6 +86,7 @@ namespace KulSunagi.Editor
                     case HaritaVerisi.SimgeTuru.KulAgaci: KulAgaci(world, s); break;
                     case HaritaVerisi.SimgeTuru.DikiliTaslar: DikiliTaslar(world, s); break;
                     case HaritaVerisi.SimgeTuru.OduncuKoyu: OduncuKoyu(world, s); break;
+                    default: YeniSimge(world, s); break;
                 }
                 dolu.Ekle(s.Merkez, s.r);
             }
@@ -93,6 +95,13 @@ namespace KulSunagi.Editor
             {
                 Sunak(world, s.Konum, s.tur);
                 dolu.Ekle(s.Konum, 7f);   // sunak düzlüğü boş kalır
+            }
+
+            if (H.bolge != RegionId.KulluOrman)
+            {
+                if (H.bolge == RegionId.DonmusMezarlik) KurMezarlik(world, R); else KurLav(world, R);
+                EngelleriKaydet();
+                return;
             }
 
             // 2) Sınır: dağ halkası (Zemin) aşılmaz; eteğinde kayalık, yamaçlarda sık orman (yalnız görüntü)
@@ -173,9 +182,10 @@ namespace KulSunagi.Editor
             }
 
             // 8) Kuru dere yatağı: çakıllar ve dağınık taşlar
-            for (int i = 1; i < H.dere.Length; i++)
+            var dere0 = H.dereler[0];
+            for (int i = 1; i < dere0.Length; i++)
             {
-                var a = H.dere[i - 1]; var b = H.dere[i];
+                var a = dere0[i - 1]; var b = dere0[i];
                 var n = Vector2.Perpendicular((b - a).normalized);
                 float boy = Vector2.Distance(a, b);
                 for (float u = 0f; u < boy; u += 2.2f)
@@ -187,9 +197,14 @@ namespace KulSunagi.Editor
                 }
             }
 
-            // Çarpıştırıcılı her nesne düşmanlar için engel
+            EngelleriKaydet();
+        }
+
+        /// <summary>Çarpıştırıcılı her nesne düşmanlar için engel.</summary>
+        static void EngelleriKaydet()
+        {
             foreach (var go in Placed)
-                if (go != null && go.GetComponentInChildren<Collider>() != null && go.GetComponent<EngelKaydi>() == null)
+                if (go != null && go.GetComponentInChildren<Collider>() != null && go.GetComponentInChildren<EngelKaydi>() == null)
                     go.AddComponent<EngelKaydi>();
         }
 
@@ -275,8 +290,9 @@ namespace KulSunagi.Editor
         {
             Zemin.Harita.Kopru(i, out var o, out var yon);
             var n = Vector2.Perpendicular(yon);   // köprü dereyi dik keser: modelin X ekseni n boyunca
-            var go = Koy(world, "KO_Kopru", o, 1f, 0f, force: true, zeminKontrol: false, yaw: Mathf.Atan2(-n.y, n.x) * Mathf.Rad2Deg);
-            go.transform.position = new Vector3(o.x, Zemin.Taban(o.x, o.y) - 0.1f, o.y);
+            bool tas = Zemin.Harita.lav;
+            var go = Koy(world, tas ? "LS_TasKopru" : "KO_Kopru", o, 1f, 0f, force: true, zeminKontrol: false, yaw: Mathf.Atan2(-n.y, n.x) * Mathf.Rad2Deg);
+            go.transform.position = new Vector3(o.x, Zemin.Taban(o.x, o.y) - (tas ? 0.15f : 0.1f), o.y);
             go.name = "Kopru";
         }
 

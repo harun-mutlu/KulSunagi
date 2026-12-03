@@ -638,15 +638,38 @@ namespace KulSunagi.Editor
 
         static void Dunya(Material ground)
         {
-            var world = new GameObject("Dunya").transform;
+            foreach (var h in HaritaVerisi.Hepsi) HaritaKur(h.bolge);
+        }
 
-            AraziKurucu.Kur(world, AraziKurucu.Katmanlar());
+        /// <summary>Bölgenin dünya kökünün adı (Küllü Orman eski adıyla "Dunya").</summary>
+        public static string KokAdi(RegionId r) => r == RegionId.KulluOrman ? "Dunya" : "Dunya_" + r;
 
-            DunyaKurucu.Kur(world, Seed);
-
-            var scatter = new GameObject("OtVeCicekler").AddComponent<InstancedScatter>();
-            scatter.transform.SetParent(world);
-            scatter.Configure(DunyaKurucu.OtTurleri(), RunConfig.ArenaRadius - 2f);
+        /// <summary>
+        /// Bir bölgenin haritasını kurar: arazi, dekor, simge yapılar, sunaklar, otlar. Kurulum sırasında Zemin o haritayı okur.
+        /// Küllü Orman dışındaki kökler kapalı durur (koşu Küllü Orman'da başlar).
+        /// </summary>
+        public static GameObject HaritaKur(RegionId r)
+        {
+            var eski = Zemin.Harita;
+            Zemin.Harita = HaritaVerisi.For(r);
+            try
+            {
+                var world = new GameObject(KokAdi(r)).transform;
+                world.gameObject.AddComponent<HaritaKoku>().bolge = r;
+                AraziKurucu.Kur(world, AraziKurucu.Katmanlar(r), AraziKurucu.VeriYolu(r));
+                DunyaKurucu.Kur(world, Seed + (int)r * 101);
+                var otlar = r == RegionId.KulluOrman ? DunyaKurucu.OtTurleri() : r == RegionId.DonmusMezarlik ? DunyaKurucu.KiragiOtlari() : null;
+                if (otlar != null)
+                {
+                    var scatter = new GameObject("OtVeCicekler").AddComponent<InstancedScatter>();
+                    scatter.transform.SetParent(world);
+                    scatter.Configure(otlar, RunConfig.ArenaRadius - 2f);
+                }
+                SaydamMalzemeler.Kur(world.gameObject);
+                if (r != RegionId.KulluOrman) world.gameObject.SetActive(false);
+                return world.gameObject;
+            }
+            finally { Zemin.Harita = eski; }
         }
 
         /// <summary>Balçık: Blender modeli + kodla zıplama animasyonu.</summary>

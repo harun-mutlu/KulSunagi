@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -100,6 +100,7 @@ namespace KulSunagi.Editor
             foreach (var ad in new[] { "Q_Kabuk", "Q_KabukYanik", "Q_KayaYosun", "Q_KayaKul", "Q_Cakil", "Q_Yapraklar", "Q_YaprakCam", "Q_YaprakMese", "Q_Mantar" }) Bagla(imp, ad, ad);
             foreach (var ad in DunyaKurucu.MaterialNames) Bagla(imp, ad, ad);
             foreach (var ad in KulluOrmanModelleri.EkMalzemeler) Bagla(imp, ad, ad);
+            foreach (var ad in HaritaModelleri.Malzemeler) Bagla(imp, ad, ad);
             imp.SaveAndReimport();
         }
 

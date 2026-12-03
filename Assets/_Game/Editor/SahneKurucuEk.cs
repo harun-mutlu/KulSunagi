@@ -210,23 +210,40 @@ namespace KulSunagi.Editor
         /// Tüm sahneyi kurmadan yalnız dünyayı (arazi, dekor, sunaklar, otlar) yeniden kurar ve sahneyi kaydeder.
         /// Düşman prefablarına ve oyuncuya dokunmaz.
         /// </summary>
-        public static string DunyaYenile()
+        public static string DunyaYenile() => HaritalariYenile(RegionId.KulluOrman, RegionId.DonmusMezarlik, RegionId.LavSunagi);
+        public static string OrmanYenile() => HaritalariYenile(RegionId.KulluOrman);
+        public static string MezarlikYenile() => HaritalariYenile(RegionId.DonmusMezarlik);
+        public static string LavYenile() => HaritalariYenile(RegionId.LavSunagi);
+        public static string HaritaModelleriniAl() => HaritaModelleri.Al();
+
+        /// <summary>Verilen bölgelerin dünya köklerini silip yeniden kurar (diğer köklere, düşmanlara ve oyuncuya dokunmaz).</summary>
+        static string HaritalariYenile(params RegionId[] bolgeler)
         {
             if (EditorApplication.isPlaying) throw new System.InvalidOperationException("Play modu açıkken olmaz; önce 'dur'.");
             var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(ScenePath);
-            var eski = GameObject.Find("Dunya");
-            int index = eski != null ? eski.transform.GetSiblingIndex() : -1;
-            if (eski != null) Object.DestroyImmediate(eski);
-            Dunya(null);
-            var yeni = GameObject.Find("Dunya");
-            if (index >= 0 && yeni != null) yeni.transform.SetSiblingIndex(index);
-            string saydam = SaydamMalzemeler.Kur(yeni);
+            var rapor = new System.Collections.Generic.List<string>();
+            foreach (var r in bolgeler)
+            {
+                GameObject eski = null;
+                foreach (var k in Object.FindObjectsByType<HaritaKoku>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (k.bolge == r) eski = k.gameObject;
+                if (eski == null) eski = GameObject.Find(KokAdi(r));
+                int index = eski != null ? eski.transform.GetSiblingIndex() : -1;
+                if (eski == null && r != RegionId.KulluOrman)
+                {
+                    var orman = GameObject.Find("Dunya");
+                    if (orman != null) index = orman.transform.GetSiblingIndex() + (int)r;
+                }
+                if (eski != null) Object.DestroyImmediate(eski);
+                var yeni = HaritaKur(r);
+                if (index >= 0) yeni.transform.SetSiblingIndex(index);
+                int sunak = yeni.GetComponentsInChildren<Altar>(true).Length;
+                rapor.Add($"{r}: {yeni.transform.childCount} nesne, {sunak} sunak");
+            }
             var oyuncu = Object.FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
             if (oyuncu != null) oyuncu.transform.position = Zemin.BaslangicNoktasi + Vector3.up * 0.05f;
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene, ScenePath);
-            int sunak = Object.FindObjectsByType<Altar>(FindObjectsSortMode.None).Length;
-            return $"Dünya yenilendi: {yeni.transform.childCount} nesne, {sunak} sunak, {saydam}";
+            return "Dünya yenilendi: " + string.Join(" | ", rapor);
         }
 
         /// <summary>

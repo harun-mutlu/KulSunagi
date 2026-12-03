@@ -268,7 +268,7 @@ namespace KulSunagi.Editor
                 int bad = homes.Count(h => Mathf.Abs(h.y - Zemin.Yukseklik(h.x, h.z)) > 0.05f);
                 sb.Append($"sandık: {homes.Count} adet, tolerans dışı {bad}\n");
             }
-            var dunya = GameObject.Find("Dunya");
+            var dunya = HaritaKoku.Etkin != null ? HaritaKoku.Etkin.gameObject : GameObject.Find("Dunya");
             if (dunya != null)
             {
                 var props = new System.Collections.Generic.List<Transform>();
@@ -330,6 +330,29 @@ namespace KulSunagi.Editor
             return path;
         }
 
+        /// <summary>Etkin haritanın kuşbakışı, başlangıçtan yer bakışı ve simgelere yakın bakış (Temp/kul_harita_{bölge}_*.png).</summary>
+        public static string HaritaGorsel()
+        {
+            var H = Zemin.Harita;
+            string Yol(string ad) => System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"kul_harita_{H.bolge}_{ad}.png");
+            var l = new System.Collections.Generic.List<string> { KusBakisiKaydet(Yol("kus")) };
+            var b = H.baslangic;
+            float by = Zemin.Yukseklik(b.x, b.y);
+            l.Add(Goruntu(Yol("yer"), new Vector3(b.x, by + 9f, b.y - 26f), Quaternion.Euler(14f, 0f, 0f), 1280, 720, 60f));
+            int n = 0;
+            foreach (var s in H.simgeler)
+            {
+                if (n >= 4) break;
+                var y = Zemin.Yukseklik(s.Merkez.x, s.Merkez.y);
+                var rot = Quaternion.Euler(0f, 25f + n * 40f, 0f);
+                var pos = new Vector3(s.Merkez.x, y, s.Merkez.y) + rot * new Vector3(0f, 14f + s.r * 0.35f, -(s.r + 24f));
+                var look = Quaternion.LookRotation(new Vector3(s.Merkez.x, y + 3f, s.Merkez.y) - pos);
+                l.Add(Goruntu(Yol("s" + n), pos, look, 1280, 720, 55f));
+                n++;
+            }
+            return string.Join(" | ", l);
+        }
+
         public static string KusBakisi() => KusBakisiKaydet(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kul_kusbakisi.png"));
 
         public static string KusBakisiKaydet(string path)
@@ -352,8 +375,11 @@ namespace KulSunagi.Editor
                 l.Add(Goruntu(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"kul_simge_{ad}.png"), pos, look, 960, 540, 50f));
             }
             foreach (var s in H.simgeler) Bak(s.tur.ToString(), s.Merkez, s.r + 22f, 16f, 25f);
-            H.Kopru(0, out var o, out var yon);
-            Bak("Kopru", o, 22f, 9f, Mathf.Atan2(yon.x, yon.y) * Mathf.Rad2Deg + 40f);
+            if (H.kopruler.Length > 0)
+            {
+                H.Kopru(0, out var o, out var yon);
+                Bak("Kopru", o, 22f, 9f, Mathf.Atan2(yon.x, yon.y) * Mathf.Rad2Deg + 40f);
+            }
             var t = H.platolar[0];
             float a = t.rampalar[0] * Mathf.Deg2Rad;
             var uc = t.Merkez + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (t.r + t.RampaBoyu);
@@ -2044,7 +2070,7 @@ namespace KulSunagi.Editor
         {
             var run = RunManager.Instance;
             if (run == null || run.Player == null) return "Play modunda değil.";
-            var dunya = GameObject.Find("Dunya");
+            var dunya = HaritaKoku.Etkin != null ? HaritaKoku.Etkin.gameObject : GameObject.Find("Dunya");
             if (dunya == null) return "Dunya yok.";
             Transform en = null; float enD = float.MaxValue;
             var b = Zemin.BaslangicNoktasi;

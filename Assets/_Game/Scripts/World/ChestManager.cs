@@ -36,6 +36,21 @@ namespace KulSunagi
             foreach (var c in live) if (c.openTime < 0f) results.Add(c.home);
         }
 
+        /// <summary>Harita değişti: açılmamış sandıklar aynı yerde yeni zemine oturur (lavdaysa başlangıca doğru kayar).</summary>
+        public void HaritaDegisti()
+        {
+            var b = Zemin.Baslangic;
+            foreach (var c in live)
+            {
+                if (c.t == null) continue;
+                var p = c.home;
+                for (int i = 0; i < 20 && Zemin.LavdaMi(p.x, p.z); i++)
+                    p = Vector3.MoveTowards(p, new Vector3(b.x, p.y, b.y), 4f);
+                c.home = Zemin.Yere(p);
+                c.t.position = c.home;
+            }
+        }
+
         void Awake() => Instance = this;
         void OnDestroy() { if (Instance == this) Instance = null; }
 

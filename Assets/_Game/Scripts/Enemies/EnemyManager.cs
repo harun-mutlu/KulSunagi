@@ -153,6 +153,15 @@ namespace KulSunagi
         /// Oyuncu 1 m yer değiştirdiyse, en sık 0,25 sn'de bir yol alanını arka planda yeniler (ana kareyi bekletmez);
         /// arazi ilk çağrıda bir kez taranır.
         /// </summary>
+        /// <summary>Harita değişti: yol alanı yeni araziden baştan kurulur.</summary>
+        public void HaritaDegisti()
+        {
+            akis = null;
+            akisEngelSurum = -1;
+            akisHedef = new Vector3(1e6f, 0f, 0f);
+            akisSonraki = 0f;
+        }
+
         void AkisGuncelle(Vector3 player)
         {
             if (akis == null) akis = new AkisAlani(Zemin.Yukseklik, RunConfig.ArenaRadius, 1f, Tirmanma.YolEgimi, RunConfig.ArenaRadius - 1f, Tirmanma.TirmanmaSiniri);

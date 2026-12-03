@@ -150,27 +150,30 @@ namespace KulSunagi
 
         // ---------- kuru dere ----------
 
-        /// <summary>Noktanın dere orta çizgisine uzaklığı (dere yoksa çok büyük).</summary>
+        /// <summary>Noktanın en yakın dere orta çizgisine uzaklığı (dere yoksa çok büyük).</summary>
         public static float DereUzakligi(float x, float z)
         {
-            var d = Harita.dere;
             float m = float.MaxValue;
-            for (int i = 1; i < d.Length; i++)
-            {
-                var a = d[i - 1]; var b = d[i];
-                float abx = b.x - a.x, abz = b.y - a.y;
-                float t = Mathf.Clamp01(((x - a.x) * abx + (z - a.y) * abz) / (abx * abx + abz * abz));
-                float ex = x - a.x - t * abx, ez = z - a.y - t * abz;
-                m = Mathf.Min(m, ex * ex + ez * ez);
-            }
+            foreach (var d in Harita.dereler)
+                for (int i = 1; i < d.Length; i++)
+                {
+                    var a = d[i - 1]; var b = d[i];
+                    float abx = b.x - a.x, abz = b.y - a.y;
+                    float t = Mathf.Clamp01(((x - a.x) * abx + (z - a.y) * abz) / (abx * abx + abz * abz));
+                    float ex = x - a.x - t * abx, ez = z - a.y - t * abz;
+                    m = Mathf.Min(m, ex * ex + ez * ez);
+                }
             return Mathf.Sqrt(m);
         }
+
+        /// <summary>Lav haritasında nokta lav nehrinin içinde mi (köprü altı ve kıyı değil).</summary>
+        public static bool LavdaMi(float x, float z) => Harita.lav && DereKatkisi(x, z) > Harita.dereDerinlik * 0.45f;
 
         /// <summary>Derenin oyduğu derinlik: yumuşak kenarlı, her yerinden inilip çıkılır; köprülerin altı dolu.</summary>
         static float DereKatkisi(float x, float z)
         {
             var H = Harita;
-            if (H.dere.Length < 2) return 0f;
+            if (H.dereler.Length == 0) return 0f;
             float yari = H.dereGen * 0.5f;
             float d = DereUzakligi(x, z);
             if (d >= yari) return 0f;
@@ -178,8 +181,12 @@ namespace KulSunagi
             for (int i = 0; i < H.kopruler.Length; i++)
             {
                 H.Kopru(i, out var o, out var yon);
-                float boy = Mathf.Abs((x - o.x) * yon.x + (z - o.y) * yon.y);
-                k *= Smooth(HaritaVerisi.KopruGen * 0.5f - 0.5f, HaritaVerisi.KopruGen * 0.5f + 1.5f, boy);
+                float ox = x - o.x, oz = z - o.y;
+                if (ox * ox + oz * oz > (H.dereGen + H.kopruGen) * (H.dereGen + H.kopruGen)) continue;
+                float boy = Mathf.Abs(ox * yon.x + oz * yon.y);
+                // geçiş boyu derinlikle büyür: derin lav yatağında da köprü başı yürünebilir eğimde
+                float gecis = Mathf.Max(2f, H.dereDerinlik * 2f);
+                k *= Smooth(H.kopruGen * 0.5f - 0.5f, H.kopruGen * 0.5f - 0.5f + gecis, boy);
             }
             return k;
         }

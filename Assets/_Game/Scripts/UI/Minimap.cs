@@ -28,6 +28,8 @@ namespace KulSunagi
         readonly Text north;
         readonly GameObject kanKok;
         readonly Image kanHalka, kanGunes;
+        readonly RawImage altlik;
+        HaritaVerisi altlikHaritasi;
 
         /// <summary>Kan Ayı halkası: harita kapalıyken de görünür.</summary>
         public void KanAyiGuncelle(RunManager run)
@@ -64,12 +66,10 @@ namespace KulSunagi
             var edge = UiFactory.Sprite("Arena", content, pip, new Color(0.35f, 0.22f, 0.25f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-Radius, -Radius), new Vector2(Radius, Radius));
             edge.raycastTarget = false;
             // Harita altlığı: plato, rampa, dere, köprü, ağaç ve simgeler (taslaktaki gibi), harita verisinden üretilir
-            var agaclar = new List<Vector3>(); var kulubeler = new List<Vector3>();
-            HaritaDokusu.SahnedenTopla(agaclar, kulubeler);
             var alt = UiFactory.Rect("ArenaIc", content, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-Radius, -Radius), new Vector2(Radius, Radius));
-            var ham = alt.gameObject.AddComponent<RawImage>();
-            ham.texture = HaritaDokusu.Uret(256, RunConfig.ArenaRadius, agaclar, kulubeler);
-            ham.raycastTarget = false;
+            altlik = alt.gameObject.AddComponent<RawImage>();
+            altlik.raycastTarget = false;
+            AltligiYenile();
             var border = UiFactory.Sprite("Kenar", root, cfg != null ? cfg.cardBorder : null, new Color(0.85f, 0.65f, 0.35f, 0.0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
             border.raycastTarget = false;
             // Kan Ayı: haritanın altında kırmızı güneş halkası, süre azaldıkça saat yönünde azalır (yazı yok)
@@ -147,8 +147,20 @@ namespace KulSunagi
             _ => new Color(0.69f, 0.49f, 1f),
         };
 
+        /// <summary>Etkin haritanın altlığını üretir (portal geçişinde harita değişince yeniden).</summary>
+        void AltligiYenile()
+        {
+            var agaclar = new List<Vector3>(); var kulubeler = new List<Vector3>();
+            HaritaDokusu.SahnedenTopla(agaclar, kulubeler);
+            var eski = altlik.texture;
+            altlik.texture = HaritaDokusu.Uret(256, RunConfig.ArenaRadius, agaclar, kulubeler);
+            altlikHaritasi = Zemin.Harita;
+            if (eski != null) Object.Destroy(eski);
+        }
+
         public void Update(RunManager run)
         {
+            if (altlikHaritasi != Zemin.Harita) AltligiYenile();
             var cam = Camera.main;
             float yaw = cam != null ? cam.transform.eulerAngles.y : 0f;
             // Kameranın baktığı yön yukarı: harita -yaw kadar döner

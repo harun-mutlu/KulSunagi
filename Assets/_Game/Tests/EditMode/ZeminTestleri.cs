@@ -3,10 +3,42 @@ using UnityEngine;
 
 namespace KulSunagi.Tests
 {
-    /// <summary>Küllü Orman arazisi: 310 m alan, platolar ve düz rampalar, kuru dere, sunaklar (Faz 7).</summary>
+    /// <summary>Her harita: 310 m alan, platolar ve düz rampalar, dere ya da lav nehirleri, sunaklar.</summary>
+    [TestFixture(RegionId.KulluOrman)]
+    [TestFixture(RegionId.DonmusMezarlik)]
+    [TestFixture(RegionId.LavSunagi)]
     public class ZeminTestleri
     {
+        readonly RegionId bolge;
+        HaritaVerisi eski;
+        public ZeminTestleri(RegionId bolge) { this.bolge = bolge; }
+
+        [SetUp] public void Kur() { eski = Zemin.Harita; Zemin.Harita = HaritaVerisi.For(bolge); }
+        [TearDown] public void Birak() => Zemin.Harita = eski;
+
         static HaritaVerisi H => Zemin.Harita;
+
+        [Test]
+        public void HaritaBolgesiDogru()
+        {
+            Assert.AreEqual(bolge, H.bolge);
+            Assert.AreEqual(bolge == RegionId.LavSunagi, H.lav);
+        }
+
+        [Test]
+        public void LavYalnizNehirde()
+        {
+            if (!H.lav) { Assert.IsFalse(Zemin.LavdaMi(H.dereler.Length > 0 ? H.dereler[0][1].x : 0f, H.dereler.Length > 0 ? H.dereler[0][1].y : 0f)); return; }
+            foreach (var d in H.dereler) Assert.IsTrue(Zemin.LavdaMi(d[1].x, d[1].y), "nehir ortası lav " + d[1]);
+            for (int i = 0; i < H.kopruler.Length; i++)
+            {
+                H.Kopru(i, out var o, out _);
+                Assert.IsFalse(Zemin.LavdaMi(o.x, o.y), "köprü üstü lav değil");
+            }
+            Assert.IsFalse(Zemin.LavdaMi(H.baslangic.x, H.baslangic.y));
+            foreach (var s in H.sunaklar) Assert.IsFalse(Zemin.LavdaMi(s.x, s.z), "sunak lavda");
+            foreach (var s in H.sunaklar) Assert.Greater(Zemin.DereUzakligi(s.x, s.z), H.dereGen * 0.5f + 8f, $"{s.tur} sunağı {s.Konum} lava çok yakın");
+        }
 
         static System.Collections.Generic.IEnumerable<Vector2> Izgara(Vector2 c, float radius, float step)
         {
@@ -146,14 +178,15 @@ namespace KulSunagi.Tests
         [Test]
         public void DereYumusakVeKopruAltiDolu()
         {
-            Assert.Greater(H.dere.Length, 1);
+            if (H.dereler.Length == 0) Assert.Pass("dere yok");
             float enDik = 0f; Vector2 at = default;
-            for (int i = 1; i < H.dere.Length; i++)
+            foreach (var dere in H.dereler)
+            for (int i = 1; i < dere.Length; i++)
                 for (float t = 0f; t <= 1f; t += 0.05f)
                 {
-                    var c = Vector2.Lerp(H.dere[i - 1], H.dere[i], t);
+                    var c = Vector2.Lerp(dere[i - 1], dere[i], t);
                     if (c.magnitude > Zemin.OynanisYaricapi - 35f) continue;
-                    var yon = (H.dere[i] - H.dere[i - 1]).normalized;
+                    var yon = (dere[i] - dere[i - 1]).normalized;
                     var n = new Vector2(-yon.y, yon.x);
                     for (float s = -10f; s <= 10f; s += 0.5f)
                     {
@@ -167,7 +200,7 @@ namespace KulSunagi.Tests
             {
                 H.Kopru(i, out var o, out var yon);
                 Assert.AreEqual(Zemin.Taban(o.x, o.y), Zemin.Yukseklik(o.x, o.y), 0.05f, "köprü altı dolu");
-                var yan = o + yon * 12f;
+                var yan = o + yon * (H.kopruGen * 0.5f + 6f);
                 Assert.Greater(Zemin.Taban(yan.x, yan.y) - Zemin.Yukseklik(yan.x, yan.y), 1.5f, "köprünün yanında dere derin");
             }
         }
@@ -254,10 +287,18 @@ namespace KulSunagi.Tests
             Assert.Less(w[Zemin.KayaKatmani], 0.1f, "meydan kaya değil");
             // Plato uçurumu kaya
             var t = H.platolar[0];
+            // rampalardan en uzak yön (rampada uçurum yok)
+            float uzakAci = 0f, enUzak = -1f;
+            for (float aci = 0f; aci < 360f; aci += 2.5f)
+            {
+                float m = 360f;
+                foreach (float ra in t.rampalar) m = Mathf.Min(m, Mathf.Abs(Mathf.DeltaAngle(aci, ra)));
+                if (m > enUzak) { enUzak = m; uzakAci = aci; }
+            }
             float enDik = 0f; Vector2 dik = default;
             for (float r = t.r - 2f; r < t.r + 6f; r += 0.25f)
             {
-                var q = t.Merkez + Yon(135f) * r;
+                var q = t.Merkez + Yon(uzakAci) * r;
                 float e = Zemin.Egim(q.x, q.y);
                 if (e > enDik) { enDik = e; dik = q; }
             }

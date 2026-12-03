@@ -23,14 +23,19 @@ namespace KulSunagi.Editor
             ("Toprak", "Ground103", 7f), ("Cakil", "Ground110", 9f), ("Kaya", "Rock051", 13f), ("Yosun", "Ground037", 8f),
         };
 
-        public static Terrain Kur(Transform world, TerrainLayer[] layers)
+        /// <summary>Haritanın arazi verisi dosyası (Küllü Orman eski adıyla).</summary>
+        public static string VeriYolu(RegionId r) => r == RegionId.KulluOrman ? DataPath : $"Assets/_Game/Data/Meshes/ZeminArazi_{r}.asset";
+
+        public static Terrain Kur(Transform world, TerrainLayer[] layers) => Kur(world, layers, DataPath);
+
+        public static Terrain Kur(Transform world, TerrainLayer[] layers, string dataPath)
         {
             float size = Zemin.HaritaYarisi * 2f;
-            var data = AssetDatabase.LoadAssetAtPath<TerrainData>(DataPath);
+            var data = AssetDatabase.LoadAssetAtPath<TerrainData>(dataPath);
             if (data == null)
             {
                 data = new TerrainData();
-                AssetDatabase.CreateAsset(data, DataPath);
+                AssetDatabase.CreateAsset(data, dataPath);
             }
             data.heightmapResolution = Cozunurluk;
             data.size = new Vector3(size, Zemin.AzamiYukseklik, size);
@@ -132,6 +137,58 @@ namespace KulSunagi.Editor
                 l.smoothness = 1f;
                 l.diffuseRemapMin = Vector4.zero;
                 l.diffuseRemapMax = Vector4.one;
+                l.maskMapRemapMin = Vector4.zero;
+                l.maskMapRemapMax = Vector4.one;
+                EditorUtility.SetDirty(l);
+                list[i] = l;
+            }
+            AssetDatabase.SaveAssets();
+            return list;
+        }
+
+        /// <summary>
+        /// Bölgenin arazi katmanları: aynı CC0 dokular başka sırayla ve renk çarpanıyla (katman sırası Zemin'deki gibi:
+        /// toprak, çakıl, kaya, yosun yerine geçen leke). Mezarlıkta arduvaz mavisi toprak ve kar lekeleri, lavda kül ve yanık toprak.
+        /// </summary>
+        public static TerrainLayer[] Katmanlar(RegionId r)
+        {
+            var temel = Katmanlar();
+            if (r == RegionId.KulluOrman) return temel;
+            // (kaynak katman sırası, renk çarpanı, döşeme m, pürüzsüzlük)
+            (int src, Color c, float tile, float smooth)[] plan = r == RegionId.DonmusMezarlik
+                ? new[]
+                {
+                    (1, new Color(0.42f, 0.52f, 0.66f), 9f, 0.35f),   // toprak: donmuş çakıllı arduvaz
+                    (0, new Color(0.55f, 0.66f, 0.82f), 7f, 0.3f),    // çakıl: buzlu toprak
+                    (2, new Color(0.62f, 0.72f, 0.86f), 13f, 0.25f),  // kaya: mavi gri
+                    (1, new Color(1.75f, 1.9f, 2.1f), 6f, 0.55f),     // leke: kar
+                }
+                : new[]
+                {
+                    (0, new Color(0.34f, 0.27f, 0.25f), 7f, 0.2f),    // toprak: kül
+                    (1, new Color(0.3f, 0.25f, 0.24f), 9f, 0.25f),    // çakıl: koyu cüruf
+                    (2, new Color(0.26f, 0.21f, 0.2f), 13f, 0.3f),    // kaya: bazalt
+                    (0, new Color(0.62f, 0.26f, 0.14f), 6f, 0.15f),   // leke: yanık kızıl toprak
+                }
+            ;
+            var list = new TerrainLayer[plan.Length];
+            for (int i = 0; i < plan.Length; i++)
+            {
+                var s = temel[plan[i].src];
+                string path = $"Assets/_Game/Data/Materials/ZeminKatman_{r}_{i}.terrainlayer";
+                var l = AssetDatabase.LoadAssetAtPath<TerrainLayer>(path);
+                if (l == null) { l = new TerrainLayer(); AssetDatabase.CreateAsset(l, path); }
+                l.diffuseTexture = s.diffuseTexture;
+                l.normalMapTexture = s.normalMapTexture;
+                l.maskMapTexture = s.maskMapTexture;
+                l.normalScale = 1f;
+                l.tileSize = Vector2.one * plan[i].tile;
+                l.tileOffset = new Vector2(i * 2.71f, i * 1.13f);
+                l.metallic = 0f;
+                l.smoothness = plan[i].smooth;
+                l.diffuseRemapMin = Vector4.zero;
+                var c = plan[i].c;
+                l.diffuseRemapMax = new Vector4(c.r, c.g, c.b, 1f);
                 l.maskMapRemapMin = Vector4.zero;
                 l.maskMapRemapMax = Vector4.one;
                 EditorUtility.SetDirty(l);
