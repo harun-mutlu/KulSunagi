@@ -165,10 +165,10 @@ namespace KulSunagi.Editor
                 }
                 : new[]
                 {
-                    (0, new Color(0.34f, 0.27f, 0.25f), 7f, 0.2f),    // toprak: kül
-                    (1, new Color(0.3f, 0.25f, 0.24f), 9f, 0.25f),    // çakıl: koyu cüruf
-                    (2, new Color(0.26f, 0.21f, 0.2f), 13f, 0.3f),    // kaya: bazalt
-                    (0, new Color(0.62f, 0.26f, 0.14f), 6f, 0.15f),   // leke: yanık kızıl toprak
+                    (0, new Color(0.32f, 0.25f, 0.23f), 7f, 0.2f),    // toprak: kül
+                    (1, new Color(0.28f, 0.23f, 0.22f), 9f, 0.25f),    // çakıl: koyu cüruf
+                    (2, new Color(0.24f, 0.19f, 0.18f), 13f, 0.3f),    // kaya: bazalt
+                    (0, new Color(0.6f, 0.22f, 0.1f), 6f, 0.15f),   // leke: yanık kızıl toprak
                 }
             ;
             var list = new TerrainLayer[plan.Length];
@@ -190,7 +190,8 @@ namespace KulSunagi.Editor
                 var c = plan[i].c;
                 l.diffuseRemapMax = new Vector4(c.r, c.g, c.b, 1f);
                 l.maskMapRemapMin = Vector4.zero;
-                l.maskMapRemapMax = Vector4.one;
+                // lav külü mat: parlaklık düşük (gökyüzü yansıması zemini soluk pembeye çekiyordu)
+                l.maskMapRemapMax = r == RegionId.LavSunagi ? new Vector4(1f, 1f, 1f, 0.2f) : Vector4.one;
                 EditorUtility.SetDirty(l);
                 list[i] = l;
             }

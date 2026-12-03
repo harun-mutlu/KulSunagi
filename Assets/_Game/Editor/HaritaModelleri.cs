@@ -83,12 +83,12 @@ namespace KulSunagi.Editor
             SahneKurucu.Malzeme("MezarTas", new Color(0.5f, 0.54f, 0.6f), smooth: 0.08f);
             SahneKurucu.Malzeme("BuzKristal", new Color(0.55f, 0.85f, 1f), emission: new Color(0.35f, 0.75f, 1f) * 1.6f, smooth: 0.9f);
             SahneKurucu.Malzeme("FenerIsik", new Color(1f, 0.78f, 0.45f), emission: new Color(1f, 0.7f, 0.35f) * 3.5f, smooth: 0.5f);
-            SahneKurucu.Malzeme("Buz", new Color(0.3f, 0.42f, 0.52f), smooth: 0.62f);
+            SahneKurucu.Malzeme("Buz", new Color(0.36f, 0.44f, 0.5f), smooth: 0.45f);
             SahneKurucu.Malzeme("BuzCatlak", new Color(0.85f, 0.95f, 1f), emission: new Color(0.45f, 0.7f, 0.9f) * 0.6f, smooth: 0.5f);
             SahneKurucu.Malzeme("TapinakTas", new Color(0.3f, 0.22f, 0.19f), smooth: 0.1f);
             SahneKurucu.Malzeme("Bazalt", new Color(0.12f, 0.105f, 0.105f), smooth: 0.18f);
             SahneKurucu.Malzeme("BazaltUst", new Color(0.2f, 0.15f, 0.13f), smooth: 0.1f);
-            SahneKurucu.Malzeme("Lav", new Color(1f, 0.38f, 0.1f), emission: new Color(1f, 0.32f, 0.06f) * 4.5f, smooth: 0.4f);
+            SahneKurucu.Malzeme("Lav", new Color(1f, 0.38f, 0.1f), emission: new Color(1f, 0.2f, 0.02f) * 2.2f, smooth: 0.4f);
             SahneKurucu.Malzeme("Obsidyen", new Color(0.04f, 0.03f, 0.05f), smooth: 0.92f);
             foreach (var (ad, kaynak, renk) in Kopyalar)
             {

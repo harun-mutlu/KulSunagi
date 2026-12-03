@@ -216,6 +216,26 @@ namespace KulSunagi.Editor
         public static string LavYenile() => HaritalariYenile(RegionId.LavSunagi);
         public static string HaritaModelleriniAl() => HaritaModelleri.Al();
 
+        /// <summary>
+        /// Işıma rengi olan her URP Lit malzemede _EMISSION anahtarını açar (anahtar diske yazılmamışsa malzeme hiç parlamıyordu).
+        /// </summary>
+        public static string IsimaAnahtarlari()
+        {
+            int n = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Data + "/Materials" }))
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+                if (m == null || m.shader == null || !m.shader.name.StartsWith("Universal Render Pipeline/Lit") || !m.HasProperty("_EmissionColor")) continue;
+                if (m.GetColor("_EmissionColor").maxColorComponent < 0.01f || m.IsKeywordEnabled("_EMISSION")) continue;
+                m.EnableKeyword("_EMISSION");
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                EditorUtility.SetDirty(m);
+                n++;
+            }
+            AssetDatabase.SaveAssets();
+            return $"ışıma anahtarı açılan malzeme: {n}";
+        }
+
         /// <summary>Verilen bölgelerin dünya köklerini silip yeniden kurar (diğer köklere, düşmanlara ve oyuncuya dokunmaz).</summary>
         static string HaritalariYenile(params RegionId[] bolgeler)
         {
@@ -243,7 +263,7 @@ namespace KulSunagi.Editor
             if (oyuncu != null) oyuncu.transform.position = Zemin.BaslangicNoktasi + Vector3.up * 0.05f;
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene, ScenePath);
-            return "Dünya yenilendi: " + string.Join(" | ", rapor);
+            return "Dünya yenilendi: " + string.Join(" | ", rapor) + " | " + IsimaAnahtarlari();
         }
 
         /// <summary>
