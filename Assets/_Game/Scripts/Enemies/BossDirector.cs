@@ -59,7 +59,11 @@ namespace KulSunagi
         /// <summary>Kaç boss yenildi.</summary>
         public int Defeated => bossIndex;
         /// <summary>Sıradaki (ya da sahadaki) bossun türü ve adı.</summary>
-        public BossKind CurrentKind => ModeRules.BossKindAt(Mode, bossIndex, RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman);
+        public BossKind CurrentKind => KindShown(state == State.Warning || state == State.Rising || state == State.Fighting, lockedKind, LiveKind);
+        BossKind LiveKind => ModeRules.BossKindAt(Mode, bossIndex, RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman);
+        BossKind lockedKind;
+        /// <summary>Karşılaşma başladıysa (uyarı, doğuş, dövüş) türü sabit tutulur; yoksa bugünkü bölgeye bakılır.</summary>
+        public static BossKind KindShown(bool started, BossKind locked, BossKind live) => started ? locked : live;
         public string CurrentName => ModeRules.BossTitle(CurrentKind);
         /// <summary>Son yenilen bossun adı.</summary>
         public string LastDefeatedName { get; private set; } = ModeRules.BossTitle(BossKind.KemikLordu);
@@ -120,6 +124,7 @@ namespace KulSunagi
                 case State.Waiting:
                     if (run.Elapsed >= NextBossTime - WarningTime)
                     {
+                        lockedKind = LiveKind;
                         state = State.Warning;
                         var dir = UnityEngine.Random.insideUnitCircle.normalized;
                         spawnPos = Zemin.Yere(RunConfig.ClampToArena(new Vector3(player.x + dir.x * 14f, 0f, player.z + dir.y * 14f), 8f));

@@ -102,7 +102,9 @@ namespace KulSunagi
         Renderer[] renderers;
         MaterialPropertyBlock mpb;
         bool shadowsOn = true;
-        Color baseEmission;
+        Color[][] partBase, partEmission;
+        Color? emissionOverride;
+        float emissionMul = 1f;
         float flash;
 
         void Awake()
@@ -111,8 +113,21 @@ namespace KulSunagi
             anim = GetComponentInChildren<Animator>();
             renderers = GetComponentsInChildren<Renderer>(true);
             mpb = new MaterialPropertyBlock();
-            var mat = renderers.Length > 0 ? renderers[0].sharedMaterial : null;
-            baseEmission = mat != null && mat.HasProperty(EmissionId) ? mat.GetColor(EmissionId) : Color.black;
+            // Her parçanın kendi rengi ve ışıması (çok malzemeli modellerde göz/alev gövdeyle aynı olmasın)
+            partBase = new Color[renderers.Length][];
+            partEmission = new Color[renderers.Length][];
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var mats = renderers[i].sharedMaterials;
+                partBase[i] = new Color[mats.Length];
+                partEmission[i] = new Color[mats.Length];
+                for (int k = 0; k < mats.Length; k++)
+                {
+                    var m = mats[k];
+                    partBase[i][k] = m != null && m.HasProperty(BaseColorId) ? m.GetColor(BaseColorId) : Color.white;
+                    partEmission[i][k] = m != null && m.HasProperty(EmissionId) ? m.GetColor(EmissionId) : Color.black;
+                }
+            }
             if (vat != null && vat.mesh != null && !VatDevreDisi && !EnemyRules.IsBoss(kind))
             {
                 vatKok = VatKokuBul(gameObject);
@@ -170,8 +185,8 @@ namespace KulSunagi
             phaseTimer = 0f;
             phase = Random.value * 10f;
             external = false;
-            mpb?.Clear();
-            SetEmission(baseEmission);
+            tinted = false;
+            ResetEmission();
             if (vatAktif)
             {
                 vatKlip = VatVeri.Kos;
@@ -194,7 +209,7 @@ namespace KulSunagi
         {
             flash = 0.08f;
             hitTimer = 0.1f;
-            SetEmission(new Color(1.6f, 1.6f, 1.6f));
+            emissionOverride = new Color(1.6f, 1.6f, 1.6f); emissionMul = 1f; ApplyBlocks();
         }
 
         public void Tick(float dt)
@@ -202,7 +217,7 @@ namespace KulSunagi
             if (flash > 0f)
             {
                 flash -= dt;
-                if (flash <= 0f) SetEmission(baseEmission);
+                if (flash <= 0f) ResetEmission();
             }
             if (hitTimer > 0f)
             {
@@ -215,7 +230,7 @@ namespace KulSunagi
 
         public void PlayDeath()
         {
-            SetEmission(baseEmission);
+            ResetEmission();
             flash = 0f; // ölen düşman artık Tick almaz: parlama sıfırlanmazsa VAT'ta ölüm boyunca bembeyaz kalır
             transform.localScale = Size;
             if (vatAktif) { VatOyna(VatVeri.Olum); return; }
@@ -234,7 +249,7 @@ namespace KulSunagi
             anim.SetTrigger(AttackHash);
         }
         /// <summary>Kendi ışımasını k katına indirir (0 = söndü); havuza dönünce sıfırlanır.</summary>
-        public void FadeEmission(float k) => SetEmission(baseEmission * Mathf.Clamp01(k));
+        public void FadeEmission(float k) { emissionOverride = null; emissionMul = Mathf.Clamp01(k); ApplyBlocks(); }
 
         /// <summary>Modelin rengini değiştirir (bölge ara bossları); havuza dönünce sıfırlanır.</summary>
         public void SetTint(Color c)
@@ -243,18 +258,30 @@ namespace KulSunagi
             tinted = c != Color.white;
             tint = c;
             if (vatAktif) return;
-            mpb.SetColor(BaseColorId, c);
-            foreach (var r in renderers) r.SetPropertyBlock(mpb);
+            ApplyBlocks();
         }
 
         /// <summary>Havuzdan yeniden çıkınca önceki rengi (ara boss / elit özelliği) temizler.</summary>
         public void ClearTint() { if (tinted) SetTint(Color.white); }
 
-        void SetEmission(Color c)
+        void ResetEmission() { emissionOverride = null; emissionMul = 1f; ApplyBlocks(); }
+
+        /// <summary>Renk ve ışımayı her malzemeye ayrı yazar: renk parçanın kendi rengiyle çarpılır, temizlenince blokta renk kalmaz.</summary>
+        void ApplyBlocks()
         {
-            if (renderers == null || vatAktif) return;
-            mpb.SetColor(EmissionId, c);
-            foreach (var r in renderers) r.SetPropertyBlock(mpb);
+            if (renderers == null || vatAktif || partBase == null) return;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var r = renderers[i];
+                if (r == null) continue;
+                for (int k = 0; k < partBase[i].Length; k++)
+                {
+                    mpb.Clear();
+                    if (tinted) mpb.SetColor(BaseColorId, partBase[i][k] * tint);
+                    mpb.SetColor(EmissionId, emissionOverride ?? partEmission[i][k] * emissionMul);
+                    r.SetPropertyBlock(mpb, k);
+                }
+            }
         }
     }
 }

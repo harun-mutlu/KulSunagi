@@ -1118,7 +1118,9 @@ namespace KulSunagi
             e.knockback = Vector3.zero;
             e.takilmaCapa = p;
             e.transform.position = p;
-            e.ClearTint();
+            e.pos = p;
+            // Soluklaşma rengi kalkar, elit özelliğinin rengi (varsa) geri gelir
+            if (e.affix != EliteAffix.None) e.SetTint(EliteAffixRules.Tint(e.affix)); else e.ClearTint();
             if (Effects.Instance) Effects.Instance.Burst(p + Vector3.up * 1.2f, Frost, 18);
         }
 
@@ -1235,13 +1237,16 @@ namespace KulSunagi
         }
 
         /// <summary>Bölge geçişi: boss dışındaki bütün düşmanları ödülsüz, sessizce havuza geri koyar.</summary>
+        /// <summary>Sahne temizlenirken (portal, harita değişimi) kalan düşman: yalnız büyük boss.</summary>
+        public static bool SurvivesDespawn(EnemyKind kind, bool champion) => EnemyRules.IsBoss(kind) && !champion;
+
         public void DespawnAll()
         {
             for (int i = active.Count - 1; i >= 0; i--)
             {
                 if (i >= active.Count) continue;
                 var e = active[i];
-                if (EnemyRules.IsBoss(e.kind)) continue;
+                if (SurvivesDespawn(e.kind, e.champion)) continue;
                 int last = active.Count - 1;
                 active[i] = active[last];
                 active[i].index = i;

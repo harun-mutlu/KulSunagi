@@ -25,8 +25,8 @@ namespace KulSunagi
 
         public static float Gain(EnemyKind kind, bool champion)
         {
+            if (champion) return 150f; // ara boss (Lav'da Magma Devi'nin zayıf hali de)
             if (EnemyRules.IsBoss(kind)) return 0f;
-            if (champion) return 150f;
             return EnemyRules.IsElite(kind) ? 8f : 1f;
         }
 
