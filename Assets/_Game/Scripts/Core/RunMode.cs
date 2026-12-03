@@ -5,7 +5,7 @@ namespace KulSunagi
     /// <summary>Bölüm: iki ara boss, Kemik Lordu ve Kül Ejderhası (sıra BossSirasi'nda), Ejderha ölünce zafer. Sonsuz: süre yok, durmadan güçlenen dalgalar ve tekrarlayan bosslar.</summary>
     public enum RunMode { Bolum, Sonsuz }
 
-    public enum BossKind { KemikLordu, KulEjderhasi }
+    public enum BossKind { KemikLordu, KulEjderhasi, MagmaDevi }
 
     /// <summary>Sıradaki karşılaşma: ara boss ya da büyük boss.</summary>
     public enum Karsilasma { Yok, AraBoss, KemikLordu, KulEjderhasi }
@@ -107,12 +107,31 @@ namespace KulSunagi
         /// <summary>Bölüm finali: önce Kemik Lordu, o düşünce Kül Ejderhası.</summary>
         public const int StageBossCount = 2;
 
-        /// <summary>n'inci (0'dan) bossun türü. Sonsuzda sırayla.</summary>
-        public static BossKind BossKindAt(RunMode m, int n) => m == RunMode.Bolum
-            ? (n == 0 ? BossKind.KemikLordu : BossKind.KulEjderhasi)
-            : (n % 2 == 0 ? BossKind.KemikLordu : BossKind.KulEjderhasi);
+        /// <summary>
+        /// n'inci (0'dan) bossun türü. Bölüm'de önce Magma Devi, sonra Kül Ejderhası (bölgeye bakmaz).
+        /// Sonsuzda sırayla Lord ve Ejderha; Lord sırası Lav'a denk gelirse Magma Devi.
+        /// </summary>
+        public static BossKind BossKindAt(RunMode m, int n, RegionId region)
+        {
+            if (m == RunMode.Bolum) return n == 0 ? BossKind.MagmaDevi : BossKind.KulEjderhasi;
+            if (n % 2 == 1) return BossKind.KulEjderhasi;
+            return region == RegionId.LavSunagi ? BossKind.MagmaDevi : BossKind.KemikLordu;
+        }
 
-        public static string BossTitle(BossKind k) => k == BossKind.KulEjderhasi ? "Kül Ejderhası" : "Kemik Lordu";
+        /// <summary>Boss türünün sahadaki düşman türü.</summary>
+        public static EnemyKind EnemyKindOf(BossKind k) => k switch
+        {
+            BossKind.KulEjderhasi => EnemyKind.Dragon,
+            BossKind.MagmaDevi => EnemyKind.MagmaGiant,
+            _ => EnemyKind.Boss,
+        };
+
+        public static string BossTitle(BossKind k) => k switch
+        {
+            BossKind.KulEjderhasi => "Kül Ejderhası",
+            BossKind.MagmaDevi => "Magma Devi",
+            _ => "Kemik Lordu",
+        };
 
         /// <summary>n'inci boss bölümün son bossu mu (ölünce zafer).</summary>
         public static bool IsFinalBoss(RunMode m, int n) => m == RunMode.Bolum && n == StageBossCount - 1;

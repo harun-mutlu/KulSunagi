@@ -268,10 +268,10 @@ namespace KulSunagi
             var boss = BossDirector.Instance;
             if (boss != null)
             {
-                boss.WarningStarted += () => Banner($"{boss.CurrentName.ToUpper()} UYANIYOR!", boss.CurrentKind == BossKind.KulEjderhasi ? new Color(1f, 0.5f, 0.12f) : new Color(1f, 0.3f, 0.25f), BossDirector.WarningTime, pulse: true, acil: true);
+                boss.WarningStarted += () => Banner($"{boss.CurrentName.ToUpper()} UYANIYOR!", boss.CurrentKind != BossKind.KemikLordu ? new Color(1f, 0.5f, 0.12f) : new Color(1f, 0.3f, 0.25f), BossDirector.WarningTime, pulse: true, acil: true);
                 boss.BossArrived += () =>
                 {
-                    bool dragon = boss.CurrentKind == BossKind.KulEjderhasi;
+                    bool dragon = boss.CurrentKind != BossKind.KemikLordu;
                     bossName.text = boss.CurrentName.ToUpper();
                     bossName.color = dragon ? new Color(1f, 0.78f, 0.5f) : new Color(0.9f, 0.75f, 1f);
                     bossFill.color = dragon ? new Color(0.95f, 0.38f, 0.08f) : new Color(0.7f, 0.25f, 0.95f);

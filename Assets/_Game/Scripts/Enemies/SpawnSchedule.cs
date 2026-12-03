@@ -26,13 +26,22 @@ namespace KulSunagi
         /// <summary>Normal dönemde elitler arası süre: ilk 10 dakika 60 sn, sonra kısalır (en az 30 sn).</summary>
         public static float EliteInterval(float t) => Math.Max(30f, 60f - Math.Max(0f, t - 600f) / 30f);
 
-        /// <summary>Zamana göre doğacak tür (r: 0-1 rastgele). Başta yalnız iskelet, sonra çeşitlenir.</summary>
-        public static EnemyKind PickKind(float t, float r)
+        /// <summary>
+        /// Bölgeye ve zamana göre doğacak tür (r: 0-1 rastgele). Lav kendi havuzunu kullanır (balçık taban, eşikle açılan
+        /// akrep, Kor Ruhu, Kor Hortlağı, golem); Orman ve Mezarlık başta yalnız iskelet, sonra çeşitlenir.
+        /// </summary>
+        public static EnemyKind PickKind(RegionId region, float t, float r)
         {
+            if (region == RegionId.LavSunagi)
+            {
+                if (t > 60f && r < 0.15f) return EnemyKind.Scorpion;
+                if (t > 100f && r >= 0.15f && r < 0.30f) return EnemyKind.EmberSpirit;
+                if (t > 150f && r >= 0.30f && r < 0.43f) return EnemyKind.Exploder;
+                if (t > 210f && r >= 0.43f && r < 0.55f) return EnemyKind.ObsidianGolem;
+                return EnemyKind.MagmaSlime;
+            }
             if (t > 100f && r < 0.07f) return EnemyKind.Mage;
             if (t > 270f && r < 0.13f) return EnemyKind.Archer;
-            if (t > 60f && r < 0.20f) return EnemyKind.Scorpion;
-            if (t > 150f && r < 0.27f) return EnemyKind.Exploder;
             if (t > 210f && r < 0.33f) return EnemyKind.ShieldBearer;
             if (t > 70f && r < 0.43f) return EnemyKind.Bug;
             if (t > 45f && r < 0.54f) return EnemyKind.Spider;
@@ -119,7 +128,9 @@ namespace KulSunagi
         public static int Count(int i) => Math.Min(MaxCount, 24 + 8 * Math.Max(0, i));
         public static SwarmShape Shape(int i) => i % 3 == 2 ? SwarmShape.Ring : SwarmShape.Arc;
 
-        public static EnemyKind Kind(int i) => (i % 4) switch
+        public static EnemyKind Kind(RegionId region, int i) => region == RegionId.LavSunagi
+            ? (i % 4) switch { 1 => EnemyKind.Scorpion, 2 => EnemyKind.Exploder, _ => EnemyKind.MagmaSlime }
+            : (i % 4) switch
         {
             0 => EnemyKind.Minion,
             1 => EnemyKind.Bug,
@@ -159,11 +170,18 @@ namespace KulSunagi
             EnemyKind.Scorpion => 0.9f,
             EnemyKind.Knight => 0.8f,
             EnemyKind.Hound => 0.9f,
+            EnemyKind.MagmaGiant => 1.1f,
+            _ when IsElite(kind) => 0.9f,
             _ => 0f,
         };
 
-        /// <summary>Elit sayılanlar: Ruh Ayısı ve Kül Tazısı (sandık, Kül Öfkesi, Dev Avcısı, harita işareti).</summary>
-        public static bool IsElite(EnemyKind kind) => kind == EnemyKind.Elite || kind == EnemyKind.Hound;
+        /// <summary>Elit sayılanlar: üç bölgenin üçer elitesi (sandık, Kül Öfkesi, Dev Avcısı, harita işareti).</summary>
+        public static bool IsElite(EnemyKind kind) => kind switch
+        {
+            EnemyKind.Elite or EnemyKind.Hound or EnemyKind.KorAkrebi or EnemyKind.BlightQueen or EnemyKind.ForestTroll
+                or EnemyKind.MushroomGiant or EnemyKind.FrostStalker or EnemyKind.FrozenKing or EnemyKind.ShroudWraith => true,
+            _ => false,
+        };
 
         /// <summary>Ekranın dışında kalan sürü bu kadar metrede en yüksek hıza çıkar.</summary>
         public const float CatchUpRamp = 20f, CatchUpMax = 3f;
@@ -180,7 +198,7 @@ namespace KulSunagi
 
         /// <summary>Yalnız sürü hızlanır: boss, elit ve şampiyonlar kendi temposunda kalır.</summary>
         public static bool CatchUpApplies(EnemyKind kind, bool champion)
-            => !champion && !IsElite(kind) && kind != EnemyKind.Boss && kind != EnemyKind.Dragon;
+            => !champion && !IsElite(kind) && !IsBoss(kind);
 
 
         /// <summary>
@@ -216,15 +234,19 @@ namespace KulSunagi
             }
         }
 
-        /// <summary>Elit doğarken Kül Tazısı olma şansı: lav bölgesi tamamen tazıların, ormanda ara sıra.</summary>
-        public static float HoundChance(RegionId region) => region switch
+        static readonly EnemyKind[] OrmanEliteleri = { EnemyKind.Elite, EnemyKind.ForestTroll, EnemyKind.MushroomGiant };
+        static readonly EnemyKind[] MezarlikEliteleri = { EnemyKind.FrostStalker, EnemyKind.FrozenKing, EnemyKind.ShroudWraith };
+        static readonly EnemyKind[] LavEliteleri = { EnemyKind.Hound, EnemyKind.KorAkrebi, EnemyKind.BlightQueen };
+
+        /// <summary>Bölgenin üç elitesi (eşit şansla gelir). Dönen dizi değiştirilmemeli.</summary>
+        public static EnemyKind[] ElitesOf(RegionId region) => region switch
         {
-            RegionId.LavSunagi => 1f,
-            RegionId.DonmusMezarlik => 0.55f,
-            _ => 0.35f,
+            RegionId.LavSunagi => LavEliteleri,
+            RegionId.DonmusMezarlik => MezarlikEliteleri,
+            _ => OrmanEliteleri,
         };
 
-        public static EnemyKind PickElite(RegionId region, float roll) => roll < HoundChance(region) ? EnemyKind.Hound : EnemyKind.Elite;
+        public static EnemyKind PickElite(RegionId region, float roll) => ElitesOf(region)[Math.Min(2, Math.Max(0, (int)(roll * 3f)))];
 
         /// <summary>Kurt Şövalye: bu saniyeden sonra gelir; bu mesafede durup gerilir, sonra düz bir çizgide atılır.</summary>
         public const float KnightFrom = 360f;
@@ -273,8 +295,8 @@ namespace KulSunagi
         /// <summary>Akrep kuyruk vuruşu temas hasarının bu katı.</summary>
         public static float ScorpionSlamMul(bool champion) => champion ? 1f : 1.8f;
 
-        /// <summary>Kemik Lordu ve Kül Ejderhası: zamanla ölçeklenmez, bölge çarpanı almaz, itilmez.</summary>
-        public static bool IsBoss(EnemyKind kind) => kind == EnemyKind.Boss || kind == EnemyKind.Dragon;
+        /// <summary>Kemik Lordu, Kül Ejderhası ve Magma Devi: zamanla ölçeklenmez, bölge çarpanı almaz, itilmez.</summary>
+        public static bool IsBoss(EnemyKind kind) => kind == EnemyKind.Boss || kind == EnemyKind.Dragon || kind == EnemyKind.MagmaGiant;
 
         /// <summary>Kalkanlı iskelet önden gelen mermi hasarının bu kadarını alır.</summary>
         public const float ShieldBlock = 0.25f;

@@ -64,11 +64,11 @@ namespace KulSunagi.Tests
         [Test]
         public void SuruTurleriDegisir()
         {
-            Assert.AreNotEqual(SwarmSchedule.Kind(0), SwarmSchedule.Kind(1));
-            Assert.AreNotEqual(SwarmSchedule.Kind(1), SwarmSchedule.Kind(2));
+            Assert.AreNotEqual(SwarmSchedule.Kind(RegionId.KulluOrman, 0), SwarmSchedule.Kind(RegionId.KulluOrman, 1));
+            Assert.AreNotEqual(SwarmSchedule.Kind(RegionId.KulluOrman, 1), SwarmSchedule.Kind(RegionId.KulluOrman, 2));
             for (int i = 0; i < 20; i++)
             {
-                var k = SwarmSchedule.Kind(i);
+                var k = SwarmSchedule.Kind(RegionId.KulluOrman, i);
                 Assert.IsTrue(k != EnemyKind.Elite && k != EnemyKind.Boss, "sürüde elit/boss olmaz");
             }
         }

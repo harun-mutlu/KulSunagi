@@ -26,6 +26,9 @@ namespace KulSunagi
         public GameObject knightPrefab;
         /// <summary>Kül Tazısı (elit); yoksa Ruh Ayısı.</summary>
         public GameObject houndPrefab;
+        /// <summary>Lav mobları, bölge eliteleri ve Magma Devi; boşsa PrefabFor yedeğe düşer.</summary>
+        public GameObject magmaSlimePrefab, magmaSlimeSmallPrefab, emberSpiritPrefab, golemPrefab, korAkrebiPrefab, queenPrefab,
+            trollPrefab, mushroomPrefab, stalkerPrefab, frozenKingPrefab, wraithPrefab, magmaGiantPrefab;
 
         [Header("Arayüz")]
         public Font titleFont;
@@ -83,9 +86,23 @@ namespace KulSunagi
             EnemyKind.Dragon => dragonPrefab != null ? dragonPrefab : bossPrefab,
             EnemyKind.Knight => knightPrefab != null ? knightPrefab : elitePrefab,
             EnemyKind.Hound => houndPrefab != null ? houndPrefab : elitePrefab,
+            EnemyKind.MagmaSlime => Or(magmaSlimePrefab, enemyPrefab),
+            EnemyKind.MagmaSlimeSmall => Or(magmaSlimeSmallPrefab, Or(magmaSlimePrefab, enemyPrefab)),
+            EnemyKind.EmberSpirit => Or(emberSpiritPrefab, magePrefab),
+            EnemyKind.ObsidianGolem => Or(golemPrefab, Or(shieldPrefab, bossPrefab)),
+            EnemyKind.KorAkrebi => Or(korAkrebiPrefab, scorpionPrefab),
+            EnemyKind.BlightQueen => Or(queenPrefab, elitePrefab),
+            EnemyKind.ForestTroll => Or(trollPrefab, elitePrefab),
+            EnemyKind.MushroomGiant => Or(mushroomPrefab, elitePrefab),
+            EnemyKind.FrostStalker => Or(stalkerPrefab, elitePrefab),
+            EnemyKind.FrozenKing => Or(frozenKingPrefab, elitePrefab),
+            EnemyKind.ShroudWraith => Or(wraithPrefab, elitePrefab),
+            EnemyKind.MagmaGiant => Or(magmaGiantPrefab, bossPrefab),
 
             _ => bugPrefab,
         };
+
+        static GameObject Or(GameObject a, GameObject b) => a != null ? a : b;
 
         /// <summary>Noktayı oynanabilir dairenin içine çeker.</summary>
         public static Vector3 ClampToArena(Vector3 p, float margin = 1f)

@@ -2,7 +2,8 @@
 
 namespace KulSunagi
 {
-    public enum EnemyKind { Minion, Elite, Boss, Rogue, Mage, Spider, SpiderSmall, Bug, Scorpion, Exploder, ShieldBearer, Archer, Dragon, Knight, Hound }
+    public enum EnemyKind { Minion, Elite, Boss, Rogue, Mage, Spider, SpiderSmall, Bug, Scorpion, Exploder, ShieldBearer, Archer, Dragon, Knight, Hound,
+        MagmaSlime, MagmaSlimeSmall, EmberSpirit, ObsidianGolem, KorAkrebi, BlightQueen, ForestTroll, MushroomGiant, FrostStalker, FrozenKing, ShroudWraith, MagmaGiant }
 
     /// <summary>Tek bir düşman: istatistikleri, vuruş parlaması ve animasyon tetikleri. Hareketi EnemyManager yönetir.</summary>
     public sealed class Enemy : MonoBehaviour

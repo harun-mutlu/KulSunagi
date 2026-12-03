@@ -15,11 +15,11 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void BolumdeKemikLorduSonraEjderha()
+        public void BolumdeMagmaDeviSonraEjderha()
         {
-            Assert.AreEqual(BossKind.KemikLordu, ModeRules.BossKindAt(RunMode.Bolum, 0));
-            Assert.AreEqual(BossKind.KulEjderhasi, ModeRules.BossKindAt(RunMode.Bolum, 1));
-            Assert.IsFalse(ModeRules.BossEndsRun(RunMode.Bolum, 1), "Kemik Lordu düşünce ejderha gelir");
+            Assert.AreEqual(BossKind.MagmaDevi, ModeRules.BossKindAt(RunMode.Bolum, 0, RegionId.LavSunagi));
+            Assert.AreEqual(BossKind.KulEjderhasi, ModeRules.BossKindAt(RunMode.Bolum, 1, RegionId.LavSunagi));
+            Assert.IsFalse(ModeRules.BossEndsRun(RunMode.Bolum, 1), "Magma Devi düşünce ejderha gelir");
             Assert.IsTrue(ModeRules.BossEndsRun(RunMode.Bolum, 2), "ejderha düşünce zafer");
             Assert.IsFalse(ModeRules.IsFinalBoss(RunMode.Bolum, 0));
             Assert.IsTrue(ModeRules.IsFinalBoss(RunMode.Bolum, 1));
@@ -28,9 +28,9 @@ namespace KulSunagi.Tests
         [Test]
         public void SonsuzdaBosslarSirayla()
         {
-            Assert.AreEqual(BossKind.KemikLordu, ModeRules.BossKindAt(RunMode.Sonsuz, 0));
-            Assert.AreEqual(BossKind.KulEjderhasi, ModeRules.BossKindAt(RunMode.Sonsuz, 1));
-            Assert.AreEqual(BossKind.KemikLordu, ModeRules.BossKindAt(RunMode.Sonsuz, 2));
+            Assert.AreEqual(BossKind.KemikLordu, ModeRules.BossKindAt(RunMode.Sonsuz, 0, RegionId.KulluOrman));
+            Assert.AreEqual(BossKind.KulEjderhasi, ModeRules.BossKindAt(RunMode.Sonsuz, 1, RegionId.KulluOrman));
+            Assert.AreEqual(BossKind.KemikLordu, ModeRules.BossKindAt(RunMode.Sonsuz, 2, RegionId.KulluOrman));
             Assert.IsFalse(ModeRules.BossEndsRun(RunMode.Sonsuz, 5));
             Assert.IsFalse(ModeRules.IsFinalBoss(RunMode.Sonsuz, 1));
         }

@@ -8,7 +8,7 @@ namespace KulSunagi.Tests
         static HashSet<EnemyKind> KindsAt(float t)
         {
             var set = new HashSet<EnemyKind>();
-            for (int i = 0; i < 1000; i++) set.Add(SpawnSchedule.PickKind(t, i / 1000f));
+            for (int i = 0; i < 1000; i++) set.Add(SpawnSchedule.PickKind(RegionId.KulluOrman, t, i / 1000f));
             return set;
         }
 

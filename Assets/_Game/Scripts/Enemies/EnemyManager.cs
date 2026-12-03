@@ -32,6 +32,18 @@ namespace KulSunagi
             new EnemyType { hp = 3200f, speed = 2.5f, damage = 18f, radius = 2.3f, xp = 120, knockbackMul = 0f, sinkStart = 3.2f, removeAt = 5f },  // Kül Ejderhası
             new EnemyType { hp = 140f, speed = 2.6f, damage = 14f, radius = 1.0f, xp = 12, knockbackMul = 0.25f, sinkStart = 1.3f, removeAt = 2.4f }, // Kurt Şövalye
             new EnemyType { hp = 290f, speed = 3.3f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Kül Tazısı (elit)
+            new EnemyType { hp = 5.6f, speed = 3.2f, damage = 6f, radius = 0.6f, xp = 1, knockbackMul = 1f, sinkStart = 0.7f, removeAt = 1.3f },    // Magma Balçığı
+            new EnemyType { hp = 2.5f, speed = 4.4f, damage = 4f, radius = 0.4f, xp = 1, knockbackMul = 1.3f, sinkStart = 0.7f, removeAt = 1.3f },  // Küçük Magma Balçığı
+            new EnemyType { hp = 12f, speed = 3.0f, damage = 4f, radius = 0.55f, xp = 3, knockbackMul = 1f, sinkStart = 1.1f, removeAt = 1.9f },   // Kor Ruhu (hasar = ateş topu)
+            new EnemyType { hp = 42f, speed = 2.0f, damage = 11f, radius = 1.0f, xp = 6, knockbackMul = 0f, sinkStart = 1.2f, removeAt = 2.2f },   // Obsidyen Golem
+            new EnemyType { hp = 290f, speed = 2.6f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Kor Akrebi (elit)
+            new EnemyType { hp = 290f, speed = 2.0f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Kor Kraliçesi (elit)
+            new EnemyType { hp = 290f, speed = 2.4f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Orman Trolü (elit)
+            new EnemyType { hp = 290f, speed = 2.2f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Mantar Devi (elit)
+            new EnemyType { hp = 290f, speed = 3.4f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Ayaz Avcısı (elit)
+            new EnemyType { hp = 290f, speed = 2.3f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Donmuş Kral (elit)
+            new EnemyType { hp = 290f, speed = 3.0f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Kefen Hayaleti (elit)
+            new EnemyType { hp = 2600f, speed = 2.3f, damage = 35f, radius = 1.6f, xp = 80, knockbackMul = 0f, sinkStart = 2.6f, removeAt = 4.2f }, // Magma Devi (Kemik Lordu satırı)
         };
 
         const float ScorpionAttackRange = 3.2f;
@@ -84,7 +96,8 @@ namespace KulSunagi
         }
 
         /// <summary>Zamana göre hangi tür doğacak: başta sadece iskelet, sonra çeşitlenir.</summary>
-        static EnemyKind PickKind(float t) => SpawnSchedule.PickKind(t, Random.value);
+        static RegionId CurrentRegion => RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman;
+        static EnemyKind PickKind(float t) => SpawnSchedule.PickKind(CurrentRegion, t, Random.value);
         // Ok hızı 17 → 14, atış arası 2.6 → 3.0: bot testlerinde darbelerin yarısından fazlası uzaktan geliyordu
         const float ArcherRange = 13f, ArcherPreferred = 10f, ArrowSpeed = 14f, ArcherInterval = 3f;
         readonly List<Enemy> pendingBlasts = new List<Enemy>();
@@ -246,7 +259,7 @@ namespace KulSunagi
             if ((phase == SpawnPhase.Normal || phase == SpawnPhase.ElitesOnly) && run.Elapsed >= nextElite)
             {
                 nextElite += (phase == SpawnPhase.ElitesOnly ? SpawnSchedule.EliteWindowInterval : SpawnSchedule.EliteInterval(run.Elapsed)) * ZorlukKurallari.EliteIntervalMul(run.Difficulty);
-                var elite = Spawn(EnemyRules.PickElite(RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman, Random.value), null);
+                var elite = Spawn(EnemyRules.PickElite(CurrentRegion, Random.value), null);
                 ApplyAffix(elite, EliteAffixRules.PickMany(run.Elapsed, Random.value, ZorlukKurallari.ExtraAffixes(run.Difficulty), affixRng));
             }
 
@@ -741,7 +754,7 @@ namespace KulSunagi
         void SpawnSwarm(RunManager run)
         {
             int i = swarmIndex;
-            var kind = SwarmSchedule.Kind(i);
+            var kind = SwarmSchedule.Kind(CurrentRegion, i);
             int count = Mathf.Min(SwarmSchedule.Count(i), ZorlukKurallari.MaxAlive(run.Elapsed, run.Difficulty) + SwarmSchedule.Headroom - active.Count);
 
             var center = run.Player.transform.position;

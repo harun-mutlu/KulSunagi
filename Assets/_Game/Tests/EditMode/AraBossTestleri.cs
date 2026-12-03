@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using NUnit.Framework;
 
@@ -13,7 +13,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual(kinds.Count, kinds.Distinct().Count());
             Assert.AreEqual(EnemyKind.Elite, RegionInfo.MiniBossKind(RegionId.KulluOrman));
             Assert.AreEqual(EnemyKind.Spider, RegionInfo.MiniBossKind(RegionId.DonmusMezarlik));
-            Assert.AreEqual(EnemyKind.Scorpion, RegionInfo.MiniBossKind(RegionId.LavSunagi));
+            Assert.AreEqual(EnemyKind.MagmaGiant, RegionInfo.MiniBossKind(RegionId.LavSunagi));
         }
 
         [Test]

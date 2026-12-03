@@ -67,15 +67,15 @@ namespace KulSunagi
         public static string MiniBossName(RegionId r) => r switch
         {
             RegionId.DonmusMezarlik => "Ayaz Örümcek Anası",
-            RegionId.LavSunagi => "Kor Akrebi",
+            RegionId.LavSunagi => "Magma Devi",
             _ => "Ruh Ayısı Devi",
         };
 
-        /// <summary>Her bölgenin kendi ara bossu: orman ayısı, mezarlık örümcek anası, lav akrebi.</summary>
+        /// <summary>Her bölgenin kendi ara bossu: orman ayısı, mezarlık örümcek anası, lavda Magma Devi'nin zayıf hali.</summary>
         public static EnemyKind MiniBossKind(RegionId r) => r switch
         {
             RegionId.DonmusMezarlik => EnemyKind.Spider,
-            RegionId.LavSunagi => EnemyKind.Scorpion,
+            RegionId.LavSunagi => EnemyKind.MagmaGiant,
             _ => EnemyKind.Elite,
         };
 
@@ -83,7 +83,6 @@ namespace KulSunagi
         public static Color MiniBossTint(RegionId r) => r switch
         {
             RegionId.DonmusMezarlik => new Color(0.6f, 0.85f, 1.25f),
-            RegionId.LavSunagi => new Color(1.3f, 0.55f, 0.35f),
             _ => Color.white,
         };
 

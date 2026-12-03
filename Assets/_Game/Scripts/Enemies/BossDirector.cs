@@ -59,7 +59,7 @@ namespace KulSunagi
         /// <summary>Kaç boss yenildi.</summary>
         public int Defeated => bossIndex;
         /// <summary>Sıradaki (ya da sahadaki) bossun türü ve adı.</summary>
-        public BossKind CurrentKind => ModeRules.BossKindAt(Mode, bossIndex);
+        public BossKind CurrentKind => ModeRules.BossKindAt(Mode, bossIndex, RegionDirector.Instance != null ? RegionDirector.Instance.Current : RegionId.KulluOrman);
         public string CurrentName => ModeRules.BossTitle(CurrentKind);
         /// <summary>Son yenilen bossun adı.</summary>
         public string LastDefeatedName { get; private set; } = ModeRules.BossTitle(BossKind.KemikLordu);
@@ -129,25 +129,27 @@ namespace KulSunagi
                 case State.Warning:
                     pulse -= dt;
                     FollowCamera.Shake(0.25f * dt);
-                    bool dragon = CurrentKind == BossKind.KulEjderhasi;
+                    var bossKind = CurrentKind;
+                    bool dragon = bossKind == BossKind.KulEjderhasi;
+                    bool fiery = bossKind != BossKind.KemikLordu;
                     if (pulse <= 0f && fx)
                     {
                         pulse = 0.45f;
-                        fx.Ring(spawnPos + Vector3.up * 0.1f, dragon ? 7f : 5f, dragon ? Fire : Red, 0.6f, 0.5f);
+                        fx.Ring(spawnPos + Vector3.up * 0.1f, dragon ? 7f : 5f, fiery ? Fire : Red, 0.6f, 0.5f);
                         fx.Burst(spawnPos + Vector3.up * 0.2f, dragon ? new Color(0.3f, 0.2f, 0.15f) : new Color(0.45f, 0.35f, 0.25f), 12);
                     }
                     if (run.Elapsed >= NextBossTime)
                     {
                         state = State.Rising;
                         timer = 0f;
-                        Boss = enemies.Spawn(dragon ? EnemyKind.Dragon : EnemyKind.Boss, spawnPos + Vector3.down * 4f);
-                        float size = ModeRules.BossSize(CurrentKind);
+                        Boss = enemies.Spawn(ModeRules.EnemyKindOf(bossKind), spawnPos + Vector3.down * 4f);
+                        float size = ModeRules.BossSize(bossKind);
                         Boss.radius *= size;
                         Boss.sizeMul = size;
                         Boss.transform.localScale = Boss.baseScale * size;
                         // Boss canı 4. dakikaya göre ayarlıydı: geç gelen boss, o ana kadar güçlenen oyuncuya göre büyür
                         float late = Mathf.Max(1f, SpawnSchedule.BaseHealthMultiplier(run.Elapsed) / SpawnSchedule.BaseHealthMultiplier(240f));
-                        Boss.hp = Boss.maxHp = Boss.maxHp * late * ModeRules.BossHealthScale(bossIndex) * ModeRules.StageBossHealthMul(run.Mode, CurrentKind) * ModeRules.BossHealthBuff(CurrentKind);
+                        Boss.hp = Boss.maxHp = Boss.maxHp * late * ModeRules.BossHealthScale(bossIndex) * ModeRules.StageBossHealthMul(run.Mode, bossKind) * ModeRules.BossHealthBuff(bossKind);
                         Boss.damage *= LateDamage(run.Elapsed);
                         slamCd = SlamCooldown;
                         ringCd = DashHazardRules.RingCooldown * 0.6f;
@@ -174,7 +176,7 @@ namespace KulSunagi
                         enemies.KnockbackArea(spawnPos, 14f, 22f);
                         FollowCamera.Shake(0.9f);
                         GameAudio.Play("boss_slam", 1f, 0.02f, 0.3f, 0.7f);
-                        var c = Boss.kind == EnemyKind.Dragon ? Fire : Purple;
+                        var c = Boss.kind == EnemyKind.Boss ? Purple : Fire;
                         if (fx)
                         {
                             fx.Ring(spawnPos + Vector3.up * 0.15f, 14f, c, 0.7f, 1f);
@@ -189,6 +191,7 @@ namespace KulSunagi
                 case State.Fighting:
                     if (Boss == null || Boss.index < 0) break;
                     if (Boss.kind == EnemyKind.Dragon) DragonFight(run, enemies, fx, player, dt);
+                    else if (Boss.kind == EnemyKind.MagmaGiant) MagmaFight(run, enemies, fx, player, dt);
                     else LordFight(run, fx, player, dt);
                     break;
             }
@@ -348,6 +351,9 @@ namespace KulSunagi
             line.enabled = false;
             return line;
         }
+
+        /// <summary>Magma Devi dövüşü (Görev 14'e kadar Kemik Lordu saldırılarıyla).</summary>
+        void MagmaFight(RunManager run, EnemyManager enemies, Effects fx, Vector3 player, float dt) => LordFight(run, fx, player, dt);
 
         void LordFight(RunManager run, Effects fx, Vector3 player, float dt)
         {

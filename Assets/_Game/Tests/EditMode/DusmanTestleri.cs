@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace KulSunagi.Tests
@@ -8,7 +8,7 @@ namespace KulSunagi.Tests
         static HashSet<EnemyKind> KindsAt(float t)
         {
             var set = new HashSet<EnemyKind>();
-            for (int i = 0; i < 1000; i++) set.Add(SpawnSchedule.PickKind(t, i / 1000f));
+            for (int i = 0; i < 1000; i++) set.Add(SpawnSchedule.PickKind(RegionId.KulluOrman, t, i / 1000f));
             return set;
         }
 
@@ -16,11 +16,9 @@ namespace KulSunagi.Tests
         public void YeniTurlerZamanlaGelir()
         {
             var early = KindsAt(60f);
-            Assert.IsFalse(early.Contains(EnemyKind.Exploder));
             Assert.IsFalse(early.Contains(EnemyKind.ShieldBearer));
             Assert.IsFalse(early.Contains(EnemyKind.Archer));
             var late = KindsAt(400f);
-            Assert.IsTrue(late.Contains(EnemyKind.Exploder));
             Assert.IsTrue(late.Contains(EnemyKind.ShieldBearer));
             Assert.IsTrue(late.Contains(EnemyKind.Archer));
             Assert.IsTrue(late.Contains(EnemyKind.Minion), "iskeletler hep gelir");

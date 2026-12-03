@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using UnityEngine;
 
 namespace KulSunagi.Tests
@@ -29,10 +29,9 @@ namespace KulSunagi.Tests
         [Test]
         public void LavBolgesiTazilarin()
         {
-            Assert.AreEqual(EnemyKind.Hound, EnemyRules.PickElite(RegionId.LavSunagi, 0.99f));
-            Assert.AreEqual(EnemyKind.Elite, EnemyRules.PickElite(RegionId.KulluOrman, 0.99f), "ormanda hâlâ ayı da gelir");
-            Assert.AreEqual(EnemyKind.Hound, EnemyRules.PickElite(RegionId.KulluOrman, 0.01f));
-            Assert.Less(EnemyRules.HoundChance(RegionId.KulluOrman), EnemyRules.HoundChance(RegionId.DonmusMezarlik));
+            Assert.AreEqual(EnemyKind.Hound, EnemyRules.PickElite(RegionId.LavSunagi, 0.01f));
+            Assert.AreEqual(EnemyKind.Elite, EnemyRules.PickElite(RegionId.KulluOrman, 0.01f), "ormanda ayı gelir");
+            Assert.AreNotEqual(EnemyKind.Hound, EnemyRules.PickElite(RegionId.KulluOrman, 0.99f), "tazı yalnız lavda");
         }
 
         [Test]
