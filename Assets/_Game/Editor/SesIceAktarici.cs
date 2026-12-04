@@ -15,6 +15,7 @@ namespace KulSunagi.Editor
             s.compressionFormat = AudioCompressionFormat.Vorbis;
             s.quality = music ? 0.55f : 0.7f;
             s.loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
+            s.preloadAudioData = !music; // ilk çalışta yükleme takılması olmasın
             imp.defaultSampleSettings = s;
             imp.forceToMono = !music;
             imp.loadInBackground = music;
