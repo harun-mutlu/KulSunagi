@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace KulSunagi
 {
@@ -7,6 +7,16 @@ namespace KulSunagi
     /// <summary>Kül Ejderhası'nın saldırı kuralları (saf, test edilebilir). Hasarlar 4. dakika ölçeğinde; boss gibi geç geldikçe büyür.</summary>
     public static class DragonRules
     {
+        /// <summary>Hareket animasyonu: hız / taban hız (0 bekle, 1 yürü, 2,2 koş).</summary>
+        public const float YurumeOraniTavan = 3f;
+        public static float YurumeOrani(float hiz, float tabanHiz) => tabanHiz <= 0.01f ? 1f : UnityEngine.Mathf.Clamp(hiz / tabanHiz, 0f, YurumeOraniTavan);
+
+        /// <summary>Ateş yağmurunda havalanır: bu kadar yükselir, yağmur düşünce iner.</summary>
+        public const float UcusYuksekligi = 6f;
+        public const float UcusTirmanis = 8f;
+        public const float YagmurUcusSuresi = RainWindup + 0.5f;
+        public static float UcusHedefi(float ucusKalan) => ucusKalan > 0f ? UcusYuksekligi : 0f;
+
         /// <summary>Ateş nefesi: önündeki koni, işaretten sonra bir süre yakar.</summary>
         public const float BreathRange = 11f;
         public const float BreathHalfAngle = 26f;

@@ -135,6 +135,13 @@ namespace KulSunagi.Tests
         }
 
         [Test]
+        public void GiristeKameraGirdisiKapali()
+        {
+            Assert.IsFalse(KameraKurallari.GirdiAcik(true), "giriş animasyonu (3-2-1)");
+            Assert.IsTrue(KameraKurallari.GirdiAcik(false), "oynanış");
+        }
+
+        [Test]
         public void VarsayilanlarSinirlarIcinde()
 
         {

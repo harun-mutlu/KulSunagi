@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace KulSunagi
 {
     /// <summary>
-    /// Oyun açılınca ana menü (Oyna, Kül Sunağı, Başarımlar, Ayarlar, Çıkış); Oyna → mod → zorluk → kahraman.
+    /// Oyun açılınca ana menü (Oyna, Kül Sunağı, Başarımlar, Geçmiş, Evrim Kitabı, Ayarlar, Çıkış); Oyna → mod → zorluk → kahraman.
     /// Kahraman kartının üstüne gelince arkadaki model değişir, seçince kartlar dağılır ve koşu başlar. Esc bir önceki adıma döner.
     /// </summary>
     public sealed class CharacterSelectUI
@@ -80,7 +80,7 @@ namespace KulSunagi
         bool menuStage = true, menuPicking;
         int menuFocus;
         /// <summary>Ana menüden açılan paneller (GameUI bağlar).</summary>
-        public Action OpenSettings, OpenShop, OpenAchievements, OpenEvrimKitabi;
+        public Action OpenSettings, OpenShop, OpenAchievements, OpenEvrimKitabi, OpenGecmis;
         /// <summary>"Yeniden dene" sahneyi yeniden yükler: ana menü atlanır, doğrudan mod seçimi açılır.</summary>
         public static bool SkipMainMenu;
 
@@ -156,6 +156,7 @@ namespace KulSunagi
             AddMenu("OYNA", ShowModesFromMenu);
             AddMenu("KÜL SUNAĞI", () => OpenShop?.Invoke());
             AddMenu("BAŞARIMLAR", () => OpenAchievements?.Invoke());
+            AddMenu("GEÇMİŞ", () => OpenGecmis?.Invoke());
             AddMenu("EVRİM KİTABI", () => OpenEvrimKitabi?.Invoke());
             AddMenu("AYARLAR", () => OpenSettings?.Invoke());
             AddMenu("ÇIKIŞ", () => RunManager.Instance.Quit());

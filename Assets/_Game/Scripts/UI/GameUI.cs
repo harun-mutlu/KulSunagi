@@ -73,9 +73,11 @@ namespace KulSunagi
         SettingsPanel settings;
         KulShopPanel shop;
         AchievementsPanel achievements;
+        EmegiGecenlerPaneli emegi;
+        GecmisPaneli gecmis;
         EvrimKitabi kitap;
         GirisAnimasyonu giris;
-        RectTransform endAch;
+        RectTransform endAch, endHist;
         Text fpsText;
         float fpsTime;
         int fpsFrames;
@@ -124,9 +126,13 @@ namespace KulSunagi
             settings = new SettingsPanel(canvasRoot);
             shop = new KulShopPanel(canvasRoot, KulBank.Shared);
             achievements = new AchievementsPanel(canvasRoot, AchievementBook.Shared);
+            emegi = new EmegiGecenlerPaneli(canvasRoot);
+            settings.OpenCredits = emegi.Open;
             select.OpenSettings = settings.Open;
             select.OpenShop = shop.Open;
             select.OpenAchievements = achievements.Open;
+            gecmis = new GecmisPaneli(canvasRoot);
+            select.OpenGecmis = gecmis.Open;
             kitap = new EvrimKitabi(canvasRoot);
             select.OpenEvrimKitabi = kitap.Open;
             giris = new GirisAnimasyonu(canvasRoot);
@@ -168,7 +174,7 @@ namespace KulSunagi
         void Start()
         {
             var run = RunManager.Instance;
-            run.PauseBlocker = () => settings.BlocksInput || kitap.BlocksInput;
+            run.PauseBlocker = () => settings.BlocksInput || kitap.BlocksInput || emegi.BlocksInput;
             run.RevivePrompt += () =>
             {
                 reviveLabel.text = DeathRules.ReviveLabel(run.RevivesLeft);
@@ -329,6 +335,8 @@ namespace KulSunagi
             settings?.Dispose();
             shop?.Dispose();
             achievements?.Dispose();
+            emegi?.Dispose();
+            gecmis?.Dispose();
             kitap?.Dispose();
         }
 
@@ -338,23 +346,25 @@ namespace KulSunagi
             if (run == null) return;
             BantGuncelle();
             float udt = Time.unscaledDeltaTime;
-            settings.Update();
+            emegi.Update();
+            if (!emegi.BlocksInput) settings.Update();
             shop.Update();
             achievements.Update();
+            gecmis.Update();
             kitap.Update();
             giris.Update(udt);
 
             UpdateFps(udt);
             minimap.SetVisible(GameSettings.Minimap);
             minimap.KanAyiGuncelle(run);
-            if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput && !kitap.BlocksInput) select.Update();
+            if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput && !gecmis.BlocksInput && !kitap.BlocksInput && !emegi.BlocksInput) select.Update();
             stats.Update();
             tuccar.Update();
             hudShown = Mathf.MoveTowards(hudShown, run.Started ? 1f : 0f, udt * 2.5f);
             hudGroup.alpha = hudShown;
-            if (!run.Started || settings.BlocksInput || kitap.BlocksInput) return;
+            if (!run.Started || settings.BlocksInput || kitap.BlocksInput || emegi.BlocksInput) return;
 
-            if (tab.WasPressedThisFrame() && !run.IsOver && !run.IsChoosing)
+            if (tab.WasPressedThisFrame() && !run.IsOver && !run.IsChoosing && !run.IntroActive)
             {
                 if (stats.IsOpen) run.SetPaused(false);
                 else if (!run.IsPaused) { stats.Open(); run.SetPaused(true); }
@@ -676,7 +686,7 @@ namespace KulSunagi
 
         static float EaseOutCubic(float t) => 1f - Mathf.Pow(1f - t, 3f);
 
-        static readonly Color SpiritCol = new Color(0.6f, 0.95f, 1f);
+        static readonly Color SpiritCol = KayipRuh.Glow;
         void OnMerchantCame() => Banner("EVRİM TÜCCARI GELDİ", Color.white, 1.5f);
         void OnMerchantLeft()
         {
@@ -1023,10 +1033,51 @@ namespace KulSunagi
             endSummary.text = $"{head}\n{CharacterInfo.Name(run.Character)}  ·  Süre {Format(run.Elapsed)}  ·  Seviye {run.Xp.Level}  ·  {run.Kills} düşman  ·  {run.Items.Total} eşya  ·  <color=#FF9A48>+{run.KulEarned} Kül</color>";
             BuildDamageTable(run);
             BuildEndAchievements(run);
+            BuildEndHistory(run);
 
             endPanel.SetActive(true);
             var rt = (RectTransform)endTitle.transform;
             StartCoroutine(Tween(0.5f, t => rt.localScale = Vector3.one * Mathf.LerpUnclamped(2f, 1f, EaseOutBack(t))));
+        }
+
+        /// <summary>
+        /// Solda "Son oyunlar": bu oyun, aynı moddaki en iyi oyun (★) ve önceki 3 oyun.
+        /// Süre ve seviye kazanılanda yeşil, ölünende kırmızı.
+        /// </summary>
+        void BuildEndHistory(RunManager run)
+        {
+            UiFactory.Clear(endHist);
+            var bu = run.SonKayit;
+            var l = KosuGecmisi.Yukle();
+            if (l.Count == 0 || l[0].zaman != bu.zaman) KosuGecmisi.Ekle(l, bu); // bot koşusu kayda yazılmaz ama burada görünür
+            int best = KosuGecmisi.EnIyi(l, bu.mod);
+            var satirlar = new List<(string sol, GecmisKaydi k, bool vurgu, bool yildiz)>();
+            satirlar.Add(((best == 0 ? "★ " : "") + "Bu oyun · " + CharacterInfo.Name(bu.kahraman), bu, true, best == 0));
+            if (best > 0) satirlar.Add(("★ En iyi · " + CharacterInfo.Name(l[best].kahraman), l[best], false, true));
+            var simdi = System.DateTime.Now;
+            for (int i = 1; i < l.Count && i <= 3; i++)
+                satirlar.Add((KosuGecmisi.GoreliGun(simdi, l[i].Tarih) + " · " + CharacterInfo.Name(l[i].kahraman), l[i], false, false));
+
+            float h = 46f + satirlar.Count * 32f + 8f;
+            var kutu = UiFactory.Image("Kutu", endHist, new Color(0.08f, 0.063f, 0.047f, 0.82f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -h), Vector2.zero);
+            var cc = new Color(0.54f, 0.44f, 0.27f, 0.9f); // ince altın çerçeve
+            UiFactory.Image("CerUst", kutu.transform, cc, new Vector2(0, 1), Vector2.one, new Vector2(0, -2), Vector2.zero);
+            UiFactory.Image("CerAlt", kutu.transform, cc, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 2));
+            UiFactory.Image("CerSol", kutu.transform, cc, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(2, 0));
+            UiFactory.Image("CerSag", kutu.transform, cc, new Vector2(1, 0), Vector2.one, new Vector2(-2, 0), Vector2.zero);
+            UiFactory.Title("Baslik", kutu.transform, "Son oyunlar", 22, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -40), new Vector2(0, -6)).color = new Color(0.85f, 0.7f, 0.42f);
+            float y = -46f;
+            foreach (var s in satirlar)
+            {
+                var row = UiFactory.Rect("Satir", kutu.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(8, y - 30), new Vector2(-8, y));
+                if (s.vurgu) UiFactory.Image("Vurgu", row, new Color(1f, 0.85f, 0.6f, 0.09f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                var sol = UiFactory.Text("Sol", row, s.sol, 18, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(8, 0), new Vector2(-120, 0), FontStyle.Normal);
+                sol.color = s.vurgu ? Color.white : s.yildiz ? Gold : new Color(0.67f, 0.67f, 0.73f);
+                sol.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var sag = UiFactory.Text("Sag", row, KosuGecmisi.SureSeviye(s.k), 18, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-130, 0), new Vector2(-6, 0), FontStyle.Normal);
+                sag.color = s.k.kazandi ? GecmisPaneli.Yesil : GecmisPaneli.Kirmizi;
+                y -= 32f;
+            }
         }
 
         /// <summary>Bitiş ekranında silah başına verilen hasar: en çoktan aza, çubuk ve yüzde ile.</summary>
@@ -1036,8 +1087,11 @@ namespace KulSunagi
             UiFactory.Clear(endAch);
             var list = run.NewAchievements;
             bool any = list.Count > 0;
-            endDamage.offsetMin = new Vector2(any ? -620 : -400, -175);
-            endDamage.offsetMax = new Vector2(any ? 180 : 400, 125);
+            // Solda "Son oyunlar" penceresi var; başarım varsa hasar tablosu ortaya, başarımlar sağa
+            endDamage.offsetMin = new Vector2(any ? -490 : -400, -175);
+            endDamage.offsetMax = new Vector2(any ? 310 : 400, 125);
+            endAch.offsetMin = new Vector2(350, -175);
+            endAch.offsetMax = new Vector2(730, 125);
             endAch.gameObject.SetActive(any);
             if (!any) return;
             var head = UiFactory.Text("Baslik", endAch, $"Yeni başarım  ·  +{run.AchievementKul} Kül", 22, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -36), Vector2.zero, FontStyle.Normal);
@@ -1454,6 +1508,7 @@ namespace KulSunagi
             endSummary.color = Muted;
             endDamage = UiFactory.Rect("Hasar", bg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-400, -175), new Vector2(400, 125));
             endAch = UiFactory.Rect("Basarimlar", bg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(240, -175), new Vector2(620, 125));
+            endHist = UiFactory.Rect("SonOyunlar", bg.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-840, -175), new Vector2(-510, 125));
             var b = UiFactory.Button("Tekrar", bg.transform, "Yeniden dene (R)", 28, Accent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-170, -250), new Vector2(170, -190));
             b.onClick.AddListener(() => RunManager.Instance.Restart());
             var q = UiFactory.Button("AnaMenu", bg.transform, "Ana menü", 24, new Color(0.75f, 0.78f, 0.85f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-170, -326), new Vector2(170, -270));

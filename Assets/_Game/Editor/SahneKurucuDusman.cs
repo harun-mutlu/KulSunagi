@@ -39,13 +39,17 @@ namespace KulSunagi.Editor
         /// <summary>Kül Ejderhası boss prefabı (Art/Monsters/KulEjderhasi.fbx, Blender'da sadeleştirildi).</summary>
         public static string EjderhaKur()
         {
-            var prefab = CanavarPrefabi("KulEjderhasi", 9f, EnemyKind.Dragon, run: "Qishilong_walk", attack: "Qishilong_attack01", death: "Qishilong_die",
-                loops: new[] { "Qishilong_walk", "Qishilong_stand", "Qishilong_fly2" });
+            var prefab = CanavarPrefabi("KulEjderhasi", 18f, EnemyKind.Dragon, run: "Walk", attack: "Saldiri", death: "Olum",
+                loops: new[] { "Walk", "Run", "Idle_Stand", "Idle_Sit", "Fly" });
+            EjderhaHareketi(AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(Data + "/Animators/Canavar_KulEjderhasi.controller"),
+                "Assets/_Game/Art/Monsters/KulEjderhasi.fbx");
             // Boss her zaman canlı oynasın (kamera dışında donmasın)
             var path = AssetDatabase.GetAssetPath(prefab);
             var root = PrefabUtility.LoadPrefabContents(path);
             foreach (var a in root.GetComponentsInChildren<Animator>(true)) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
+            YuruyusPozunaOturt(root, "Walk");
+            IsimaAnahtarlari();
             PrefabUtility.SaveAsPrefabAsset(root, path);
             PrefabUtility.UnloadPrefabContents(root);
             prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -61,6 +65,70 @@ namespace KulSunagi.Editor
             foreach (var r in rs) b.Encapsulate(r.bounds);
             var mats = rs.SelectMany(r => r.sharedMaterials).Where(m => m != null).Select(m => $"{m.name}({(m.GetTexture("_BaseMap") ? "doku" : "dokusuz")})").Distinct();
             return $"Ejderha hazır: boyut {b.size}, avatar={(anim.avatar != null)}, malzemeler: {string.Join(", ", mats)}";
+        }
+
+        /// <summary>
+        /// Ejderha animatörü: "Kos" durumu Hiz'a göre Idle_Stand (0) / Walk (1) / Run (2,2) karışımı olur,
+        /// Ucus açıkken Fly oynar (ateş yağmurunda havalanır). Saldırı ve ölüm durumları aynen kalır.
+        /// </summary>
+        static void EjderhaHareketi(UnityEditor.Animations.AnimatorController ac, string fbx)
+        {
+            ac.AddParameter("Hiz", AnimatorControllerParameterType.Float);
+            ac.AddParameter("Ucus", AnimatorControllerParameterType.Bool);
+            var sm = ac.layers[0].stateMachine;
+            var kos = sm.states.First(st => st.state.name == "Kos").state;
+            foreach (var eski in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(ac)).OfType<UnityEditor.Animations.BlendTree>().ToArray())
+                Object.DestroyImmediate(eski, true);
+            var bt = new UnityEditor.Animations.BlendTree
+            {
+                name = "Hareket", blendParameter = "Hiz", blendType = UnityEditor.Animations.BlendTreeType.Simple1D,
+                useAutomaticThresholds = false, hideFlags = HideFlags.HideInHierarchy,
+            };
+            AssetDatabase.AddObjectToAsset(bt, ac);
+            bt.AddChild(Klip(fbx, "Idle_Stand"), 0f);
+            bt.AddChild(Klip(fbx, "Walk"), 1f);
+            bt.AddChild(Klip(fbx, "Run"), 2.2f);
+            kos.motion = bt;
+
+            var uc = sm.AddState("Uc");
+            uc.motion = Klip(fbx, "Fly");
+            var t = sm.AddAnyStateTransition(uc); t.hasExitTime = false; t.duration = 0.3f; t.canTransitionToSelf = false;
+            t.AddCondition(UnityEditor.Animations.AnimatorConditionMode.If, 0, "Ucus");
+            t = uc.AddTransition(kos); t.hasExitTime = false; t.duration = 0.4f;
+            t.AddCondition(UnityEditor.Animations.AnimatorConditionMode.IfNot, 0, "Ucus");
+            // Saldırı uçuşu kesmesin: uçuş geçişi saldırıdan önce denensin
+            var any = sm.anyStateTransitions.ToList();
+            any.Remove(t = any.First(x => x.destinationState == uc)); any.Insert(0, t);
+            sm.anyStateTransitions = any.ToArray();
+            EditorUtility.SetDirty(ac);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Bağlama pozu (T-poz) ile oyun pozu çok farklı olan modellerde (European Dragon) ortalama ve yere oturtma
+        /// verilen klibin ilk karesine göre yapılır: deri ağları pişirilip gerçek sınır ölçülür, model kaydırılır.
+        /// </summary>
+        static void YuruyusPozunaOturt(GameObject root, string clip)
+        {
+            var anim = root.GetComponentInChildren<Animator>();
+            var c = anim.runtimeAnimatorController.animationClips.FirstOrDefault(x => x.name.EndsWith(clip));
+            if (c == null) throw new System.Exception("klip yok: " + clip);
+            c.SampleAnimation(anim.gameObject, 0f);
+            bool any = false;
+            var b = new Bounds();
+            var baked = new Mesh();
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                smr.BakeMesh(baked, false);
+                foreach (var v in baked.vertices)
+                {
+                    var w = smr.transform.TransformPoint(v);
+                    if (!any) { b = new Bounds(w, Vector3.zero); any = true; } else b.Encapsulate(w);
+                }
+            }
+            Object.DestroyImmediate(baked);
+            var model = anim.transform;
+            model.position += new Vector3(root.transform.position.x - b.center.x, root.transform.position.y - b.min.y, root.transform.position.z - b.center.z);
         }
 
         /// <summary>

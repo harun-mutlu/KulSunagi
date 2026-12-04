@@ -1,0 +1,62 @@
+KÜL SUNAĞI - EMEĞİ GEÇENLER / CREDITS
+
+Kahramanlar (CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)
+  "wizard" - salman_ali - https://sketchfab.com/3d-models/wizard-d7309f0f6200411ab872aed55570a13b (Büyücü)
+  "Medieval Knight | Sculpture | Game ready" - by__Rx - https://sketchfab.com/3d-models/medieval-knight-sculpture-game-ready-6cdd055b4afa41eb9360dbbfe75c7f10 (Şövalye)
+  "Northern Outsider" - Splodeman - https://sketchfab.com/3d-models/northern-outsider-296600f89eab458f99f9fd8105aebed5 (Barbar)
+  "Dark Hooded Assassin Knight" - Pigcraft - https://sketchfab.com/3d-models/dark-hooded-assassin-knight-274fded9798f40ecb304416feb65eff0 (Haydut)
+  "Mage Staff" - RMBehan - https://sketchfab.com/3d-models/mage-staff-a172d06792734bbc9b11272b4f497c2c (Büyücünün asası)
+  "Longsword (Hand and A Half)" - iedalton - https://sketchfab.com/3d-models/longsword-hand-and-a-half-e218c78b11c2417084b1e07328ff0d86 (Şövalyenin kılıcı)
+  Değişiklikler: iskelet eklendi veya kemik adları değiştirildi, ağırlıklandırıldı, oyun için ölçeklendi; silahlar hizalanıp ele takıldı.
+
+Eşyalar
+  KayKit Character Pack: Adventurers ve Skeletons - Kay Lousberg (kaylousberg.com) - CC0
+
+Canavarlar (CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/)
+  "Scorpion" - anthonyvanoo - https://sketchfab.com/3d-models/scorpion-4c0fd62d33ab4d2592ee0a1d985a480d
+  "Arahnid, multiped" - stasbelyk13 - https://sketchfab.com/3d-models/arahnid-multiped-eee4b56846e741009d9317c022716ba8
+  "Arachnid, bug" - stasbelyk13 - https://sketchfab.com/3d-models/arachnid-bug-9a502ea6074749ecaf8984eac4bde2d2
+  "Armoured Spirit Bear" - borisvdb - https://sketchfab.com/3d-models/armoured-spirit-bear-ee35b05e40ac463da7c8ae92f701cf78
+  "Shadow Wolf Warlord Knight" - Pigcraft - https://sketchfab.com/3d-models/shadow-wolf-warlord-knight-2838faddd383439cb0c067402cb4c61f
+  "European Dragon" - ReginaCachoa - https://sketchfab.com/3d-models/european-dragon-82f393a2e6c048ad80c171ce3b3a7b87 (Kül Ejderhası; saldırı ve ölüm animasyonları eklendi)
+  "Skeleton Lord" - DJMaesen (bumstrum) - https://sketchfab.com/3d-models/skeleton-lord-a3f7b44275cf4c489ad62c535268ac16 (Kemik Lordu)
+  "Lich" - Spinnee - https://sketchfab.com/3d-models/lich-4ad4ece50273473ba1d843797b8f4fa6 (İskelet Büyücü)
+  "Ancient Undead Egyptian Warrior - Rigged & Animated" - fabip - https://sketchfab.com/3d-models/ancient-undead-egyptian-warrior-rigged-animated-250d1e5c12ae413884813bb25860ef9d (iskelet sürüsü)
+  "Soulkeeper" - Efarys - https://sketchfab.com/3d-models/soulkeeper-cb2aa37bf09549e39ee5f5531145e109 (Kemik Lordu'nun kılıcı)
+  "Low Poly Rock Golem" - Dwight (RNA-Studio) - https://sketchfab.com/3d-models/low-poly-rock-golem-f523dae018ef41368bba6d105e598c57 (Obsidyen Golem)
+  "Fireborne Blight Queen" - HighPolyDensity - https://sketchfab.com/3d-models/fireborne-blight-queen-0f65f0ee9ae9425bb6154c4a95a9c62a (Kor Kraliçesi)
+  "lava monster" - Satwik.Bandi - https://sketchfab.com/3d-models/lava-monster-2e2a1eac6f834857af5347a0662b075d (Magma Devi)
+  "Troll" - SJunior3d - https://sketchfab.com/3d-models/troll-bceb1cb47186457c8571a23e6aff1b8e (Orman Trolü)
+  "Mushroom Boss - game ready with animations" - iamjohnhult - https://sketchfab.com/3d-models/mushroom-boss-game-ready-with-animations-ee611e4925e94a98baa4cfd3d89d3449 (Mantar Devi)
+  "Four Legged Predator" - Timsblends - https://sketchfab.com/3d-models/four-legged-predator-7f68f9daa698433299092bfecaae4e9e (Ayaz Avcısı)
+  "Armored King" - Calviking073 - https://sketchfab.com/3d-models/armored-king-e3978fb660cf47278485d44eeba488ef (Donmuş Kral)
+  Değişiklikler: sadeleştirildi (poligon azaltma), animasyon adları düzenlendi, oyun için ölçeklendi, renk varyasyonları eklendi; Magma Devi'ye yeni saldırı animasyonları yapıldı, Golem ve Donmuş Kral dokuları yeniden tonlandı.
+
+Animasyonlar
+  Universal Animation Library (Standard) - Quaternius (quaternius.com) - CC0
+
+Doğa paketi
+  Stylized Nature MegaKit (Standard) - Quaternius (quaternius.com) - CC0: Küllü Orman ağaçları, kayalar, bitkiler, otlar
+
+Çevre modelleri, efektler ve kod - Kül Sunağı ekibi
+
+Müzik ve sesler (CC0, OpenGameArt.org)
+  RPG Sound Effects, Interface Sounds, Music Jingles - Kenney (kenney.nl)
+  75 CC0 breaking/falling/hit sfx - opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+  20 Sword Sound Effects - StarNinjas
+  Battle Theme A, Battle Theme B for RPG - cynicmusic
+  boss_warning, sparkle - projede sentezlendi
+
+Müzikler (CC0, OpenGameArt.org; ses düzeyi eşitlendi)
+  Determined Pursuit - Emma_MA, Evil Approach - TheBlackSword, Dark Bishop - ARoachIFoundOnMyPillow, Corrupted Minds - MrAmogus,
+  A Legend Will Rise - bekjan.zv, Epic Endgame Cinematic - Perfect Morty, Boss Battle #2 (Symphonic Metal) - AntumDeluge
+
+Savaş sesleri (CC0, freesound.org; kırpıldı, ses düzeyi eşitlendi)
+  Pablobd (Headshot), qubodup (Meat Slime Hit Layer 3, Slime Death), CVLTIV8R (Creature Monster Alien Vocal FX),
+  ZHRØ (Swinging axe), deleted_user_6479820 (Swish Single 4), saturdaysoundguy (Arrow Loose),
+  riippumattog (pain yell male), MeanRaccoon (whoosh low), FunnyVoices (Electrocuzer EU FX), Nodgez (Shock_One),
+  BaDoink (Thunder Bucket), Gavynator (Coin collect Sound), leongameryt (Open Chest), Kenneth_Cooney (LevelUp),
+  rafaelzimrp (magicShield_block)
+
+Yazı tipleri
+  Cinzel - Natanael Gama (OFL), Nunito - Vernon Adams (OFL)

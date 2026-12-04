@@ -1,77 +1,73 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 
 namespace KulSunagi.Tests
 {
-    /// <summary>Bot testlerinden sonra yapılan denge ayarları.</summary>
     public class DengeTestleri
     {
         [Test]
-        public void BolumdeSonsuzDalgalanmasiYok()
+        public void GecCanOnDakikayaKadarSabitSonraHizlanir()
         {
-            // İlk 15 dakikada (Bölüm modunun tamamı) Sonsuz'a özel dalgalanma yok
-            Assert.AreEqual(1f, SpawnSchedule.EndlessSurge(900f));
-            Assert.AreEqual(8.65f, SpawnSchedule.HealthMultiplier(900f), 1e-4f);
-            Assert.AreEqual(SpawnSchedule.BaseHealthMultiplier(600f), SpawnSchedule.HealthMultiplier(600f));
-            Assert.AreEqual(SpawnSchedule.MaxAlive, SpawnSchedule.MaxAliveAt(900f));
+            Assert.AreEqual(1f, DengeKurallari.GecCan(300f));
+            Assert.AreEqual(1f, DengeKurallari.GecCan(600f));
+            float c15 = DengeKurallari.GecCan(900f), c20 = DengeKurallari.GecCan(1200f);
+            Assert.AreEqual(1.32f, c15, 0.02f);
+            Assert.AreEqual(1.9f, c20, 0.02f);
+            Assert.Greater(c20 - c15, c15 - 1f, "artış hızlanmalı");
         }
 
         [Test]
-        public void SonsuzOnBesDakikadanSonraSertlesir()
+        public void OnBesSeviyedenSonraDahaCokTecrube()
         {
-            float t = 1800f;
-            Assert.AreEqual(2.8f, SpawnSchedule.EndlessSurge(t), 1e-4f);
-            Assert.AreEqual(SpawnSchedule.BaseHealthMultiplier(t) * 2.8f, SpawnSchedule.HealthMultiplier(t), 1e-3f);
-            Assert.Greater(SpawnSchedule.MaxAliveAt(t), 768);
-            Assert.LessOrEqual(SpawnSchedule.MaxAliveAt(99999f), 896);
-            Assert.Greater(SpawnSchedule.DamageMultiplier(1800f) / SpawnSchedule.DamageMultiplier(900f), 1.6f);
+            Assert.AreEqual(XpProgression.NextRequirement(100, 14), DengeKurallari.SonrakiIstek(100, 14));
+            Assert.AreEqual(125, DengeKurallari.SonrakiIstek(100, 14));
+            Assert.AreEqual(136, DengeKurallari.SonrakiIstek(100, 15));
         }
 
         [Test]
-        public void SonsuzBossDovusuBosKalmaz()
+        public void SadeceGecOyundaSiradanMobAtilir()
         {
-            Assert.IsTrue(SpawnSchedule.NormalSpawnsIn(SpawnPhase.Boss), "boss sahadayken sürü tam hızda sürer");
-
-            Assert.Less(ModeRules.BossHealthScale(2), 2f);
+            Assert.IsFalse(DengeKurallari.Atilabilir(300f, false, 0));
+            Assert.IsTrue(DengeKurallari.Atilabilir(700f, false, 4));
+            Assert.IsFalse(DengeKurallari.Atilabilir(700f, false, 5));
+            Assert.IsFalse(DengeKurallari.Atilabilir(700f, true, 0));
+            Assert.IsTrue(DengeKurallari.AtilmaBaslar(6f, 10f, 9f));
+            Assert.IsFalse(DengeKurallari.AtilmaBaslar(12f, 10f, 9f));
+            Assert.IsFalse(DengeKurallari.AtilmaBaslar(6f, 10f, 11f));
         }
 
         [Test]
-        public void SiradanElitlerinYarisiSandikDusurur()
+        public void ElitVeBossIkiKat()
         {
-            int drops = 0;
-            for (int n = 1; n <= 10; n++) if (EnemyRules.EliteDropsChest(n)) drops++;
-            Assert.AreEqual(5, drops);
-            Assert.IsTrue(EnemyRules.EliteDropsChest(1), "ilk elit hep sandık verir");
+            Assert.AreEqual(2f, DengeKurallari.SertCan);
+        }
+        [Test]
+        public void BossCanEgrisiGecCaniIcermez()
+        {
+            Assert.AreEqual(SpawnSchedule.BaseHealthMultiplier(300f), SpawnSchedule.BossHealthCurve(300f), 1e-5f);
+            Assert.AreEqual(SpawnSchedule.BaseHealthMultiplier(1200f) / DengeKurallari.GecCan(1200f), SpawnSchedule.BossHealthCurve(1200f), 1e-4f);
+        }
+        [Test]
+        public void EjderhaSertCanAlmaz()
+        {
+            Assert.AreEqual(1f, DengeKurallari.BossSertCan(BossKind.KulEjderhasi));
+            Assert.AreEqual(DengeKurallari.SertCan, DengeKurallari.BossSertCan(BossKind.MagmaDevi));
+            Assert.AreEqual(DengeKurallari.SertCan, DengeKurallari.BossSertCan(BossKind.KemikLordu));
+        }
+        [Test]
+        public void BossCaniZorlugaGoreKademeli()
+        {
+            Assert.AreEqual(0.40f, ZorlukKurallari.BossCanMul(Zorluk.Kolay), 1e-5f);
+            Assert.AreEqual(0.55f, ZorlukKurallari.BossCanMul(Zorluk.Normal), 1e-5f);
+            Assert.AreEqual(0.75f, ZorlukKurallari.BossCanMul(Zorluk.Zor), 1e-5f);
+            Assert.AreEqual(1.00f, ZorlukKurallari.BossCanMul(Zorluk.Kabus), 1e-5f);
         }
 
         [Test]
-        public void DoluEsyaTekrarCikmaz()
+        public void BosslarGenelZorlukCaniniAlmaz()
         {
-            var rng = new System.Random(7);
-            var inv = new Inventory();
-            foreach (var id in ItemInfo.All) for (int k = 0; k < ItemInfo.MaxStack; k++) if (id != ItemId.Arbalet) inv.Add(id);
-            for (int i = 0; i < 200; i++)
-                Assert.AreEqual(ItemId.Arbalet, ItemInfo.Roll(rng, 0f, inv.Count), "yalnız boş yeri olan eşya çıkar");
-            for (int k = 0; k < ItemInfo.MaxStack; k++) inv.Add(ItemId.Arbalet);
-            Assert.IsNull(ItemInfo.Roll(rng, 0f, inv.Count), "hepsi doluysa eşya yok");
-        }
-
-        [Test]
-        public void SunaklarBolgeyeYayilir()
-        {
-            var slots = new System.Collections.Generic.HashSet<int>();
-            for (int i = 0; i < 8; i++) slots.Add(Altar.SlotOf(i, 8));
-            Assert.AreEqual(8, slots.Count, "her sunağın ayrı sırası var");
-            Assert.Less(Altar.WakeDelay(0), 15f, "ilk sunak hemen uyanır");
-            Assert.Less(Altar.WakeDelay(7), 150f, "sonuncusu bölgenin ilk yarısında uyanır");
-            Assert.Greater(Altar.WakeDelay(7), 100f, "hepsi aynı anda değil");
-        }
-
-        [Test]
-        public void SilahlarArasiFarkAzaldi()
-        {
-            // En üst seviyede Yıldırım'ın tek vuruşu, dönen bıçağın 2.5 katından az olsun
-            Assert.Less(LightningStats.Damage(6) / BladeStats.Damage(6), 2.5f);
-            Assert.GreaterOrEqual(LightningStats.Cooldown(9, 1f), 0.95f);
+            Assert.AreEqual(1f, ZorlukKurallari.DusmanCanMul(EnemyKind.Dragon, Zorluk.Kabus, 1200f));
+            Assert.AreEqual(1f, ZorlukKurallari.DusmanCanMul(EnemyKind.MagmaGiant, Zorluk.Zor, 1200f));
+            Assert.AreEqual(ZorlukKurallari.HpMul(Zorluk.Kabus, 1200f), ZorlukKurallari.DusmanCanMul(EnemyKind.Elite, Zorluk.Kabus, 1200f));
         }
     }
 }

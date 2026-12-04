@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -41,6 +41,8 @@ namespace KulSunagi
         DragonAttack attack;
         int attackCounter;
         float attackTimer = -1f, rest, burnTick;
+        Vector3 ejderOnceki;
+        float ejderUcus, ejderYukseklik, ejderTabanHiz;
         Vector3 breathDir;
         readonly Vector3[] rain = new Vector3[DragonRules.RainCount];
         readonly List<Enemy> burnBuffer = new List<Enemy>();
@@ -152,10 +154,11 @@ namespace KulSunagi
                         float size = ModeRules.BossSize(bossKind);
                         Boss.radius *= size;
                         Boss.sizeMul = size;
+                        ejderTabanHiz = 0f; ejderUcus = 0f; ejderYukseklik = 0f;
                         Boss.transform.localScale = Boss.baseScale * size;
                         // Boss canı 4. dakikaya göre ayarlıydı: geç gelen boss, o ana kadar güçlenen oyuncuya göre büyür
-                        float late = Mathf.Max(1f, SpawnSchedule.BaseHealthMultiplier(run.Elapsed) / SpawnSchedule.BaseHealthMultiplier(240f));
-                        Boss.hp = Boss.maxHp = Boss.maxHp * late * ModeRules.BossHealthScale(bossIndex) * ModeRules.StageBossHealthMul(run.Mode, bossKind) * ModeRules.BossHealthBuff(bossKind);
+                        float late = Mathf.Max(1f, SpawnSchedule.BossHealthCurve(run.Elapsed) / SpawnSchedule.BossHealthCurve(240f));
+                        Boss.hp = Boss.maxHp = Boss.maxHp * late * ModeRules.BossHealthScale(bossIndex) * ModeRules.StageBossHealthMul(run.Mode, bossKind) * ModeRules.BossHealthBuff(bossKind) * DengeKurallari.BossSertCan(bossKind) * ZorlukKurallari.BossCanMul(run.Difficulty);
                         Boss.damage *= LateDamage(run.Elapsed);
                         slamCd = SlamCooldown;
                         bossMagma.Reset();
@@ -197,7 +200,7 @@ namespace KulSunagi
 
                 case State.Fighting:
                     if (Boss == null || Boss.index < 0) break;
-                    if (Boss.kind == EnemyKind.Dragon) DragonFight(run, enemies, fx, player, dt);
+                    if (Boss.kind == EnemyKind.Dragon) { DragonFight(run, enemies, fx, player, dt); EjderhaAnimasyonu(dt); }
                     else if (Boss.kind == EnemyKind.MagmaGiant) MagmaFight(run, enemies, fx, player, dt);
                     else LordFight(run, fx, player, dt);
                     break;
@@ -414,6 +417,20 @@ namespace KulSunagi
         }
 
         /// <summary>Ejderha: dinlen → (nefes | yağmur | kuyruk) işareti → vuruş. Hepsi önceden işaretli, kaçılabilir.</summary>
+        /// <summary>Ejderhanın bekle/yürü/koş karışımı ve ateş yağmurundaki uçuşu.</summary>
+        void EjderhaAnimasyonu(float dt)
+        {
+            var p = Boss.transform.position;
+            if (ejderTabanHiz <= 0f) { ejderTabanHiz = Mathf.Max(0.5f, Boss.speed); ejderOnceki = p; }
+            float hiz = dt > 0f ? Flat(p - ejderOnceki).magnitude / dt : 0f;
+            ejderOnceki = p;
+            ejderUcus -= dt;
+            ejderYukseklik = Mathf.MoveTowards(ejderYukseklik, DragonRules.UcusHedefi(ejderUcus), DragonRules.UcusTirmanis * dt);
+            Boss.Kaldir(ejderYukseklik);
+            Boss.AnimUcus(ejderUcus > 0f || ejderYukseklik > 1f);
+            Boss.AnimHiz(DragonRules.YurumeOrani(hiz, ejderTabanHiz), dt);
+        }
+
         void DragonFight(RunManager run, EnemyManager enemies, Effects fx, Vector3 player, float dt)
         {
             var bp = Boss.transform.position;
@@ -442,6 +459,7 @@ namespace KulSunagi
                         break;
                     case DragonAttack.Rain:
                         Boss.stun = DragonRules.RainWindup * 0.6f;
+                        ejderUcus = DragonRules.YagmurUcusSuresi;
                         for (int i = 0; i < rain.Length; i++)
                         {
                             var off = i == 0 ? Vector2.zero : UnityEngine.Random.insideUnitCircle * 7.5f;
@@ -645,7 +663,7 @@ namespace KulSunagi
             miniMagma.Reset();
             // Can ve hasar türden bağımsız: o anki elitin ölçüsü (denge testleri buna göre)
             var elite = EnemyManager.Types[(int)EnemyKind.Elite];
-            e.hp = e.maxHp = elite.hp * SpawnSchedule.HealthMultiplier(run.Elapsed) * RegionInfo.HealthMul(region) * ModeRules.MiniBossHealth;
+            e.hp = e.maxHp = elite.hp * SpawnSchedule.BossHealthCurve(run.Elapsed) * SpawnSchedule.EndlessSurge(run.Elapsed) * RegionInfo.HealthMul(region) * ModeRules.MiniBossHealth * DengeKurallari.SertCan * ZorlukKurallari.BossCanMul(run.Difficulty);
             e.damage = elite.damage * SpawnSchedule.DamageMultiplier(run.Elapsed) * RegionInfo.DamageMul(region) * ModeRules.MiniBossDamage;
             float scale = ModeRules.MiniBossScaleFor(kind);
             e.radius *= scale;

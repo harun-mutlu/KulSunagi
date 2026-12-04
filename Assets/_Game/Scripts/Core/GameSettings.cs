@@ -12,8 +12,14 @@ namespace KulSunagi
         public static int Shake = 2;
         /// <summary>Fare ile kamera döndürme hassasiyeti (çarpan, 0.25-3).</summary>
         public static float MouseSens = 1f;
-        public const float MouseSensMin = 0.25f, MouseSensMax = 3f;
-        public static float StepMouseSens(float v, int dir) => Mathf.Clamp(Mathf.Round(v * 4f + dir) / 4f, MouseSensMin, MouseSensMax);
+        public const float MouseSensMin = 0.1f, MouseSensMax = 10f;
+        /// <summary>0,05'lik adım; tuş 1,2 sn'den uzun basılı tutulursa 0,25'lik adım.</summary>
+        public static float StepMouseSens(float v, int dir, float held = 0f)
+        {
+            float step = held >= 1.2f ? 0.25f : 0.05f;
+            return Mathf.Clamp(Mathf.Round((v + dir * step) * 20f) / 20f, MouseSensMin, MouseSensMax);
+        }
+        public static string SensLabel(float v) => v.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
         /// <summary>Grafik kalitesi (<see cref="KaliteSeviyesi"/>): 0 düşük … 3 ultra.</summary>
         public static int Graphics = (int)KaliteSeviyesi.Ultra;
         public static bool DamageNumbers = true, Minimap = true, Fullscreen = true, VSync = true, ShowFps;

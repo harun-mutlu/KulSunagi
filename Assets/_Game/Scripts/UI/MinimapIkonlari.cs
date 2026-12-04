@@ -4,12 +4,12 @@ namespace KulSunagi
 {
     /// <summary>
     /// Minimap ikon atlası (kodla çizilir, beyaz + alfa; renk köşe renginden gelir). Hücre 0 yumuşak daire (düşman noktası),
-    /// sonrakiler: kılıç (silah sunağı), şimşek (güç), mücevher (hazine), kafatası (meydan okuma), mıknatıs, terazi (tüccar), sandık.
+    /// sonrakiler: kılıç (silah sunağı), şimşek (güç), mücevher (hazine), kafatası (meydan okuma), mıknatıs, terazi (tüccar), sandık, rozet, girdap (portal).
     /// </summary>
     public static class MinimapIkonlari
     {
-        public const int Yok = 0, Kilic = 1, Simsek = 2, Mucevher = 3, Kafatasi = 4, Miknatis = 5, Terazi = 6, Sandik = 7, Rozet = 8;
-        public const int Sayi = 9;
+        public const int Yok = 0, Kilic = 1, Simsek = 2, Mucevher = 3, Kafatasi = 4, Miknatis = 5, Terazi = 6, Sandik = 7, Rozet = 8, Girdap = 9;
+        public const int Sayi = 10;
         const int Hucre = 64, Ornek = 4;
 
         static Texture2D atlas;
@@ -33,7 +33,7 @@ namespace KulSunagi
         {
             var t = new Texture2D(Hucre * Sayi, Hucre, TextureFormat.RGBA32, true) { name = "MinimapIkonlari", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color32[t.width * t.height];
-            Icinde[] sekiller = { null, KilicSekli, SimsekSekli, MucevherSekli, KafatasiSekli, MiknatisSekli, TeraziSekli, SandikSekli, (u, v) => u * u + v * v < 0.93f * 0.93f };
+            Icinde[] sekiller = { null, KilicSekli, SimsekSekli, MucevherSekli, KafatasiSekli, MiknatisSekli, TeraziSekli, SandikSekli, (u, v) => u * u + v * v < 0.93f * 0.93f, GirdapSekli };
             for (int c = 0; c < Sayi; c++)
             for (int y = 0; y < Hucre; y++)
             for (int x = 0; x < Hucre; x++)
@@ -145,6 +145,18 @@ namespace KulSunagi
                 if (v <= 0f && Daire(u, v, cx, 0f, 0.36f) && v >= -0.24f) return true;            // kefe
             }
             return false;
+        }
+
+        /// <summary>İki kollu sarmal ve ortada göz: portal.</summary>
+        static bool GirdapSekli(float u, float v)
+        {
+            float r = Mathf.Sqrt(u * u + v * v);
+            if (r > 0.92f) return false;
+            if (r < 0.16f) return true;
+            float a = Mathf.Atan2(v, u) / (2f * Mathf.PI);
+            float f = a * 2f + r * 1.7f;
+            f -= Mathf.Floor(f);
+            return f < 0.42f;
         }
 
         static bool SandikSekli(float u, float v)

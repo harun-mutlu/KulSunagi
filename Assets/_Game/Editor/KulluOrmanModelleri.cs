@@ -21,8 +21,8 @@ namespace KulSunagi.Editor
 
         public static string Al()
         {
-            SahneKurucu.Malzeme("KorDamar", new Color(1f, 0.42f, 0.12f), emission: new Color(1f, 0.38f, 0.08f) * 3.2f, smooth: 0.3f);
-            SahneKurucu.Malzeme("Kor", new Color(1f, 0.45f, 0.12f), emission: new Color(1f, 0.35f, 0.06f) * 2.4f, smooth: 0.2f);
+            SahneKurucu.Malzeme("KorDamar", new Color(0.35f, 0.1f, 0.04f), emission: new Color(0.9f, 0.2f, 0.035f), smooth: 0.3f);
+            SahneKurucu.Malzeme("Kor", new Color(0.3f, 0.08f, 0.03f), emission: new Color(0.5f, 0.1f, 0.02f), smooth: 0.2f);
             SahneKurucu.Malzeme("KulIz", new Color(0.05f, 0.045f, 0.045f), smooth: 0.02f);
             SahneKurucu.Malzeme("Ahsap", new Color(0.36f, 0.26f, 0.17f), smooth: 0.08f);
             SahneKurucu.Malzeme("AhsapKoyu", new Color(0.18f, 0.13f, 0.1f), smooth: 0.05f);

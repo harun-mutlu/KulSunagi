@@ -26,6 +26,9 @@ namespace KulSunagi
         public static bool ImlecSerbest(bool basladi, bool bitti, bool duraklama, bool kartlar, bool dirilme)
             => !basladi || bitti || duraklama || kartlar || dirilme;
 
+        /// <summary>Giriş animasyonunda (iniş, tur, 3-2-1) fare ve klavye kamerayı çeviremez; BAŞLA! anında açılır.</summary>
+        public static bool GirdiAcik(bool girisOynuyor) => !girisOynuyor;
+
         public static float Yaw(float yaw, float delta) => Mathf.Repeat(yaw + delta, 360f);
 
         public static float Pitch(float pitch, float delta) => Mathf.Clamp(pitch + delta, MinPitch, MaxPitch);
@@ -168,18 +171,22 @@ namespace KulSunagi
             float dt = Time.deltaTime;
             if (dt > 0f)
             {
-                if (bak)
+                var run = RunManager.Instance;
+                if (KameraKurallari.GirdiAcik(run != null && run.IntroActive))
                 {
-                    var m = look.ReadValue<Vector2>();
-                    float sens = mouseSensitivity * GameSettings.MouseSens;
-                    yaw = KameraKurallari.Yaw(yaw, m.x * sens);
-                    pitch = KameraKurallari.Pitch(pitch, -m.y * sens);
-                }
-                yaw = KameraKurallari.Yaw(yaw, rotate.ReadValue<float>() * keyRotateSpeed * dt);
-                targetDistance = KameraKurallari.Zoom(targetDistance, zoom.ReadValue<float>());
-                if (reset.WasPressedThisFrame())
-                {
-                    yaw = 0f; pitch = KameraKurallari.DefaultPitch; targetDistance = KameraKurallari.DefaultDistance;
+                    if (bak)
+                    {
+                        var m = look.ReadValue<Vector2>();
+                        float sens = mouseSensitivity * GameSettings.MouseSens;
+                        yaw = KameraKurallari.Yaw(yaw, m.x * sens);
+                        pitch = KameraKurallari.Pitch(pitch, -m.y * sens);
+                    }
+                    yaw = KameraKurallari.Yaw(yaw, rotate.ReadValue<float>() * keyRotateSpeed * dt);
+                    targetDistance = KameraKurallari.Zoom(targetDistance, zoom.ReadValue<float>());
+                    if (reset.WasPressedThisFrame())
+                    {
+                        yaw = 0f; pitch = KameraKurallari.DefaultPitch; targetDistance = KameraKurallari.DefaultDistance;
+                    }
                 }
                 smoothYaw = KameraKurallari.DampAngle(smoothYaw, yaw, rotateSharpness, dt);
                 smoothPitch = KameraKurallari.Damp(smoothPitch, pitch, rotateSharpness, dt);

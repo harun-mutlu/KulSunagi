@@ -76,7 +76,13 @@ namespace KulSunagi
         public static float HealthMultiplier(float t) => BaseHealthMultiplier(t) * EndlessSurge(t);
 
         /// <summary>Ek dalgalanma olmadan can eğrisi (bossların ölçeği bunu kullanır; tek hedefte dalgalanma dövüşü uzatıyordu).</summary>
-        public static float BaseHealthMultiplier(float t)
+        public static float BaseHealthMultiplier(float t) => BossHealthCurve(t) * DengeKurallari.GecCan(t);
+
+        /// <summary>
+        /// Bossların ve ara bossların can eğrisi: geç oyun artışı (GecCan) yok. Onlar sabit SertCan (x2) alır;
+        /// GecCan da eklenince 20. dakikadaki ejderha eski canının x3,8'ine çıkıyordu.
+        /// </summary>
+        public static float BossHealthCurve(float t)
         {
             int s = Step(t);
             return 1f + 0.12f * s + 0.0045f * s * s;

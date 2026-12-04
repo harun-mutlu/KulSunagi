@@ -51,8 +51,9 @@ namespace KulSunagi.Tests
         {
             Assert.IsFalse(GirisKurallari.ClockRuns(true));
             Assert.IsTrue(GirisKurallari.ClockRuns(false));
-            Assert.IsFalse(GirisKurallari.CanSkip(0.1f), "seçimdeki tık atlatmasın");
-            Assert.IsTrue(GirisKurallari.CanSkip(0.3f));
+            Assert.IsFalse(GirisKurallari.ControlsOn(0.1f), "giriş atlanamaz");
+            Assert.IsFalse(GirisKurallari.ControlsOn(GirisKurallari.GoTime - 0.01f));
+            Assert.IsTrue(GirisKurallari.ControlsOn(GirisKurallari.GoTime));
         }
     }
 }

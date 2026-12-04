@@ -142,6 +142,8 @@ namespace KulSunagi
         void OnSpiritCaught(RuhLutfu _) => SpiritsCaught++;
         /// <summary>Koşu bitince kazanılan Kül (bitişte belli olur).</summary>
         public int KulEarned { get; private set; }
+        /// <summary>Biten koşunun geçmiş satırı (bitişte yazılır).</summary>
+        public GecmisKaydi SonKayit { get; private set; }
         /// <summary>Bu koşuda açılan başarımlar (bitişte belli olur).</summary>
         public IReadOnlyList<AchievementId> NewAchievements { get; private set; } = Array.Empty<AchievementId>();
         public int AchievementKul { get; private set; }
@@ -656,6 +658,12 @@ namespace KulSunagi
             AchievementKul = AchievementBook.TotalReward(fresh);
             KulBank.Shared.Add(KulEarned + AchievementKul);
             if (Mode == RunMode.Sonsuz && Elapsed > EndlessRecord) { NewRecord = EndlessRecord > 0f || Elapsed > 60f; EndlessRecord = Elapsed; }
+            SonKayit = new GecmisKaydi
+            {
+                zaman = DateTime.Now.Ticks, kahraman = Character, mod = Mode, zorluk = Difficulty, kazandi = won,
+                sure = Elapsed, seviye = Xp.Level, oldurme = Kills, kul = KulEarned + AchievementKul,
+            };
+            if (OtoOyuncu.Instance == null) KosuGecmisi.Kaydet(SonKayit);
             Time.timeScale = 0f;
             RunEnded?.Invoke(won);
         }

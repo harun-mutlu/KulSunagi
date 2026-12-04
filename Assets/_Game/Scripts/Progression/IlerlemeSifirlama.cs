@@ -4,7 +4,7 @@ using UnityEngine;
 namespace KulSunagi
 {
     /// <summary>
-    /// "Oyunu sıfırla": Kül, Kül geliştirmeleri, başarımlar, kahraman zaferleri ve Sonsuz rekoru silinir.
+    /// "Oyunu sıfırla": Kül, Kül geliştirmeleri, başarımlar, kahraman zaferleri, Sonsuz rekoru ve koşu geçmişi silinir.
     /// Ayarlar (ses, grafik, tuşlar, zorluk seçimi) kalır.
     /// </summary>
     public static class IlerlemeSifirlama
@@ -25,11 +25,14 @@ namespace KulSunagi
             store.Save();
         }
 
+        /// <summary>Sıfırlamada tamamen silinen metin/sayı kayıtları: Sonsuz rekoru ve koşu geçmişi.</summary>
+        public static readonly string[] SilinenAnahtarlar = { "SonsuzRekor", KosuGecmisi.Anahtar };
+
         /// <summary>Oyundaki kalıcı kayıtta sıfırlar.</summary>
         public static void OyundaSifirla()
         {
             Sifirla(new PlayerPrefsKulStore());
-            PlayerPrefs.DeleteKey("SonsuzRekor");
+            foreach (var k in SilinenAnahtarlar) PlayerPrefs.DeleteKey(k);
             PlayerPrefs.Save();
         }
 

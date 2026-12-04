@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace KulSunagi
 {
@@ -31,6 +31,13 @@ namespace KulSunagi
         }
 
         public static float HpMul(Zorluk z, float t) => Ramp(hp0, hp15, z, t);
+
+        /// <summary>Boss ve ara boss canı zorluğa göre (Harun 2026-12-04): Kâbus tam, aşağı doğru kademeli. Genel can çarpanını almazlar.</summary>
+        static readonly float[] bossCan = { 0.40f, 0.55f, 0.75f, 1.00f };
+        public static float BossCanMul(Zorluk z) => bossCan[I(z)];
+
+        /// <summary>Doğan düşmana uygulanan genel zorluk canı; büyük bosslar almaz (onların çarpanı BossCanMul).</summary>
+        public static float DusmanCanMul(EnemyKind k, Zorluk z, float t) => EnemyRules.IsBoss(k) ? 1f : HpMul(z, t);
         /// <summary>Doğum hızı ve canlı sınırı çarpanı.</summary>
         public static float SpawnMul(Zorluk z, float t) => Ramp(spawn0, spawn15, z, t);
         /// <summary>Elitler arası süre çarpanı (küçük = sık).</summary>

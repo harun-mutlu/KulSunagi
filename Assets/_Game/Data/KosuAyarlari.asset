@@ -24,7 +24,7 @@ MonoBehaviour:
   exploderPrefab: {fileID: 895632162786872864, guid: 47ffc5d446d20ed41b6f772085529866, type: 3}
   shieldPrefab: {fileID: 1164515564502748790, guid: edfd2529d99724948857721cdc581211, type: 3}
   archerPrefab: {fileID: 3075766291619218769, guid: 730fb1425bc40b14b83a37c69368cbfc, type: 3}
-  dragonPrefab: {fileID: 4091570700141704895, guid: 8c516db7040253a4c8a0f2863dd47f01, type: 3}
+  dragonPrefab: {fileID: 7598951950027516261, guid: 8c516db7040253a4c8a0f2863dd47f01, type: 3}
   knightPrefab: {fileID: 3376297513001880176, guid: 136c655e06d36c6408c91786883d0db9, type: 3}
   houndPrefab: {fileID: 8137247323870110980, guid: b750cebc6af23fa4a93159c8d156199e, type: 3}
   magmaSlimePrefab: {fileID: 5885019001057529279, guid: a7fb5f5056e01be498670e69e213839c, type: 3}

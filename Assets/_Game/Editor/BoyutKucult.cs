@@ -14,7 +14,7 @@ namespace KulSunagi.Editor
     public static class BoyutKucult
     {
         /// <summary>Ejderhada oyunun kullandığı animasyonlar (SahneKurucuDusman); öbürleri (sinematikler) çıkarılır.</summary>
-        static readonly string[] EjderhaKliplari = { "Qishilong_walk", "Qishilong_stand", "Qishilong_fly2", "Qishilong_attack01", "Qishilong_die" };
+        static readonly string[] EjderhaKliplari = { "Walk", "Run", "Idle_Stand", "Fly", "Saldiri", "Olum" };
 
         public static string Uygula()
         {

@@ -1,8 +1,8 @@
-using System;
+﻿using System;
 
 namespace KulSunagi
 {
-    /// <summary>Tecrübe ve seviye takibi. İlk seviye 5 tecrübe ister, sonraki her seviye öncekinin 1.22 katı + 3.</summary>
+    /// <summary>Tecrübe ve seviye takibi. İlk seviye 5 tecrübe ister, sonraki her seviye öncekinin 1.22 katı + 3 (15. seviyeden sonra 1.3 katı + 6).</summary>
     public sealed class XpProgression
     {
         public const int FirstRequirement = 5;
@@ -12,8 +12,7 @@ namespace KulSunagi
         public int XpToNext { get; private set; } = FirstRequirement;
         public float Fraction => (float)Xp / XpToNext;
 
-        public static int NextRequirement(int current) =>
-            (int)Math.Round(current * 1.22 + 3, MidpointRounding.AwayFromZero);
+        public static int NextRequirement(int current, int level = 1) => DengeKurallari.SonrakiIstek(current, level);
 
         /// <summary>Tecrübe ekler, kaç seviye atlandığını döndürür.</summary>
         public int Add(int amount)
@@ -26,7 +25,7 @@ namespace KulSunagi
                 Xp -= XpToNext;
                 Level++;
                 gained++;
-                XpToNext = NextRequirement(XpToNext);
+                XpToNext = NextRequirement(XpToNext, Level);
             }
             return gained;
         }

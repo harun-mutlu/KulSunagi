@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -566,6 +566,17 @@ namespace KulSunagi
                     vx *= cu; vz *= cu;
                 }
 
+                // Geç oyun: bazı sıradan moblar yakına gelince oyuncuya atılır (dönen silah duvarını aşsın)
+                if (DengeKurallari.Atilabilir(run.Elapsed, e.champion || EnemyRules.IsElite(e.kind) || EnemyRules.IsBoss(e.kind), e.GetInstanceID()))
+                {
+                    if (run.Elapsed >= e.atilmaBitis && DengeKurallari.AtilmaBaslar(d, run.Elapsed, e.atilmaHazir))
+                    {
+                        e.atilmaBitis = run.Elapsed + DengeKurallari.AtilmaSure;
+                        e.atilmaHazir = run.Elapsed + DengeKurallari.AtilmaBekleme;
+                    }
+                    if (run.Elapsed < e.atilmaBitis) { vx *= DengeKurallari.AtilmaHiz; vz *= DengeKurallari.AtilmaHiz; }
+                }
+
                 if (e.slow > 0f)
 
                 {
@@ -860,7 +871,8 @@ namespace KulSunagi
             var type = Types[(int)kind];
             float hpMul = SpawnSchedule.HealthMultiplier(run.Elapsed);
             e.transform.SetPositionAndRotation(EnemyRules.IsBoss(kind) ? pos : Zemin.Yere(pos), Quaternion.identity);
-            e.hp = e.maxHp = type.hp * (EnemyRules.IsBoss(kind) ? 1f : hpMul) * ZorlukKurallari.HpMul(run.Difficulty, run.Elapsed);
+            e.hp = e.maxHp = type.hp * (EnemyRules.IsBoss(kind) ? 1f : hpMul) * ZorlukKurallari.DusmanCanMul(kind, run.Difficulty, run.Elapsed)
+                * (EnemyRules.IsElite(kind) ? DengeKurallari.SertCan : 1f);
             e.speed = type.speed;
             e.fallV = 0f;
             e.damage = type.damage * (EnemyRules.IsBoss(kind) ? 1f : SpawnSchedule.DamageMultiplier(run.Elapsed));
@@ -883,6 +895,7 @@ namespace KulSunagi
             e.nextContact = 0f;
             e.fuse = 0f;
             e.slow = 0f;
+            e.atilmaBitis = e.atilmaHazir = 0f;
             e.affixTimer = EnemyRules.KorYagmuru.FirstDelay;
             e.rainTimer = EnemyRules.KorYagmuru.FirstDelay;
             e.charge = 0f;

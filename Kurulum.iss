@@ -5,7 +5,7 @@
 ; (yoksa Microsoft'tan indirip kurar).
 
 #define Ad "Kül Sunağı"
-#define Surum "0.1.0"
+#define Surum "0.2.0"
 #define Exe "KulSunagi.exe"
 
 [Setup]

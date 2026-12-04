@@ -17,6 +17,7 @@ namespace KulSunagi
             public Func<string> value;
             public Action<int> change;   // ←→ ile değişen satır
             public Action activate;      // Enter / tıklama
+            public bool repeat;          // ←→ basılı tutulunca tekrarlar
             public Image bg;
             public Text label, valueText;
         }
@@ -34,12 +35,14 @@ namespace KulSunagi
         List<Row> rows;
         int focus, closedFrame = -10, listenFrame;
         Eylem? listening;
-        float statusUntil;
+        float statusUntil, holdStart, nextRepeat;
 
         public bool IsOpen => root.activeSelf;
         /// <summary>Panel açıkken ya da bu karede kapandıysa Esc/P başka yerde işlenmesin.</summary>
         public bool BlocksInput => IsOpen || Time.frameCount - closedFrame <= 1;
         public event Action Closed;
+        /// <summary>"Emeği geçenler" satırı (GameUI bağlar).</summary>
+        public Action OpenCredits;
 
         public SettingsPanel(Transform parent)
         {
@@ -61,7 +64,8 @@ namespace KulSunagi
             Add("Ana ses", () => Pct(GameSettings.MasterVolume), d => GameSettings.MasterVolume = GameSettings.StepVolume(GameSettings.MasterVolume, d));
             Add("Müzik", () => Pct(GameSettings.MusicVolume), d => GameSettings.MusicVolume = GameSettings.StepVolume(GameSettings.MusicVolume, d));
             Add("Efekt sesleri", () => Pct(GameSettings.SfxVolume), d => GameSettings.SfxVolume = GameSettings.StepVolume(GameSettings.SfxVolume, d));
-            Add("Fare hassasiyeti", () => $"%{Mathf.RoundToInt(GameSettings.MouseSens * 100f)}", d => GameSettings.MouseSens = GameSettings.StepMouseSens(GameSettings.MouseSens, d));
+            Add("Fare hassasiyeti", () => GameSettings.SensLabel(GameSettings.MouseSens), d => GameSettings.MouseSens = GameSettings.StepMouseSens(GameSettings.MouseSens, d, HeldFor));
+            rows[rows.Count - 1].repeat = true;
             Add("Ekran sarsıntısı", () => GameSettings.ShakeNames[GameSettings.Shake], d => GameSettings.Shake = GameSettings.Cycle(GameSettings.Shake, 3, d));
             Add("Hasar sayıları", () => OnOff(GameSettings.DamageNumbers), d => GameSettings.DamageNumbers = !GameSettings.DamageNumbers);
             Add("Mini harita", () => OnOff(GameSettings.Minimap), d => GameSettings.Minimap = !GameSettings.Minimap);
@@ -71,6 +75,7 @@ namespace KulSunagi
             Add("Dikey eşitleme", () => OnOff(GameSettings.VSync), d => GameSettings.VSync = !GameSettings.VSync);
             Add("FPS göstergesi", () => OnOff(GameSettings.ShowFps), d => GameSettings.ShowFps = !GameSettings.ShowFps);
             AddLink("Kontroller", () => ">", () => ShowPage(tuslar));
+            AddLink("Emeği geçenler", () => ">", () => OpenCredits?.Invoke());
             AddLink("Oyunu sıfırla", () => ">", OnayAc);
 
             rows = tuslar;
@@ -118,7 +123,7 @@ namespace KulSunagi
             img.color = new Color(0.08f, 0.06f, 0.07f, 1f);
             UiFactory.Image("UstCizgi", k, new Color(1f, 0.3f, 0.25f), new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -4), Vector2.zero);
             UiFactory.Title("Baslik", k, "OYUNU SIFIRLA", 40, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -84), new Vector2(0, -20)).color = new Color(1f, 0.4f, 0.32f);
-            UiFactory.Text("Aciklama", k, "Bütün Kül, Kül geliştirmeleri, başarımlar ve rekorlar silinecek.\nBu geri alınamaz. Ayarların kalır.", 22, TextAnchor.MiddleCenter,
+            UiFactory.Text("Aciklama", k, "Bütün Kül, Kül geliştirmeleri, başarımlar, rekorlar ve oyun geçmişi silinecek.\nBu geri alınamaz. Ayarların kalır.", 22, TextAnchor.MiddleCenter,
                 new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 110), new Vector2(-30, -90), FontStyle.Normal).color = new Color(0.9f, 0.9f, 0.94f);
             var hayir = UiFactory.Button("Vazgec", k, "Vazgeç", 26, new Color(0.3f, 0.32f, 0.4f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-290, 30), new Vector2(-30, 86));
             hayir.GetComponentInChildren<Text>().color = Color.white;
@@ -167,6 +172,9 @@ namespace KulSunagi
             act.Enable();
             return act;
         }
+
+        /// <summary>←→ ne kadar süredir basılı (basılı değilse 0).</summary>
+        float HeldFor => left.IsPressed() || right.IsPressed() ? Time.unscaledTime - holdStart : 0f;
 
         Transform Page => rows == genel ? genelPage.transform : tusPage.transform;
 
@@ -330,8 +338,14 @@ namespace KulSunagi
                 if (back.WasPressedThisFrame()) { Back(); return; }
                 if (up.WasPressedThisFrame()) { focus = (focus + rows.Count - 1) % rows.Count; GameAudio.Play("ui_hover", 0.4f, 0.03f); }
                 if (down.WasPressedThisFrame()) { focus = (focus + 1) % rows.Count; GameAudio.Play("ui_hover", 0.4f, 0.03f); }
+                if (left.WasPressedThisFrame() || right.WasPressedThisFrame()) { holdStart = Time.unscaledTime; nextRepeat = holdStart + 0.4f; }
                 if (left.WasPressedThisFrame()) Change(-1);
                 if (right.WasPressedThisFrame()) Change(1);
+                if (rows[focus].repeat && (left.IsPressed() || right.IsPressed()) && Time.unscaledTime >= nextRepeat)
+                {
+                    nextRepeat = Time.unscaledTime + 0.06f;
+                    Change(right.IsPressed() ? 1 : -1);
+                }
                 if (confirm.WasPressedThisFrame() && rows[focus].activate != null) Activate();
             }
             if (status.text.Length > 0 && Time.unscaledTime > statusUntil) status.text = "";

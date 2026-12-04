@@ -147,6 +147,14 @@ namespace KulSunagi
             _ => new Color(0.69f, 0.49f, 1f),
         };
 
+        /// <summary>Kapalı/kullanılmış sunak: rengi çoğu griye çekilmiş, koyu ve yarı saydam; açık olanla karışmaz.</summary>
+        public static Color SonukRenk(Color c)
+        {
+            float g = (c.r + c.g + c.b) / 3f;
+            var k = Color.Lerp(new Color(g, g, g), c, 0.35f) * 0.42f;
+            return new Color(k.r, k.g, k.b, 0.7f);
+        }
+
         /// <summary>Etkin haritanın altlığını üretir (portal geçişinde harita değişince yeniden).</summary>
         void AltligiYenile()
         {
@@ -182,8 +190,8 @@ namespace KulSunagi
             {
                 var c = AltarColor(a.type);
                 bool sonuk = a.Used || !a.IsAwake;
-                if (sonuk) c = new Color(c.r * 0.62f, c.g * 0.62f, c.b * 0.62f, 0.9f);
-                Rozet(a.transform.position, c, sonuk ? 21f : 25f, AltarIkonu(a.type));
+                if (sonuk) c = SonukRenk(c);
+                Rozet(a.transform.position, c, sonuk ? 19f : 25f, AltarIkonu(a.type));
             }
             if (ChestManager.Instance)
             {
@@ -191,8 +199,8 @@ namespace KulSunagi
                 foreach (var p in chests) Rozet(p, ChestCol * pulse + new Color(0, 0, 0, 1f), 23f, MinimapIkonlari.Sandik);
             }
             var rd = RegionDirector.Instance;
-            if (rd != null && rd.PortalOpen) Place(rd.PortalPosition, RegionInfo.Palette(rd.NextRegion).accent * pulse + new Color(0, 0, 0, 1f), 20f);
-            if (rd != null && rd.Spirit.Active) Place(rd.Spirit.Position, new Color(0.6f, 0.95f, 1f) * pulse + new Color(0, 0, 0, 1f), 14f);
+            if (rd != null && rd.PortalOpen) Rozet(rd.PortalPosition, RegionInfo.Palette(rd.NextRegion).accent * (0.8f + 0.2f * pulse) + new Color(0, 0, 0, 1f), 27f, MinimapIkonlari.Girdap);
+            if (rd != null && rd.Spirit.Active) Place(rd.Spirit.Position, KayipRuh.Glow * pulse + new Color(0, 0, 0, 1f), 14f);
             var tc = EvrimTuccari.Instance;
             if (tc != null && tc.Burada) Rozet(tc.Konum, new Color(0.95f, 0.93f, 0.88f) * (0.85f + 0.15f * pulse) + new Color(0, 0, 0, 1f), 26f, MinimapIkonlari.Terazi);
             int e = 0;
@@ -203,9 +211,10 @@ namespace KulSunagi
                 {
                     if (EnemyRules.IsBoss(en.kind) || en.champion)
                     {
-                        // Boss ve ara boss: büyük, nabız gibi atan kırmızı daire, beyaz halkalı
-                        isaretler.Add(new NoktaKatmani.Nokta { p = MapPos(en.pos), boy = 36f * pulse, renk = new Color(1f, 1f, 1f, 0.85f) });
-                        Place(en.pos, BossCol, 24f * pulse);
+                        // Boss ve ara boss: kırmızı kurukafa rozeti, nabız gibi atan beyaz hale (ara boss biraz küçük)
+                        float b = EnemyRules.IsBoss(en.kind) ? 30f : 24f;
+                        isaretler.Add(new NoktaKatmani.Nokta { p = MapPos(en.pos), boy = (b + 10f) * pulse, renk = new Color(1f, 1f, 1f, 0.75f) });
+                        Rozet(en.pos, BossCol, b, MinimapIkonlari.Kafatasi);
                         continue;
                     }
                     if (EnemyRules.IsElite(en.kind)) { Place(en.pos, EliteCol, 13f); continue; }

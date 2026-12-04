@@ -232,6 +232,8 @@ namespace KulSunagi
             if (!run.IsChoosing && !run.IsPaused && !transitioning && Mathf.Approximately(Time.timeScale, 1f))
                 Time.timeScale = speedUp;
 
+            // Giriş animasyonunda (iniş, 3-2-1) oyuncu yürüyemez: yönlendirme ve takılma sayacı bekler
+            if (run.IntroActive) { stuckShort = 0f; stillFor = 0f; return; }
             if (Time.deltaTime > 0f) Steer(run);
         }
 
@@ -334,9 +336,18 @@ namespace KulSunagi
                 }
             }
             var region = RegionDirector.Instance;
+            // Kayıp Ruh: yakındaysa ve can yerindeyse kovala (lütuf verir); sunaktan önce
+            if (region != null && region.Spirit.Active && run.PlayerHealth.Fraction > 0.3f)
+            {
+                var sp = region.Spirit.Position;
+                float d = Vector3.Distance(pos, new Vector3(sp.x, 0f, sp.z));
+                if (d < 35f && (goal == null || d < Vector3.Distance(pos, new Vector3(goal.Value.x, 0f, goal.Value.z)))) { goal = sp; goalStop = 0f; }
+            }
             var boss = BossDirector.Instance;
             bool bossFight = boss != null && boss.IsFighting;
             if (goal == null && region != null && region.PortalOpen && !bossFight) { goal = region.PortalPosition; goalStop = 0f; }
+            // Hedef lav nehrinin öbür yanındaysa önce köprüye git
+            if (goal.HasValue) goal = KopruUzerinden(pos, goal.Value);
 
             Vector3 move = Vector3.zero;
             if (goal.HasValue)
@@ -370,7 +381,13 @@ namespace KulSunagi
 
             if (move.sqrMagnitude < 0.0004f) move = new Vector3(Mathf.Cos(Time.time * 0.3f), 0f, Mathf.Sin(Time.time * 0.3f)) * 0.5f;
 
-            // Sıkıştıysa (engelin arkasındaki hedef) bir süre yana kay
+            // Lavın içindeysek önce en yakın kıyıya çık
+            if (Zemin.LavdaMi(pos.x, pos.z) && LavdanCikis(pos, out var kiyi)) move = kiyi * 3f + flee * 0.3f;
+
+            // Arazi: tırmanılamayan yamaç, uçurum duvarı, lav ve engeller (kaya, mezar, ağaç) yolu kesiyorsa açık yöne dön
+            move = YolBul(pos, move);
+
+            // Sıkıştıysa (engelin arkasındaki hedef) bir süre yana kay, kenara takıldıysa zıpla
             if (Time.time < unstickUntil) move = unstickDir;
             else if (stuckShort > 0.8f)
             {
@@ -380,6 +397,17 @@ namespace KulSunagi
                 stuckShort = 0f;
                 unsticks++;
                 move = unstickDir;
+                pc.BotJump = true;
+            }
+
+            // Ayaz Rüzgârı itiyorsa itmeyi telafi et (insan oyuncu da rüzgâra karşı yönünü düzeltir)
+            var push = pc.ExternalPush;
+            push.y = 0f;
+            float spd = Mathf.Max(1f, run.MoveSpeedNow);
+            if (push.sqrMagnitude > 0.01f && move.sqrMagnitude > 0.0004f)
+            {
+                var want = move.normalized * spd - push;
+                if (want.sqrMagnitude > 0.01f) move = want;
             }
             pc.BotWorldDir = move.normalized;
 
@@ -437,6 +465,105 @@ namespace KulSunagi
             hazardDashed.Add(hazard);
             // Beceri düşükse bazen geç kalır
             if (UnityEngine.Random.value > (1f - skill) * 0.6f) { pc.BotDash = true; hazardDashes++; dashes++; }
+        }
+
+        // ================= Arazi =================
+
+        static readonly float[] YolAcilari = { 0f, 25f, -25f, 50f, -50f, 75f, -75f, 100f, -100f, 135f, -135f, 180f };
+
+        /// <summary>İstenen yön yürünemezse ona en yakın yürünebilir yönü seçer, sonra önündeki engelin teğetinden dolanır. Büyüklük korunur.</summary>
+        Vector3 YolBul(Vector3 pos, Vector3 move)
+        {
+            float mag = move.magnitude;
+            if (mag < 1e-3f) return move;
+            var dir = AcikYon(pos, move / mag, orbitSign);
+            var k = Engeller.Kacin(new Vector2(pos.x, pos.z), new Vector2(dir.x, dir.z), 0.6f);
+            return new Vector3(k.x, 0f, k.y) * mag;
+        }
+
+        /// <summary>dir'e en yakın yürünebilir yön (hiçbiri değilse dir). sign: eşit seçeneklerde önce hangi yana dönülecek.</summary>
+        public static Vector3 AcikYon(Vector3 pos, Vector3 dir, float sign = 1f)
+        {
+            foreach (float a in YolAcilari)
+            {
+                var d = Quaternion.Euler(0f, a * sign, 0f) * dir;
+                if (Yurunur(pos, d)) return d;
+            }
+            return dir;
+        }
+
+        /// <summary>pos'tan d yönünde 3 m yürünebilir mi: 45°'den dik yokuş (oyuncunun eğim sınırı), lav ya da harita sınırı yok.</summary>
+        public static bool Yurunur(Vector3 pos, Vector3 d)
+        {
+            bool lavda = Zemin.LavdaMi(pos.x, pos.z);
+            float h0 = Zemin.Yukseklik(pos.x, pos.z);
+            float sinir = RunConfig.ArenaRadius - 2f;
+            for (int s = 1; s <= 3; s++)
+            {
+                var q = pos + d * s;
+                if (q.x * q.x + q.z * q.z > sinir * sinir) return false;
+                float h = Zemin.Yukseklik(q.x, q.z);
+                if (h - h0 > 1.15f) return false;
+                if (!lavda && Zemin.LavdaMi(q.x, q.z)) return false;
+                h0 = h;
+            }
+            return true;
+        }
+
+        /// <summary>Lavın içinden en yakın kıyıya yön.</summary>
+        public static bool LavdanCikis(Vector3 pos, out Vector3 yon)
+        {
+            for (float r = 1f; r <= 12f; r += 1f)
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * Mathf.PI / 8f;
+                    var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    var q = pos + d * r;
+                    if (!Zemin.LavdaMi(q.x, q.z)) { yon = d; return true; }
+                }
+            yon = Vector3.zero;
+            return false;
+        }
+
+        /// <summary>pos'tan hedefe düz yol lav nehrini kesiyorsa ara hedef olarak en uygun köprünün bu ya da öbür başını verir; kesmiyorsa hedefi.</summary>
+        public static Vector3 KopruUzerinden(Vector3 pos, Vector3 hedef)
+        {
+            var H = Zemin.Harita;
+            if (!H.lav || H.kopruler.Length == 0 || !LavKeser(pos, hedef)) return hedef;
+            var p = new Vector2(pos.x, pos.z);
+            var g = new Vector2(hedef.x, hedef.z);
+            float best = float.MaxValue;
+            Vector3 ara = hedef;
+            for (int i = 0; i < H.kopruler.Length; i++)
+            {
+                H.Kopru(i, out var orta, out var dy);
+                var n = new Vector2(-dy.y, dy.x);
+                float yanP = Vector2.Dot(p - orta, n), yanG = Vector2.Dot(g - orta, n);
+                if (Mathf.Sign(yanP) == Mathf.Sign(yanG)) continue;     // bu köprü iki yakayı birleştirmiyor
+                float uzun = H.dereGen * 0.9f;
+                var bas = orta + n * Mathf.Sign(yanP) * uzun;
+                var son = orta - n * Mathf.Sign(yanP) * uzun;
+                bool ustunde = Mathf.Abs(yanP) < uzun && Mathf.Abs(Vector2.Dot(p - orta, dy)) < H.kopruGen * 0.5f;
+                float maliyet = (ustunde ? 0f : (p - bas).magnitude) + (bas - son).magnitude + (son - g).magnitude;
+                if (maliyet >= best) continue;
+                best = maliyet;
+                var q = ustunde || (p - bas).magnitude < 2.5f ? son : bas;
+                ara = new Vector3(q.x, 0f, q.y);
+            }
+            return ara;
+        }
+
+        /// <summary>pos→hedef doğrusu üstünde lav var mı (2 m'de bir bakar).</summary>
+        public static bool LavKeser(Vector3 a, Vector3 b)
+        {
+            var d = new Vector3(b.x - a.x, 0f, b.z - a.z);
+            float L = d.magnitude;
+            for (float s = 1f; s < L; s += 2f)
+            {
+                var q = a + d * (s / L);
+                if (Zemin.LavdaMi(q.x, q.z)) return true;
+            }
+            return false;
         }
 
         // ================= İzleme =================

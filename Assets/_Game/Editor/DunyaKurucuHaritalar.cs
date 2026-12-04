@@ -454,8 +454,77 @@ namespace KulSunagi.Editor
             // Uzakta yanardağ (oynanış alanının dışında, kuzeyde)
             var y = (GameObject)PrefabUtility.InstantiatePrefab(Model("LS_Yanardag"));
             y.transform.SetParent(world, false);
-            y.transform.position = new Vector3(0f, -4f, 430f);
+            YanardagYerlestir(y.transform);
+        }
+
+        /// <summary>
+        /// Lav yüzeyi: arazinin yanma derinliğinde (Zemin.LavdaMi sınırı); görünen lav ile yakan bölge aynı yer olur.
+        /// Kıyıda arazinin altında kalır.
+        /// </summary>
+        static float LavYuzeyi(float x, float z) => Zemin.Taban(x, z) - Zemin.Harita.dereDerinlik * 0.45f - 0.05f;
+
+        static Material LavAkisMalzemesi()
+        {
+            string yol = $"{Data}/Materials/LavAkis.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(yol);
+            if (m == null)
+            {
+                m = new Material(Resources.Load<Shader>("LavAkisi")) { name = "LavAkis" };
+                AssetDatabase.CreateAsset(m, yol);
+            }
+            m.SetFloat("_Genislik", Zemin.Harita.dereGen / 8f);
+            return m;
+        }
+
+        /// <summary>
+        /// Yanardağ: kuzey kenarda, iki lav nehrinin doğduğu yerde, haritanın içine taşan büyük bir simge.
+        /// (Eskiden 430 m uzaktaydı; aşağı bakan oyun kamerası, uzak kırpma ve sis yüzünden hiç görünmüyordu.)
+        /// </summary>
+        static void YanardagYerlestir(Transform y)
+        {
+            y.localScale = Vector3.one;
+            y.rotation = Quaternion.identity;
+            var b = new Bounds(); bool ilk = true;
+            foreach (var r in y.GetComponentsInChildren<Renderer>())
+                if (r is MeshRenderer) { if (ilk) { b = r.bounds; ilk = false; } else b.Encapsulate(r.bounds); }
+            float olcek = 160f / Mathf.Max(1f, Mathf.Max(b.size.x, b.size.z));
+            y.localScale = new Vector3(olcek, olcek * 1.5f, olcek);
+            var p = new Vector2(15f, RunConfig.ArenaRadius + 30f);
+            y.position = new Vector3(p.x, Zemin.Taban(p.x, p.y) - 3f, p.y);
             y.name = "Yanardag";
+            foreach (var c in y.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            KutuCarpistirici(y.gameObject);
+            if (y.GetComponent<EngelKaydi>() == null) y.gameObject.AddComponent<EngelKaydi>();
+        }
+
+        /// <summary>Açık sahnedeki Lav Sunağı'nın lav nehirlerini ve yanardağını yeniden kurar (bütün haritayı baştan kurmadan).</summary>
+        public static string LavNehirleriniYenile()
+        {
+            var world = GameObject.Find(SahneKurucu.KokAdi(RegionId.LavSunagi));
+            if (world == null)
+            {
+                foreach (var k in Object.FindObjectsByType<HaritaKoku>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    if (k.bolge == RegionId.LavSunagi) world = k.gameObject;
+            }
+            if (world == null) return "Lav Sunağı kökü bulunamadı (oyun sahnesi açık mı?)";
+            var eski = Zemin.Harita;
+            Zemin.Harita = HaritaVerisi.LavSunagi;
+            try
+            {
+                int silinen = 0;
+                for (int i = world.transform.childCount - 1; i >= 0; i--)
+                {
+                    var c = world.transform.GetChild(i);
+                    if (c.name == "LavNehri") { Object.DestroyImmediate(c.gameObject); silinen++; }
+                    else if (c.name == "Yanardag") YanardagYerlestir(c);
+                }
+                LavNehirleri(world.transform);
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(world.scene);
+                UnityEditor.SceneManagement.EditorSceneManager.SaveScene(world.scene);
+                AssetDatabase.SaveAssets();
+                return $"lav nehirleri yenilendi (silinen {silinen}), yanardağ taşındı, sahne kaydedildi";
+            }
+            finally { Zemin.Harita = eski; }
         }
 
         /// <summary>Lav nehirleri: dere yatağını dolduran parlayan şerit (kıyıda arazinin altında kalır), aralıklı ışıklar.</summary>
@@ -474,19 +543,24 @@ namespace KulSunagi.Editor
                 }
                 var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
                 float yari = H.dereGen * 0.5f, u = 0f;
+                const int En = 7;   // enine köşe sayısı: eğimli yerde lav her noktada yatağı izler (yoksa kıyı lavın üstüne çıkıyordu)
                 for (int i = 0; i < orta.Count; i++)
                 {
                     var t = (orta[Mathf.Min(i + 1, orta.Count - 1)] - orta[Mathf.Max(i - 1, 0)]).normalized;
                     var n = new Vector2(-t.y, t.x);
-                    float yy = Zemin.Taban(orta[i].x, orta[i].y) - H.dereDerinlik + 0.75f;
                     if (i > 0) u += Vector2.Distance(orta[i - 1], orta[i]);
-                    var a = orta[i] - n * yari; var b = orta[i] + n * yari;
-                    v.Add(new Vector3(a.x, yy, a.y)); v.Add(new Vector3(b.x, yy, b.y));
-                    uv.Add(new Vector2(0f, u / 8f)); uv.Add(new Vector2(H.dereGen / 8f, u / 8f));
+                    for (int k = 0; k < En; k++)
+                    {
+                        float f = k / (float)(En - 1);
+                        var q = orta[i] + n * Mathf.Lerp(-yari, yari, f);
+                        v.Add(new Vector3(q.x, LavYuzeyi(q.x, q.y), q.y));
+                        uv.Add(new Vector2(f * H.dereGen / 8f, u / 8f));
+                    }
                     if (i > 0)
                     {
-                        int o = (i - 1) * 2;
-                        tri.AddRange(new[] { o, o + 1, o + 2, o + 1, o + 3, o + 2 });   // üstten bakınca saat yönü (ön yüz yukarı)
+                        int o = (i - 1) * En;
+                        for (int k = 0; k < En - 1; k++)
+                            tri.AddRange(new[] { o + k, o + k + 1, o + En + k, o + k + 1, o + En + k + 1, o + En + k });   // üstten bakınca saat yönü (ön yüz yukarı)
                     }
                 }
                 var mesh = new Mesh { name = $"LavNehri_{d}" };
@@ -499,7 +573,7 @@ namespace KulSunagi.Editor
                 go.transform.SetParent(world, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = go.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = M("Lav");
+                mr.sharedMaterial = LavAkisMalzemesi();
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
                 // Işıklar: yaklaşık 70 m'de bir, oynanış alanında

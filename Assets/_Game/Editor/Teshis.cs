@@ -41,6 +41,28 @@ namespace KulSunagi.Editor
             return sb.ToString();
         }
 
+        public static string SesSayacSifirla() { GameAudio.ResetStats(); return "sıfırlandı"; }
+        public static string SesSayacRapor() =>
+            $"tepe ses {GameAudio.PeakVoices}, tepe toplam düzey {GameAudio.PeakSum:F2}, kesilen {GameAudio.Steals}, çalınan {GameAudio.Played}; sürüm kazancı {GameAudio.Instance?.GainSummary()}";
+
+        /// <summary>Her klibin tepe ve RMS düzeyi (dBFS).</summary>
+        public static string SesKlipTepe()
+        {
+            var sb = new StringBuilder();
+            foreach (var g in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/_Game/Resources/Ses" }))
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g));
+                if (clip.loadType == AudioClipLoadType.Streaming) { sb.Append(clip.name).Append(" akış | "); continue; }
+                var d = new float[clip.samples * clip.channels];
+                if (!clip.GetData(d, 0)) { sb.Append(clip.name).Append(" ? | "); continue; }
+                float pk = 0f; double sq = 0;
+                foreach (var x in d) { float a = Mathf.Abs(x); if (a > pk) pk = a; sq += x * x; }
+                float rms = (float)System.Math.Sqrt(sq / Mathf.Max(1, d.Length));
+                sb.Append(clip.name).Append($" tepe {20f * Mathf.Log10(pk + 1e-9f):F1} rms {20f * Mathf.Log10(rms + 1e-9f):F1} | ");
+            }
+            return sb.ToString();
+        }
+
         /// <summary>Play modunda: ses sisteminin durumu.</summary>
         public static string SesDurumu()
         {
@@ -255,11 +277,10 @@ namespace KulSunagi.Editor
             var gm = GemManager.Instance;
             if (gm != null)
             {
-                var f = typeof(GemManager).GetField("live", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                var list = (System.Collections.IList)f.GetValue(gm);
-                var ts = new System.Collections.Generic.List<Transform>();
-                foreach (var g in list) ts.Add((Transform)g.GetType().GetField("t").GetValue(g));
-                Olc("kristal", ts, 0.35f, 0.15f);
+                var gp = new System.Collections.Generic.List<Vector3>();
+                gm.Positions(gp);
+                int bad = gp.Count(p => Mathf.Abs(p.y - 0.35f - Zemin.Yukseklik(p.x, p.z)) > 0.15f);
+                sb.Append($"kristal: {gp.Count} adet, tolerans dışı {bad}\n");
             }
             if (ChestManager.Instance != null)
             {
@@ -351,6 +372,29 @@ namespace KulSunagi.Editor
                 n++;
             }
             return string.Join(" | ", l);
+        }
+
+        /// <summary>Tam tepeden bütün arena (lav nehirleri ve köprüler denetimi için; Temp/kul_tepeden.png).</summary>
+        public static string Tepeden() => Goruntu(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kul_tepeden.png"),
+            new Vector3(0f, RunConfig.ArenaRadius * 2.3f, 0f), Quaternion.Euler(90f, 0f, 0f), 1400, 1400, 60f);
+
+        /// <summary>Oyuncunun önüne 260 küçük ve 12 büyük kristal saçar (küme birleşmesini görmek için).</summary>
+        public static string KristalSac()
+        {
+            var gm = GemManager.Instance; var run = RunManager.Instance;
+            if (gm == null || run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position + Vector3.forward * 14f;
+            for (int i = 0; i < 260; i++) { var o = Random.insideUnitCircle * 9f; gm.Drop(p + new Vector3(o.x, 0f, o.y), 1 + i % 3); }
+            for (int i = 0; i < 12; i++) { var o = Random.insideUnitCircle * 9f; gm.Drop(p + new Vector3(o.x, 0f, o.y), 6); }
+            return $"kristal sayısı {gm.Count}";
+        }
+
+        /// <summary>Oyun kamerasının o anki görüntüsü (Temp/kul_oyun.png, küçük).</summary>
+        public static string OyunBakisi()
+        {
+            var c = Camera.main;
+            if (c == null) return "kamera yok";
+            return Goruntu(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kul_oyun.png"), c.transform.position, c.transform.rotation, 960, 540, c.fieldOfView);
         }
 
         public static string KusBakisi() => KusBakisiKaydet(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kul_kusbakisi.png"));
@@ -692,7 +736,7 @@ namespace KulSunagi.Editor
 
         static void SetProp(object o, string name, object v) => o.GetType().GetProperty(name).SetValue(o, v);
 
-        static object Giris()
+        internal static object Giris()
         {
             var ui = Object.FindFirstObjectByType<GameUI>();
             return ui == null ? null : typeof(GameUI).GetField("giris", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
@@ -943,6 +987,105 @@ namespace KulSunagi.Editor
             return "kaydedildi " + outPath;
         }
 
+        /// <summary>Prefabı sınırlarına sığdırıp yandan ve tepeden çeker; animasyon karesi (klip adı, 0-1) verilebilir.</summary>
+        public static string SigdirResim(string prefabPath, string outPath, float yaw, bool top, string clip = null, float t = 0f)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (prefab == null) return "prefab yok";
+            var at = new Vector3(5000f, 0f, 5000f);
+            var go = (GameObject)Object.Instantiate(prefab, at, Quaternion.Euler(0f, yaw, 0f));
+            go.hideFlags = HideFlags.HideAndDontSave;
+            foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) mb.enabled = false;
+            var anim = go.GetComponentInChildren<Animator>();
+            if (clip != null && anim != null && anim.runtimeAnimatorController != null)
+            {
+                var c = anim.runtimeAnimatorController.animationClips.FirstOrDefault(x => x.name.EndsWith(clip));
+                if (c != null) c.SampleAnimation(anim.gameObject, c.length * t);
+            }
+            var rs = go.GetComponentsInChildren<Renderer>(true);
+            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+            var lightGo = new GameObject("tmpLight") { hideFlags = HideFlags.HideAndDontSave };
+            var li = lightGo.AddComponent<Light>(); li.type = LightType.Directional; li.intensity = 1.6f;
+            lightGo.transform.rotation = Quaternion.Euler(45f, 200f, 0f);
+            var camGo = new GameObject("tmpCam") { hideFlags = HideFlags.HideAndDontSave };
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.35f, 0.38f, 0.42f);
+            cam.orthographic = true; cam.farClipPlane = 500f;
+            cam.orthographicSize = Mathf.Max(b.size.x, b.size.y, b.size.z) * 0.6f;
+            cam.transform.position = top ? b.center + Vector3.up * 100f : b.center + Vector3.back * 100f;
+            cam.transform.rotation = top ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.identity;
+            var rt = new RenderTexture(512, 512, 24);
+            cam.targetTexture = rt; cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(512, 512, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, 512, 512), 0, 0); tex.Apply();
+            System.IO.File.WriteAllBytes(outPath, tex.EncodeToPNG());
+            RenderTexture.active = null; cam.targetTexture = null;
+            Object.DestroyImmediate(rt); Object.DestroyImmediate(tex);
+            Object.DestroyImmediate(go); Object.DestroyImmediate(camGo); Object.DestroyImmediate(lightGo);
+            return $"boyut {b.size}";
+        }
+
+        public static string EjderhaResimleri()
+        {
+            var p = "Assets/_Game/Data/Prefabs/KulEjderhasi.prefab";
+            var d = "D:/OyunGelistirme/Proje/komut/";
+            return SigdirResim(p, d + "ejder_yan.png", 90f, false, "Walk") + " / " + SigdirResim(p, d + "ejder_ust.png", 0f, true, "Walk")
+                 + " / " + SigdirResim(p, d + "ejder_saldiri.png", 90f, false, "Saldiri", 0.53f) + " / " + SigdirResim(p, d + "ejder_olum.png", 90f, false, "Olum", 1f);
+        }
+
+        public static string EjderhaKlipleri()
+        {
+            var p = "Assets/_Game/Data/Prefabs/KulEjderhasi.prefab";
+            var d = "D:/OyunGelistirme/Proje/komut/ejk_";
+            var sb = new StringBuilder();
+            foreach (var c in new[] { "Idle_Stand", "Walk", "Fly", "Saldiri" }) sb.Append(c + ":" + SigdirResim(p, d + c + ".png", 0f, true, c, 0.3f) + " ");
+            var anim = AssetDatabase.LoadAssetAtPath<GameObject>(p).GetComponentInChildren<Animator>();
+            foreach (var c in anim.runtimeAnimatorController.animationClips) sb.Append($"[{c.name} {c.length:0.00}s]");
+            return sb.ToString();
+        }
+
+        public static string EjderhaEgrileri()
+        {
+            var sb = new StringBuilder();
+            foreach (var c in AssetDatabase.LoadAllAssetsAtPath("Assets/_Game/Art/Monsters/KulEjderhasi.fbx").OfType<AnimationClip>().Where(x => !x.name.StartsWith("__")))
+            {
+                var bs = AnimationUtility.GetCurveBindings(c);
+                var ust = bs.Where(b => b.path.Split('/').Length <= 2).Select(b => b.path + ":" + b.propertyName).Distinct();
+                var rx = bs.FirstOrDefault(b => b.path.EndsWith("_rootJoint") && b.propertyName.StartsWith("m_LocalRotation.x"));
+                string kok = rx.path != null ? AnimationUtility.GetEditorCurve(c, rx).Evaluate(0f).ToString("0.00") : "-";
+                sb.Append($"[{c.name} n={bs.Length} kökRx={kok} üst: {string.Join(",", ust.Take(8))}] ");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Bölüm modunda ara bossların doğacakları andaki canı (bölgeye göre).</summary>
+        public static string AraBossCanlari()
+        {
+            var elite = EnemyManager.Types[(int)EnemyKind.Elite];
+            var sb = new StringBuilder();
+            for (int n = 0; n < ModeRules.StageMiniBossCount; n++)
+            {
+                float t = ModeRules.MiniBossTime(RunMode.Bolum, n);
+                sb.Append($"{n + 1}. ara boss {t / 60f:0.0} dk: ");
+                foreach (RegionId r in System.Enum.GetValues(typeof(RegionId)))
+                    sb.Append($"{r}={elite.hp * SpawnSchedule.BossHealthCurve(t) * SpawnSchedule.EndlessSurge(t) * RegionInfo.HealthMul(r) * ModeRules.MiniBossHealth * DengeKurallari.SertCan:0} ");
+                sb.Append("| ");
+            }
+            for (int n = 0; n < ModeRules.StageBossCount; n++)
+            {
+                float t = ModeRules.BossTime(RunMode.Bolum, n);
+                var k = ModeRules.BossKindAt(RunMode.Bolum, n, RegionId.KulluOrman);
+                var tp = EnemyManager.Types[(int)ModeRules.EnemyKindOf(k)];
+                float late = Mathf.Max(1f, SpawnSchedule.BossHealthCurve(t) / SpawnSchedule.BossHealthCurve(240f));
+                float hp = tp.hp * late * ModeRules.BossHealthScale(n) * ModeRules.StageBossHealthMul(RunMode.Bolum, k) * ModeRules.BossHealthBuff(k) * DengeKurallari.BossSertCan(k);
+                sb.Append($"{ModeRules.BossTitle(k)} {t / 60f:0.0} dk: zorluksuz {hp:0} ");
+                foreach (Zorluk z in System.Enum.GetValues(typeof(Zorluk))) sb.Append($"{z}={hp * ZorlukKurallari.BossCanMul(z):0} ");
+                sb.Append("| ");
+            }
+            return sb.ToString();
+        }
+
         public static string KurtHamResim()
         {
             return PrefabResmi("Assets/_Game/Art/Monsters/KurtSovalye_Ham.fbx", "D:/OyunGelistirme/Proje/komut/kurt_ham.png", 90f)
@@ -1128,6 +1271,35 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>Play modunda: sıradaki boss ejderha olsun ve uyarının hemen öncesine sar.</summary>
+        /// <summary>Koşu yoksa başlatır, girişi atlar, ölümsüz yapar ve Kül Ejderhası karşılaşmasına ışınlar.</summary>
+        public static string EjderhaOnizleme()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            if (!run.Started) run.StartRun(CharacterId.Buyucu, RunMode.Bolum, Zorluk.Normal);
+            GameObject.Find("KahramanSecimi")?.SetActive(false);
+            var g = Giris();
+            g?.GetType().GetMethod("Finish", BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(g, null);
+            Olumsuz();
+            return EjderhayaIsinla();
+        }
+
+        public static string BossBoyutu()
+        {
+            var b = BossDirector.Instance ? BossDirector.Instance.Boss : null;
+            if (b == null) return "boss yok";
+            var rs = b.GetComponentsInChildren<Renderer>(true);
+            var bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds);
+            var anim = b.GetComponentInChildren<Animator>();
+            var st = anim ? anim.GetCurrentAnimatorClipInfo(0) : null;
+            var bas = b.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name.Contains("Teeth_Bottom"));
+            var kuyruk = b.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name.Contains("tail.010"));
+            string yon = bas && kuyruk ? $"baş-kuyruk yerel {b.transform.InverseTransformDirection(bas.position - kuyruk.position).normalized}" : "kemik yok";
+            var oy = RunManager.Instance.Player.transform.position - b.transform.position; oy.y = 0f;
+            yon += $" ileri {b.transform.forward} oyuncuya {oy.normalized} açı {Vector3.SignedAngle(b.transform.forward, oy, Vector3.up):0}";
+            return $"{yon} konum {b.transform.position} ölçek {b.transform.localScale} sınır {bb.size} merkez {bb.center} görünür {rs.Count(r => r.enabled && r.gameObject.activeInHierarchy)}/{rs.Length} klip {(st != null && st.Length > 0 ? st[0].clip.name : "-")} oyuncu {RunManager.Instance.Player.transform.position}";
+        }
+
         public static string EjderhayaIsinla()
         {
             var run = RunManager.Instance;
@@ -1510,6 +1682,8 @@ namespace KulSunagi.Editor
             return $"Bot başladı ({mode}, {hero}, x{hiz}, beceri {beceri}). Rapor: {OtoOyuncu.ReportPath}";
         }
         public static string BotBolum() => BotBaslat(RunMode.Bolum, CharacterId.Buyucu, 3f);
+        public static string BotBolumSovalye() => BotBaslat(RunMode.Bolum, CharacterId.Sovalye, 3f);
+        public static string BotBolumBarbar() => BotBaslat(RunMode.Bolum, CharacterId.Barbar, 3f);
         public static string BotSonsuz() => BotBaslat(RunMode.Sonsuz, CharacterId.Sovalye, 3f);
         public static string BotSonsuzBarbar() => BotBaslat(RunMode.Sonsuz, CharacterId.Barbar, 3f);
         public static string BotBolumOrta() => BotBaslat(RunMode.Bolum, CharacterId.Haydut, 3f, 0.55f);
@@ -1920,6 +2094,40 @@ namespace KulSunagi.Editor
             var rd = RegionDirector.Instance;
             if (rd == null) return "Play modunda değil.";
             return $"bölge={rd.Current} portal={rd.PortalOpen} geçiş={rd.Transitioning} alınan={rd.PortalsTaken} timeScale={Time.timeScale} düşman={EnemyManager.Instance.Active.Count}";
+        }
+
+        /// <summary>Geçmiş penceresini denemek için: gerçek geçmişi editör kaydına yedekler, yerine örnek koşular koyar.</summary>
+        public static string GecmisOrnekKoy()
+        {
+            if (!EditorPrefs.HasKey("Teshis.GecmisYedek")) EditorPrefs.SetString("Teshis.GecmisYedek", PlayerPrefs.GetString(KosuGecmisi.Anahtar, ""));
+            var l = new List<GecmisKaydi>();
+            var now = System.DateTime.Now;
+            KosuGecmisi.Ekle(l, new GecmisKaydi { zaman = now.AddDays(-2).Ticks, kahraman = CharacterId.Haydut, mod = RunMode.Bolum, zorluk = Zorluk.Normal, kazandi = true, sure = 1200f, seviye = 31, oldurme = 3900, kul = 540 });
+            KosuGecmisi.Ekle(l, new GecmisKaydi { zaman = now.AddDays(-1).AddHours(-3).Ticks, kahraman = CharacterId.Barbar, mod = RunMode.Bolum, zorluk = Zorluk.Zor, kazandi = true, sure = 1200f, seviye = 37, oldurme = 4400, kul = 910 });
+            KosuGecmisi.Ekle(l, new GecmisKaydi { zaman = now.AddDays(-1).Ticks, kahraman = CharacterId.Sovalye, mod = RunMode.Sonsuz, zorluk = Zorluk.Normal, kazandi = false, sure = 1745f, seviye = 33, oldurme = 5200, kul = 600 });
+            KosuGecmisi.Ekle(l, new GecmisKaydi { zaman = now.AddHours(-2).Ticks, kahraman = CharacterId.Buyucu, mod = RunMode.Bolum, zorluk = Zorluk.Normal, kazandi = false, sure = 872f, seviye = 26, oldurme = 2100, kul = 230 });
+            PlayerPrefs.SetString(KosuGecmisi.Anahtar, KosuGecmisi.Yaz(l));
+            return $"örnek {l.Count} koşu";
+        }
+
+        /// <summary>GecmisOrnekKoy öncesindeki gerçek geçmişi geri yükler.</summary>
+        public static string GecmisGeriYukle()
+        {
+            if (!EditorPrefs.HasKey("Teshis.GecmisYedek")) return "yedek yok";
+            PlayerPrefs.SetString(KosuGecmisi.Anahtar, EditorPrefs.GetString("Teshis.GecmisYedek"));
+            PlayerPrefs.Save();
+            EditorPrefs.DeleteKey("Teshis.GecmisYedek");
+            return $"geri yüklendi: {KosuGecmisi.Yukle().Count} koşu";
+        }
+
+        /// <summary>Ana menüdeki Geçmiş sayfasını açar ya da kapatır.</summary>
+        public static string GecmisAc()
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            var p = (GecmisPaneli)typeof(GameUI).GetField("gecmis", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
+            if (p.IsOpen) { p.Close(); return "kapandı"; }
+            p.Open();
+            return "açık";
         }
 
         /// <summary>Koşuyu ölümle bitirir (bitiş ekranı ve hasar tablosu için).</summary>

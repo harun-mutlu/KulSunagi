@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace KulSunagi
 {
@@ -12,6 +12,11 @@ namespace KulSunagi
         static readonly int DieHash = Animator.StringToHash("Die");
         static readonly int AttackHash = Animator.StringToHash("Attack");
         static readonly int SpawnHash = Animator.StringToHash("Spawn");
+        static readonly int HizHash = Animator.StringToHash("Hiz");
+        static readonly int UcusHash = Animator.StringToHash("Ucus");
+        int hareketParam = -1; // -1 bilinmiyor, 0 yok, 1 var (Hiz/Ucus parametreleri: yalnız ejderha)
+        bool modelTabanVar;
+        Vector3 modelTaban;
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -54,6 +59,8 @@ namespace KulSunagi
         [HideInInspector] public float sizeMul = 1f;
         /// <summary>Buz yavaşlatmasının kalan süresi.</summary>
         [HideInInspector] public float slow;
+        /// <summary>Geç oyunda atılma: bitiş anı ve bir sonraki hazır olma anı (koşu saniyesi).</summary>
+        [HideInInspector] public float atilmaBitis, atilmaHazir;
         /// <summary>Kurt Şövalye hücumu: eksi = gerilme (kalan süre), artı = atılma (kalan süre), 0 = yürüyor.</summary>
         [HideInInspector] public float charge;
         [HideInInspector] public Vector3 chargeDir;
@@ -187,6 +194,7 @@ namespace KulSunagi
             external = false;
             tinted = false;
             ResetEmission();
+            if (modelTabanVar) Kaldir(0f);
             if (vatAktif)
             {
                 vatKlip = VatVeri.Kos;
@@ -205,15 +213,24 @@ namespace KulSunagi
             }
         }
 
+        /// <summary>Bosslarda parlama sönük ve seyrek: sürekli vuruş alan boss bembeyaz kalıyordu.</summary>
+        public const float BossFlash = 0.35f, BossFlashGap = 0.3f;
+        float flashGap;
+
         public void Flash()
         {
-            flash = 0.08f;
             hitTimer = 0.1f;
-            emissionOverride = new Color(1.6f, 1.6f, 1.6f); emissionMul = 1f; ApplyBlocks();
+            bool boss = EnemyRules.IsBoss(kind);
+            if (boss && flashGap > 0f) return;
+            flash = 0.08f;
+            if (boss) flashGap = BossFlashGap;
+            float g = boss ? BossFlash : 1.6f;
+            emissionOverride = new Color(g, g, g); emissionMul = 1f; ApplyBlocks();
         }
 
         public void Tick(float dt)
         {
+            if (flashGap > 0f) flashGap -= dt;
             if (flash > 0f)
             {
                 flash -= dt;
@@ -230,12 +247,43 @@ namespace KulSunagi
 
         public void PlayDeath()
         {
+            if (modelTabanVar) Kaldir(0f);
             ResetEmission();
             flash = 0f; // ölen düşman artık Tick almaz: parlama sıfırlanmazsa VAT'ta ölüm boyunca bembeyaz kalır
             transform.localScale = Size;
             if (vatAktif) { VatOyna(VatVeri.Olum); return; }
             // Ekran dışında doğup hiç çizilmemiş iskeletin Animator'ı henüz başlamamış olabilir.
             if (anim && anim.isInitialized) anim.SetTrigger(DieHash);
+        }
+
+        bool HareketParametreleri()
+        {
+            if (!anim || !anim.isInitialized) return false;
+            if (hareketParam < 0)
+            {
+                hareketParam = 0;
+                foreach (var p in anim.parameters) if (p.nameHash == HizHash) hareketParam = 1;
+            }
+            return hareketParam == 1;
+        }
+
+        /// <summary>Hareket animasyonu karışımı (bekle / yürü / koş).</summary>
+        public void AnimHiz(float oran, float dt) { if (HareketParametreleri()) anim.SetFloat(HizHash, oran, 0.25f, dt); }
+
+        public void AnimUcus(bool ucuyor)
+        {
+            if (!HareketParametreleri() || anim.GetBool(UcusHash) == ucuyor) return;
+            anim.SetBool(UcusHash, ucuyor);
+            if (ucuyor) anim.ResetTrigger(AttackHash);
+        }
+
+        /// <summary>Modeli kökten bu kadar metre yukarı kaldırır (çarpışma ve konum yerde kalır).</summary>
+        public void Kaldir(float metre)
+        {
+            if (!anim) return;
+            var m = anim.transform;
+            if (!modelTabanVar) { modelTaban = m.localPosition; modelTabanVar = true; }
+            m.localPosition = modelTaban + Vector3.up * (metre / Mathf.Max(0.01f, transform.localScale.y));
         }
 
         public void PlayAttack() { if (vatAktif) VatOyna(VatVeri.Saldiri); else if (anim && anim.isInitialized) anim.SetTrigger(AttackHash); }

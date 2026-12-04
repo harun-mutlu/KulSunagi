@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace KulSunagi
@@ -7,7 +6,7 @@ namespace KulSunagi
     /// <summary>Giriş zamanlaması (Harun'un tarifi): süzülerek iniş → kamera tam tur → 3-2-1-BAŞLA.</summary>
     public static class GirisKurallari
     {
-        public const float Descent = 1.5f, Orbit = 3f, CountStep = 0.75f, StartHeight = 12f, SkipLockout = 0.25f;
+        public const float Descent = 1.5f, Orbit = 3f, CountStep = 0.75f, StartHeight = 12f;
         /// <summary>BAŞLA! anı: süre ve doğum burada başlar.</summary>
         public const float GoTime = Descent + Orbit + 3f * CountStep;
         /// <summary>BAŞLA! yazısı da söndüğünde giriş biter.</summary>
@@ -40,13 +39,13 @@ namespace KulSunagi
 
         public static bool ClockRuns(bool introActive) => !introActive;
 
-        /// <summary>Seçimi yapan tık/tuş girişi hemen atlatmasın.</summary>
-        public static bool CanSkip(float t) => t >= SkipLockout;
+        /// <summary>Giriş atlanamaz; klavye ve fare BAŞLA! anında devreye girer.</summary>
+        public static bool ControlsOn(float t) => t >= GoTime;
     }
 
     /// <summary>
     /// Karakter seçilince oynar: karakter yukarıdan süzülür, inişte kor patlaması, kamera tam tur, ortada 3-2-1-BAŞLA!.
-    /// Herhangi bir tuş/tık atlatır. Bitince (ya da atlanınca) koşu başlar.
+    /// Atlanamaz: klavye ve fare BAŞLA! anında devreye girer, o ana kadar girişler yok sayılır.
     /// </summary>
     public sealed class GirisAnimasyonu
     {
@@ -54,7 +53,7 @@ namespace KulSunagi
         static readonly Color Gold = new Color(1f, 0.8f, 0.35f);
 
         readonly GameObject root;
-        readonly Text number, skip;
+        readonly Text number;
         readonly RectTransform numberRt;
         float t;
         int shown = -1;
@@ -70,8 +69,6 @@ namespace KulSunagi
             number.horizontalOverflow = HorizontalWrapMode.Overflow;
             number.verticalOverflow = VerticalWrapMode.Overflow;
             numberRt = number.rectTransform;
-            skip = UiFactory.Text("Atla", r, "Atlamak için bir tuşa bas", 20, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-300, 40), new Vector2(300, 70), FontStyle.Normal);
-            skip.color = new Color(1f, 1f, 1f, 0.55f);
             root.SetActive(false);
         }
 
@@ -90,7 +87,6 @@ namespace KulSunagi
             var run = RunManager.Instance;
             if (run == null || run.IsOver) { Finish(); return; }
             t += dt;
-            if (GirisKurallari.CanSkip(t) && t < GirisKurallari.GoTime && AnyInput()) { Release(); Finish(); return; }
 
             if (GirisKurallari.Landed(t, dt)) LandBurst(run);
             Apply();
@@ -110,7 +106,6 @@ namespace KulSunagi
                 numberRt.localScale = Vector3.one * Mathf.Lerp(1.6f, 1f, Mathf.Clamp01(k * 4f));
                 var c = number.color; c.a = k < 0.7f ? 1f : 1f - (k - 0.7f) / 0.3f; number.color = c;
             }
-            skip.gameObject.SetActive(t < GirisKurallari.GoTime);
             if (t >= GirisKurallari.Total) Finish();
         }
 
@@ -137,7 +132,7 @@ namespace KulSunagi
             GameAudio.Play("shock", 0.8f, 0.05f, 0.1f, 0.9f);
         }
 
-        /// <summary>Oyun başlar (BAŞLA! anı ya da atlama): süre ve doğum açılır, karakter yerde, kamera oyuncunun açısında.</summary>
+        /// <summary>Oyun başlar (BAŞLA! anı): süre ve doğum açılır, karakter yerde, kamera oyuncunun açısında.</summary>
         void Release()
         {
             if (released) return;
@@ -151,14 +146,6 @@ namespace KulSunagi
             Release();
             active = false;
             root.SetActive(false);
-        }
-
-        static bool AnyInput()
-        {
-            var k = Keyboard.current;
-            var m = Mouse.current;
-            return (k != null && k.anyKey.wasPressedThisFrame)
-                || (m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame));
         }
     }
 }

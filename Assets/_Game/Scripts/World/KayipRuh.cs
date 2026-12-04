@@ -47,7 +47,8 @@ namespace KulSunagi
         public static event Action<RuhLutfu> Caught;
         public static event Action Escaped;
 
-        static readonly Color Glow = new Color(0.6f, 0.95f, 1f);
+        /// <summary>Eflatun: oyunda başka hiçbir şey bu renkte değil (kristaller turkuaz ve yeşil, efektler beyaz/turuncu).</summary>
+        public static readonly Color Glow = new Color(1f, 0.35f, 0.9f);
 
         float timer = KayipRuhRules.FirstDelay;
         float age = -1f, sparkTimer, wobble;
@@ -116,7 +117,7 @@ namespace KulSunagi
             if (sparkTimer <= 0f && Effects.Instance)
             {
                 sparkTimer = 0.12f;
-                Effects.Instance.Sparks(body.position, new Color(0.2f, 0.8f, 1f), 2);
+                Effects.Instance.Sparks(body.position, new Color(1f, 0.2f, 0.8f), 2);
             }
         }
 
@@ -172,9 +173,9 @@ namespace KulSunagi
             go.name = "KayipRuh";
             UnityEngine.Object.Destroy(go.GetComponent<Collider>());
             var r = go.GetComponent<MeshRenderer>();
-            // İçten parlayan, kenarı titreyen turkuaz ışık (eklemeli; düz beyaz küre değil)
+            // İçten parlayan, kenarı titreyen eflatun ışık (eklemeli; düz beyaz küre değil)
             mat = new Material(Resources.Load<Shader>("RuhIsigi")) { name = "KayipRuh" };
-            mat.SetColor("_Color", new Color(0.1f, 0.75f, 1f));
+            mat.SetColor("_Color", new Color(0.85f, 0.08f, 0.7f));
             r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
@@ -186,11 +187,11 @@ namespace KulSunagi
             // Arkasında sönerek kaybolan parıltı izi
             trail = go.AddComponent<TrailRenderer>();
             trail.sharedMaterial = RunManager.Instance.Config.trailMaterial;
-            trail.time = 0.7f;
+            trail.time = 1.1f;
             trail.minVertexDistance = 0.15f;
             trail.widthCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
             var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(new Color(0.85f, 1f, 1f), 0f), new GradientColorKey(Glow, 0.4f) },
+            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.7f, 0.95f), 0f), new GradientColorKey(Glow, 0.4f) },
                       new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0f, 1f) });
             trail.colorGradient = g;
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

@@ -96,7 +96,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual(1f, SpawnSchedule.HealthMultiplier(29.9f));
             Assert.AreEqual(1.1245f, SpawnSchedule.HealthMultiplier(30f), 1e-5f);
             Assert.AreEqual(1.1245f, SpawnSchedule.HealthMultiplier(59f), 1e-5f);
-            Assert.AreEqual(8.65f, SpawnSchedule.HealthMultiplier(900f), 1e-4f);
+            Assert.AreEqual(8.65f * DengeKurallari.GecCan(900f), SpawnSchedule.HealthMultiplier(900f), 1e-3f);   // 10. dakikadan sonra geç oyun çarpanı
             Assert.AreEqual(1f, SpawnSchedule.DamageMultiplier(20f));
         }
 
