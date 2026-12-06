@@ -88,15 +88,42 @@ namespace KulSunagi
             if (Durum != Hal.Hazir && Durum != Hal.Hata) return;
             Durum = Hal.Iniyor;
             Ilerleme = 0f;
-            _ = Indir();
+            string yol = Path.Combine(Klasor, $"KulSunagi_Kurulum_{YeniSurum}.exe");
+            if (!Deneme && kosucu == null)
+            {
+                var go = new GameObject("Guncelleyici");
+                UnityEngine.Object.DontDestroyOnLoad(go);
+                kosucu = go.AddComponent<Kosucu>();
+            }
+            // İndirme tamamen arka planda: parçalar ana iş parçacığına dönmez, hız kare hızına bağlı kalmaz
+            Task.Run(() => Indir(yol));
         }
 
-        static async Task Indir()
+        static Kosucu kosucu;
+        static string inen;
+
+        /// <summary>Kurulum ana iş parçacığında başlatılır, ardından oyun kapanır (menüde ya da koşuda olsa da).</summary>
+        sealed class Kosucu : MonoBehaviour
+        {
+            bool basladi;
+            void Update()
+            {
+                if (basladi || Durum != Hal.Kuruluyor) return;
+                basladi = true;
+                try
+                {
+                    Process.Start(new ProcessStartInfo(inen, SurumKurallari.SessizKurulum) { UseShellExecute = true });
+                    Application.Quit();
+                }
+                catch (Exception e) { UnityEngine.Debug.Log("Kurulum başlatılamadı: " + e.Message); Durum = Hal.Hata; basladi = false; }
+            }
+        }
+
+        static async Task Indir(string yol)
         {
             try
             {
-                Directory.CreateDirectory(Klasor);
-                string yol = Path.Combine(Klasor, $"KulSunagi_Kurulum_{YeniSurum}.exe");
+                Directory.CreateDirectory(Path.GetDirectoryName(yol));
                 // GitHub varlığı imzalı bir indirme adresine yönlendirir; anahtar o adrese gitmesin diye yönlendirme elle izlenir
                 Uri adres;
                 using (var c = Istemci(false))
@@ -113,7 +140,7 @@ namespace KulSunagi
                     long toplam = cevap.Content.Headers.ContentLength ?? varlikBoyu;
                     using var giris = await cevap.Content.ReadAsStreamAsync();
                     using var cikis = File.Create(yol);
-                    var tampon = new byte[1 << 16];
+                    var tampon = new byte[1 << 20];
                     long okunan = 0;
                     int n;
                     while ((n = await giris.ReadAsync(tampon, 0, tampon.Length)) > 0)
@@ -124,10 +151,9 @@ namespace KulSunagi
                     }
                     if (toplam > 0 && okunan != toplam) throw new Exception("indirme yarım kaldı");
                 }
+                inen = yol;
                 Durum = Hal.Kuruluyor;
-                if (Deneme) { UnityEngine.Debug.Log($"Güncelleme deneme: {yol} indi ({new FileInfo(yol).Length} bayt)"); return; }
-                Process.Start(new ProcessStartInfo(yol, SurumKurallari.SessizKurulum) { UseShellExecute = true });
-                Application.Quit();
+                if (Deneme) UnityEngine.Debug.Log($"Güncelleme deneme: {yol} indi ({new FileInfo(yol).Length} bayt)");
             }
             catch (Exception e)
             {
