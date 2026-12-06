@@ -69,7 +69,7 @@ namespace KulSunagi
             c.beam.sharedMaterial = run.Config.trailMaterial;
             c.beam.useWorldSpace = true;
             c.beam.positionCount = 2;
-            c.beam.widthCurve = AnimationCurve.Linear(0f, 0.9f, 1f, 0.1f);
+            c.beam.widthCurve = AnimationCurve.Linear(0f, 0.7f, 1f, 0.1f);
             var g = new Gradient();
             g.SetKeys(new[] { new GradientColorKey(Gold, 0f), new GradientColorKey(Gold, 1f) },
                       new[] { new GradientAlphaKey(0.55f, 0f), new GradientAlphaKey(0f, 1f) });
@@ -79,6 +79,9 @@ namespace KulSunagi
             live.Add(c);
             if (Effects.Instance) Effects.Instance.Ring(pos + Vector3.up * 0.1f, 5f, Gold, 0.5f, 0.5f);
         }
+
+        /// <summary>Kapanmamış sandığın üstündeki parıltının boyu (m).</summary>
+        public const float BeamHeight = 2.8f;
 
         void Update()
         {
@@ -101,7 +104,8 @@ namespace KulSunagi
                 if (c.openTime < 0f)
                 {
                     c.beam.SetPosition(0, c.home + Vector3.up * 0.5f);
-                    c.beam.SetPosition(1, c.home + Vector3.up * (9f + Mathf.Sin(time * 3f) * 0.5f));
+                    // Kısa parıltı (Harun 2026-12-06): 9 m'lik sütun yukarıdan bakan kamerada ekranı boydan boya kesiyordu
+                    c.beam.SetPosition(1, c.home + Vector3.up * (BeamHeight + Mathf.Sin(time * 3f) * 0.25f));
                     if (c.light) c.light.intensity = 3f + Mathf.Sin(time * 4f) * 1f;
                     float dx = player.x - c.home.x, dz = player.z - c.home.z;
                     if (k >= 1f && dx * dx + dz * dz < OpenDistance * OpenDistance && !run.IsOver) Open(c, run);

@@ -26,7 +26,7 @@ namespace KulSunagi.Editor
             cfg.magmaSlimeSmallPrefab = SahneKurucu.BalcikPrefabi("MagmaBalcikKucuk", 0.55f, EnemyKind.MagmaSlimeSmall, mat, mesh);
             EditorUtility.SetDirty(cfg);
             AssetDatabase.SaveAssets();
-            return $"Prefablar: {cfg.magmaSlimePrefab.name}, {cfg.magmaSlimeSmallPrefab.name} (kodla zıplama, VAT yok), doku {catlak.width}px";
+            return $"Prefablar: {cfg.magmaSlimePrefab.name}, {cfg.magmaSlimeSmallPrefab.name} (kodla zıplama, VAT yok), doku {catlak.width}px" + " | " + LavMobAyari.Uygula();
         }
 
         /// <summary>
@@ -65,7 +65,7 @@ namespace KulSunagi.Editor
             cfg.korAkrebiPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(hedef);
             EditorUtility.SetDirty(cfg);
             AssetDatabase.SaveAssets();
-            return $"Prefab: KorAkrebi (Akrep kopyası x1.6, ton, VAT yok), malzeme {AssetDatabase.GetAssetPath(cfg.korAkrebiPrefab)}";
+            return $"Prefab: KorAkrebi (Akrep kopyası x1.6, ton, VAT yok), malzeme {AssetDatabase.GetAssetPath(cfg.korAkrebiPrefab)}" + " | " + LavMobAyari.Uygula();
         }
 
         /// <summary>
@@ -110,7 +110,7 @@ namespace KulSunagi.Editor
             cfg.emberSpiritPrefab = prefab;
             EditorUtility.SetDirty(cfg);
             AssetDatabase.SaveAssets();
-            return $"Prefab: KorRuhu, {alevler.Count} alev dili | " + SahneKurucu.IsimaAnahtarlari();
+            return $"Prefab: KorRuhu, {alevler.Count} alev dili | " + SahneKurucu.IsimaAnahtarlari() + " | " + LavMobAyari.Uygula();
         }
 
         /// <summary>
@@ -127,7 +127,7 @@ namespace KulSunagi.Editor
                 (ad, c) => Mavi(c) ? new Color(1f, 0.3f, 0.05f) * Mathf.Lerp(0.6f, 1f, DokuIsleme.Parlaklik(c)) : Color.black,
                 Color.white * 2.5f);
             var cfg = Ayarlar(); cfg.golemPrefab = p; EditorUtility.SetDirty(cfg); AssetDatabase.SaveAssets();
-            return $"Prefab: ObsidyenGolem, {n} malzeme | " + SahneKurucu.IsimaAnahtarlari();
+            return $"Prefab: ObsidyenGolem, {n} malzeme | " + SahneKurucu.IsimaAnahtarlari() + " | " + LavMobAyari.Uygula();
         }
 
         /// <summary>Kor Kraliçesi: Fireborne Blight Queen; parlak kırmızı-turuncu bölgeler (kesecikler) kor gibi ışır.</summary>
@@ -141,7 +141,7 @@ namespace KulSunagi.Editor
                 (ad, c) => !ad.Contains("Teeth") && Sicak(c) ? new Color(1f, 0.45f, 0.1f) * DokuIsleme.Parlaklik(c) : Color.black,
                 Color.white * 2f);
             var cfg = Ayarlar(); cfg.queenPrefab = p; EditorUtility.SetDirty(cfg); AssetDatabase.SaveAssets();
-            return $"Prefab: KorKralicesi, {n} malzeme | " + SahneKurucu.IsimaAnahtarlari();
+            return $"Prefab: KorKralicesi, {n} malzeme | " + SahneKurucu.IsimaAnahtarlari() + " | " + LavMobAyari.Uygula();
         }
 
         /// <summary>Malzemenin tonlu kopyası (Data/Materials/Canavar/ad.mat): taban rengi çarpılır, hafif kor ışıması eklenir.</summary>
@@ -168,7 +168,7 @@ namespace KulSunagi.Editor
             AssetDatabase.Refresh();
             var p = SahneKurucu.MagmaDeviPrefabi(out var rapor);
             var cfg = Ayarlar(); cfg.magmaGiantPrefab = p; EditorUtility.SetDirty(cfg); AssetDatabase.SaveAssets();
-            return $"Prefab: MagmaDevi, {kucuk} doku küçüldü | {rapor} | " + SahneKurucu.IsimaAnahtarlari();
+            return $"Prefab: MagmaDevi, {kucuk} doku küçüldü | {rapor} | " + SahneKurucu.IsimaAnahtarlari() + " | " + LavMobAyari.Uygula();
         }
 
         /// <summary>Lav prefablarının küçük resimleri (D:/OyunGelistirme/Proje/komut/lav_*.png), görünüş kontrolü için.</summary>

@@ -264,6 +264,8 @@ namespace KulSunagi.Editor
                 int sunak = yeni.GetComponentsInChildren<Altar>(true).Length;
                 rapor.Add($"{r}: {yeni.transform.childCount} nesne, {sunak} sunak");
             }
+            // Dağ halkasında görünen arazi yerleştirme yüksekliğinden alçak kalabiliyor: havada kalan dekoru zemine indir
+            foreach (var r in bolgeler) rapor.Add(Teshis.BolgeyiZemineOturt(r));
             var oyuncu = Object.FindFirstObjectByType<PlayerController>(FindObjectsInactive.Include);
             if (oyuncu != null) oyuncu.transform.position = Zemin.BaslangicNoktasi + Vector3.up * 0.05f;
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);

@@ -104,6 +104,30 @@ namespace KulSunagi
 
         static GameObject Or(GameObject a, GameObject b) => a != null ? a : b;
 
+        /// <summary>
+        /// Küllü Orman görünüşleri (Harun 2026-12-06): iskelet ailesi Donmuş Mezarlık'ta kalır; ormanda doğan sıradanlar
+        /// bu modelleri giyer. Davranış ve istatistik türünkiyle aynıdır. Boş olan tür ormanda da eski modelle gelir.
+        /// </summary>
+        [Header("Küllü Orman görünüşleri")]
+        public GameObject ormanMinionPrefab, ormanRoguePrefab, ormanKnightPrefab, ormanShieldPrefab, ormanArcherPrefab, ormanMagePrefab, ormanBugPrefab;
+
+        GameObject OrmanGorunusu(EnemyKind kind) => kind switch
+        {
+            EnemyKind.Minion => ormanMinionPrefab,
+            EnemyKind.Rogue => ormanRoguePrefab,
+            EnemyKind.Knight => ormanKnightPrefab,
+            EnemyKind.ShieldBearer => ormanShieldPrefab,
+            EnemyKind.Archer => ormanArcherPrefab,
+            EnemyKind.Mage => ormanMagePrefab,
+            EnemyKind.Bug => ormanBugPrefab,
+            _ => null,
+        };
+
+        /// <summary>Türün bu bölgedeki görünüşü: 1 orman modeli, 0 türün kendi modeli (havuzlar buna göre ayrılır).</summary>
+        public int Gorunus(EnemyKind kind, RegionId region) => region == RegionId.KulluOrman && OrmanGorunusu(kind) != null ? 1 : 0;
+
+        public GameObject PrefabFor(EnemyKind kind, RegionId region) => Gorunus(kind, region) == 1 ? OrmanGorunusu(kind) : PrefabFor(kind);
+
         /// <summary>Noktayı oynanabilir dairenin içine çeker.</summary>
         public static Vector3 ClampToArena(Vector3 p, float margin = 1f)
         {

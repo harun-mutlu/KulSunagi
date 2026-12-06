@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -90,7 +90,8 @@ namespace KulSunagi
 
         static Stack<Enemy>[] MakePools()
         {
-            var p = new Stack<Enemy>[System.Enum.GetValues(typeof(EnemyKind)).Length];
+            // Tür başına iki havuz: türün kendi modeli ve orman görünüşü (RunConfig.Gorunus)
+            var p = new Stack<Enemy>[System.Enum.GetValues(typeof(EnemyKind)).Length * 2];
             for (int i = 0; i < p.Length; i++) p[i] = new Stack<Enemy>();
             return p;
         }
@@ -149,6 +150,25 @@ namespace KulSunagi
             Instance = this;
             KanAyi.Reset();
             root = new GameObject("Dusmanlar").transform;
+            // Bütün haritaların yol alanı oyunun başında arka planda hazırlanır: portal geçişi beklemez (eskiden 3-7 sn donuyordu)
+            YollariHazirla();
+        }
+
+        /// <summary>Haritaların yol alanı: arazi formülü sabit olduğu için uygulama boyunca bir kez, arka planda hesaplanır.</summary>
+        static YolAlaniOnbellek<AkisAlani> yollar;
+
+        static AkisAlani YolAlaniKur(HaritaVerisi h)
+        {
+            AkisAlani a = null;
+            Zemin.Haritada(h, () => a = new AkisAlani(ZeminH, RunConfig.ArenaRadius, 1f, Tirmanma.YolEgimi, RunConfig.ArenaRadius - 1f, Tirmanma.TirmanmaSiniri));
+            return a;
+        }
+
+        static void YollariHazirla()
+        {
+            yollar ??= new YolAlaniOnbellek<AkisAlani>(YolAlaniKur);
+            yollar.Baslat(Zemin.Harita, true);
+            foreach (var h in HaritaVerisi.Hepsi) yollar.Baslat(h);
         }
 
         void OnDestroy() { if (Instance == this) Instance = null; }
@@ -170,13 +190,13 @@ namespace KulSunagi
         /// <summary>Yol alanının kapsadığı yürüme mesafesi (m): bütün oynanış alanı (uzun kaya yolları dahil), kimse yolsuz kalmasın.</summary>
         const float AkisMenzil = 700f;
         /// <summary>Son / en uzun yol alanı hesabı (ms), teşhis için.</summary>
-        public static float SonYolMs, EnCokYolMs;
+        public static float SonYolMs, EnCokYolMs, SonEngelMs;
 
         /// <summary>
         /// Oyuncu 1 m yer değiştirdiyse, en sık 0,25 sn'de bir yol alanını arka planda yeniler (ana kareyi bekletmez);
         /// arazi ilk çağrıda bir kez taranır.
         /// </summary>
-        /// <summary>Harita değişti: yol alanı yeni araziden baştan kurulur.</summary>
+        /// <summary>Harita değişti: yeni haritanın önceden hesaplanmış yol alanına geçilir.</summary>
         public void HaritaDegisti()
         {
             if (BossDirector.Instance) BossDirector.Instance.LavTemizle();
@@ -188,14 +208,23 @@ namespace KulSunagi
 
         void AkisGuncelle(Vector3 player)
         {
-            if (akis == null) akis = new AkisAlani(Zemin.Yukseklik, RunConfig.ArenaRadius, 1f, Tirmanma.YolEgimi, RunConfig.ArenaRadius - 1f, Tirmanma.TirmanmaSiniri);
+            if (akis == null)
+            {
+                // Hazır değilse sıranın başına alınır; o arada moblar düz yürür, kare beklemez
+                akis = yollar.Al(Zemin.Harita);
+                if (akis == null) { yollar.Baslat(Zemin.Harita, true); return; }
+                akisEngelSurum = -1;
+            }
             float dx = player.x - akisHedef.x, dz = player.z - akisHedef.z;
             if (akis.Topla()) { SonYolMs = akis.SonMs; EnCokYolMs = Mathf.Max(EnCokYolMs, SonYolMs); }
             // Kaya, mezar, ağaç: yol alanına kapalı hücre olarak yazılır, değişince alan hemen yenilenir
             if (Engeller.Surum != akisEngelSurum)
             {
                 Engeller.Daireler(akisEngeller);
-                if (akis.EngelleriYaz(akisEngeller, AkisEngelPayi)) { akisEngelSurum = Engeller.Surum; akisHedef = new Vector3(1e6f, 0f, 0f); akisSonraki = 0f; }
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool yazildi = akis.EngelleriYaz(akisEngeller, AkisEngelPayi);
+                SonEngelMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000f / System.Diagnostics.Stopwatch.Frequency;
+                if (yazildi) { akisEngelSurum = Engeller.Surum; akisHedef = new Vector3(1e6f, 0f, 0f); akisSonraki = 0f; }
             }
             if (dx * dx + dz * dz < 1f || Time.time < akisSonraki) return;
             if (!akis.ArkaPlanda(new Vector2(player.x, player.z), AkisMenzil)) return;
@@ -843,7 +872,7 @@ namespace KulSunagi
                 if (e.deathTimer > type.removeAt)
                 {
                     e.gameObject.SetActive(false);
-                    pools[(int)e.kind].Push(e);
+                    pools[e.havuz].Push(e);
                     dying.RemoveAt(i);
                 }
             }
@@ -857,15 +886,18 @@ namespace KulSunagi
             var run = RunManager.Instance;
             Vector3 pos = at ?? SpawnPoint(run.Player.transform.position, Random.Range(SpawnMin, SpawnMax), Random.Range(0f, Mathf.PI * 2f));
 
-            var pool = pools[(int)kind];
+            var region = CurrentRegion;
+            int havuz = (int)kind * 2 + run.Config.Gorunus(kind, region);
+            var pool = pools[havuz];
             Enemy e;
             if (pool.Count > 0) e = pool.Pop();
             else
             {
-                var go = Instantiate(run.Config.PrefabFor(kind), root);
+                var go = Instantiate(run.Config.PrefabFor(kind, region), root);
                 go.SetActive(false);
                 e = go.GetComponent<Enemy>();
                 e.kind = kind;
+                e.havuz = havuz;
             }
 
             var type = Types[(int)kind];
@@ -878,7 +910,6 @@ namespace KulSunagi
             e.damage = type.damage * (EnemyRules.IsBoss(kind) ? 1f : SpawnSchedule.DamageMultiplier(run.Elapsed));
             if (!EnemyRules.IsBoss(kind) && RegionDirector.Instance != null)
             {
-                var region = RegionDirector.Instance.Current;
                 e.hp = e.maxHp *= RegionInfo.HealthMul(region);
                 e.damage *= RegionInfo.DamageMul(region);
                 e.speed *= RegionInfo.SpeedMul(region);
@@ -1266,9 +1297,9 @@ namespace KulSunagi
                 active.RemoveAt(last);
                 e.index = -1;
                 e.gameObject.SetActive(false);
-                pools[(int)e.kind].Push(e);
+                pools[e.havuz].Push(e);
             }
-            foreach (var e in dying) { e.gameObject.SetActive(false); pools[(int)e.kind].Push(e); }
+            foreach (var e in dying) { e.gameObject.SetActive(false); pools[e.havuz].Push(e); }
             dying.Clear();
             affixBlasts.Clear();
             Bulutlar.Clear();

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace KulSunagi
 {
@@ -37,6 +37,8 @@ namespace KulSunagi
         [HideInInspector] public Vector3 takilmaCapa;
         [HideInInspector] public float takilmaSure;
         [HideInInspector] public int index = -1;
+        /// <summary>Ait olduğu havuz: tür × 2 + görünüş (orman modeli 1).</summary>
+        [HideInInspector] public int havuz;
         [HideInInspector] public bool external;
         /// <summary>Ara boss (dev elit): büyük, çok canlı, ölünce fazladan sandık.</summary>
         [HideInInspector] public bool champion;

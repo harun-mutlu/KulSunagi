@@ -14,7 +14,10 @@ namespace KulSunagi
             public Vector3 velocity;
             public float life, damage, h;
             public int pierce;
+            public bool evo;
             public TrailRenderer trail;
+            public Light light;
+            public MeshRenderer renderer;
             public readonly HashSet<Enemy> hits = new HashSet<Enemy>();
         }
 
@@ -24,6 +27,8 @@ namespace KulSunagi
         readonly List<Enemy> nearby = new List<Enemy>(32);
         float cooldown;
         int yenileme;
+        MaterialPropertyBlock blok;
+        static readonly int EmisyonId = Shader.PropertyToID("_EmissionColor");
         Transform root;
 
         void Awake() => root = new GameObject("KivilcimOklari").transform;
@@ -74,7 +79,7 @@ namespace KulSunagi
                         if (dx * dx + dz * dz > hitR * hitR || !Tirmanma.Vurur(p.y, ep.y)) continue;
                         b.hits.Add(e);
                         enemies.Damage(e, b.damage, b.velocity * 0.15f, SkillId.Kivilcim);
-                        if (Effects.Instance) { Effects.Instance.Sparks(p, new Color(1f, 0.6f, 0.2f), 8); Effects.Instance.Glow(p, new Color(1f, 0.55f, 0.15f), 1.5f, 0.14f); }
+                        if (Effects.Instance) { Effects.Instance.Sparks(p, new Color(1f, 0.6f, 0.2f), 6); if (!b.evo) Effects.Instance.Glow(p, new Color(1f, 0.55f, 0.15f), 1.5f, 0.14f); }
                         if (--b.pierce <= 0) { dead = true; break; }
                     }
                 }
@@ -96,8 +101,11 @@ namespace KulSunagi
             if (dir.sqrMagnitude < 0.0001f) dir = run.Player.transform.forward;
             dir.Normalize();
             b.t.SetPositionAndRotation(origin, Quaternion.LookRotation(dir, Vector3.up));
-            b.t.localScale = Vector3.one * 1.4f * run.Stats.AreaMul;
-            if (b.trail) b.trail.Clear();
+            bool evo = b.evo = run.Stats.IsEvolved(SkillId.Kivilcim);
+            b.t.localScale = Vector3.one * SparkBoltStats.Olcek(evo) * run.Stats.AreaMul;
+            if (b.trail) { b.trail.Clear(); b.trail.widthMultiplier = evo ? 0.75f : 1f; }
+            if (b.light) b.light.intensity = SparkBoltStats.IsikGucu(evo);
+            Sonukle(b.renderer, SparkBoltStats.Parlaklik(evo));
             b.velocity = dir * SparkBoltStats.Speed;
             b.life = SparkBoltStats.Lifetime;
             b.h = origin.y - Zemin.Yukseklik(origin.x, origin.z);
@@ -106,6 +114,21 @@ namespace KulSunagi
             b.hits.Clear();
             b.t.gameObject.SetActive(true);
             live.Add(b);
+        }
+
+        /// <summary>Okun ışıma rengini malzemeyi değiştirmeden kısar.</summary>
+        void Sonukle(MeshRenderer r, float carpan)
+        {
+            if (r == null) return;
+            blok ??= new MaterialPropertyBlock();
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].HasProperty(EmisyonId)) continue;
+                r.GetPropertyBlock(blok, i);
+                blok.SetColor(EmisyonId, mats[i].GetColor(EmisyonId) * carpan);
+                r.SetPropertyBlock(blok, i);
+            }
         }
 
         Bolt CreateBolt(RunConfig config)
@@ -135,7 +158,7 @@ namespace KulSunagi
             light.intensity = 2f;
             light.shadows = LightShadows.None;
             go.AddComponent<KucukIsik>();
-            return new Bolt { t = go.transform, trail = trail };
+            return new Bolt { t = go.transform, trail = trail, light = light, renderer = r };
         }
     }
 }

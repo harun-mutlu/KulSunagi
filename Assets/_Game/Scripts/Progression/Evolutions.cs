@@ -32,7 +32,7 @@
             SkillId.Halka => "Deprem Dalgası",
             SkillId.Balta => "Kan Baltası",
             SkillId.Hancer => "Gölge Hançerleri",
-            SkillId.Alev => "Cehennem Yolu",
+            SkillId.Alev => "Cehennem Çemberi",
             SkillId.Buz => "Ebedi Kış",
             SkillId.Meteor => "Yıldız Yağmuru",
             SkillId.Kasirga => "Kül Hortumu",
@@ -47,8 +47,8 @@
             SkillId.Halka => "+%50 hasar, dalga neredeyse iki kat sık çıkar",
             SkillId.Balta => "+%50 hasar, +2 balta",
             SkillId.Hancer => "+%50 hasar, +3 hançer, 2 düşman daha deler",
-            SkillId.Alev => "+%50 hasar, kor lekeleri %40 daha geniş",
-            SkillId.Buz => "+%50 hasar, +2 mızrak",
+            SkillId.Alev => "+%50 hasar, daha çok düşman tutuşur, ateş bir kez yanındakine sıçrar",
+            SkillId.Buz => "+%50 hasar, +2 mızrak, her yöne açılır ve dondurur",
             SkillId.Meteor => "+%50 hasar, +3 göktaşı",
             SkillId.Kasirga => "+%50 hasar, +2 hortum",
             SkillId.Zincir => "+%50 hasar, +3 sekme",
@@ -80,7 +80,7 @@
         /// <summary>Bekleme süresi çarpanı.</summary>
         public static float CooldownMul(SkillId id) => id == SkillId.Halka ? 0.55f : 1f;
 
-        /// <summary>Alan çarpanı (Cehennem Yolu lekeleri genişler).</summary>
+        /// <summary>Alan çarpanı (Cehennem Çemberi menzili genişler).</summary>
         public static float AreaMul(SkillId id) => id == SkillId.Alev ? 1.4f : 1f;
 
         public static bool CanEvolve(int skillLevel, bool evolved) => !evolved && skillLevel >= SkillInfo.MaxLevel;

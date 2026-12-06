@@ -118,11 +118,11 @@ namespace KulSunagi
                 case RegionId.LavSunagi:
                     return new RegionPalette
                     {
-                        sun = new Color(1f, 0.58f, 0.36f), sunIntensity = 1.45f,
-                        fill = new Color(0.55f, 0.2f, 0.35f), fillIntensity = 0.45f,
-                        ambientSky = new Color(0.44f, 0.32f, 0.34f), ambientEquator = new Color(0.32f, 0.21f, 0.2f), ambientGround = new Color(0.16f, 0.08f, 0.06f),
+                        sun = new Color(1f, 0.58f, 0.36f), sunIntensity = 1.65f, // 2026-12-06: Harun "çok karanlık", az aydınlatıldı (eski 1.45)
+                        fill = new Color(0.55f, 0.2f, 0.35f), fillIntensity = 0.5f,
+                        ambientSky = new Color(0.53f, 0.38f, 0.41f), ambientEquator = new Color(0.38f, 0.25f, 0.24f), ambientGround = new Color(0.19f, 0.1f, 0.07f),
                         fog = new Color(0.2f, 0.09f, 0.08f), fogDensity = 0.014f, fogHeight = 0.8f,
-                        groundTint = new Color(0.55f, 0.46f, 0.44f), propTint = new Color(0.56f, 0.5f, 0.5f), grassTint = new Color(0.85f, 0.45f, 0.28f),
+                        groundTint = new Color(0.69f, 0.58f, 0.55f), propTint = new Color(0.7f, 0.62f, 0.62f), grassTint = new Color(0.85f, 0.45f, 0.28f),
                         colorFilter = new Color(1.03f, 0.96f, 0.92f), temperature = 12f, saturation = -4f,
                         accent = new Color(1f, 0.45f, 0.15f),
                         bloomThreshold = 1.4f, bloomIntensity = 0.7f,

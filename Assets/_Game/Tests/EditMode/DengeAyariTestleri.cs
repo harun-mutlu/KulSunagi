@@ -12,7 +12,7 @@ namespace KulSunagi.Tests
             {
                 Assert.AreEqual((10f + 6f * l) * 0.8f, ShockStats.Damage(l), 1e-3f, "Şok Halkası %20 zayıf");
                 Assert.AreEqual((20f + 7.5f * l) * 0.8f, LightningStats.Damage(l), 1e-3f, "Yıldırım %20 zayıf");
-                Assert.AreEqual((4f + 2.5f * l) * 1.4f, FlameStats.Damage(l), 1e-3f, "Alev İzi %40 güçlü");
+                Assert.AreEqual((4f + 2.5f * l) * 1.4f, FlameStats.Damage(l), 1e-3f, "Alev Çemberi %40 güçlü");
                 Assert.AreEqual((14f + 5f * l) * 1.9f, ChainStats.Damage(l), 1e-3f, "Kor Zinciri 1,9 kat");
                 Assert.AreEqual(3 + l, ChainStats.Hops(l), "Kor Zinciri kalabalıkta daha çok seker");
                 Assert.AreEqual(System.Math.Max(0.7f, 1.6f - 0.15f * l), ChainStats.Cooldown(l, 1f), 1e-4f);

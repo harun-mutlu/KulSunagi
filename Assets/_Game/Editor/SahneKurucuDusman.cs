@@ -132,25 +132,28 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>
-        /// Kül Tazısı (Art/Monsters/KulTazisi.fbx, Blender'da yapıldı: iskelet + Kos/Saldiri/Olum). Yönü kemiklerden bulunur
-        /// (Kalça → Baş, +z'ye çevrilir), boyu en uzun kenarına göre ayarlanır, koşu ayarlarına elit tazı olarak bağlanır.
+        /// Kül Tazısı (Harun 2026-12-06: Magma Hound modeli, Art/Monsters/MagmaTazisi.fbx; Blender'da magma_tazi_hazirla.py ile
+        /// Kos/Bekle/Saldiri, ölüm klibi yok: yana devrilir). Yönü kemiklerden bulunur (sırtın arkası → baş, +z'ye çevrilir),
+        /// boyu deri pişirilerek ölçülür, koşu ayarlarına elit tazı olarak bağlanır. Eski el yapımı model KulTazisi.fbx yerinde durur.
         /// </summary>
         public static string TaziKur()
         {
-            var fbx = $"{Monsters}/KulTazisi.fbx";
+            const string ad = "MagmaTazisi";
+            var fbx = $"{Monsters}/{ad}.fbx";
             AssetDatabase.ImportAsset(fbx, ImportAssetOptions.ForceUpdate);
             var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
-            if (src == null) throw new System.Exception("KulTazisi.fbx bulunamadı");
+            if (src == null) throw new System.Exception(ad + ".fbx bulunamadı");
             var tmp = Object.Instantiate(src);
             var ts = tmp.GetComponentsInChildren<Transform>(true);
-            var hip = ts.FirstOrDefault(t => t.name == "Kalca");
-            var head = ts.FirstOrDefault(t => t.name == "Bas");
-            if (hip == null || head == null) { Object.DestroyImmediate(tmp); throw new System.Exception("Tazı kemikleri (Kalca/Bas) yok"); }
+            var hip = ts.FirstOrDefault(t => t.name.StartsWith("DEF-spine.004"));
+            var head = ts.FirstOrDefault(t => t.name.StartsWith("DEF-spine.011"));
+            if (hip == null || head == null) { Object.DestroyImmediate(tmp); throw new System.Exception("Tazı kemikleri (DEF-spine.004/.011) yok"); }
             var fwd = head.position - hip.position; fwd.y = 0f;
             float yaw = -Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             Object.DestroyImmediate(tmp);
 
-            var prefab = CanavarPrefabi("KulTazisi", 3.9f, EnemyKind.Hound, run: "Kos", attack: "Saldiri", death: "Olum", loops: new[] { "Kos" }, yaw: yaw);
+            var prefab = CanavarPrefabi(ad, 3.9f, EnemyKind.Hound, run: "Kos", attack: "Saldiri", death: null, loops: new[] { "Kos", "Bekle" }, yaw: yaw, prefabName: "KulTazisi");
+            prefab = SahneKurucuElite.GercekBoyut(prefab, 3.9f);
             var cfg = AssetDatabase.LoadAssetAtPath<RunConfig>(Data + "/KosuAyarlari.asset");
             cfg.houndPrefab = prefab;
             EditorUtility.SetDirty(cfg);

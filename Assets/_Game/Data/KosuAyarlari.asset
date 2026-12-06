@@ -26,7 +26,7 @@ MonoBehaviour:
   archerPrefab: {fileID: 3075766291619218769, guid: 730fb1425bc40b14b83a37c69368cbfc, type: 3}
   dragonPrefab: {fileID: 7598951950027516261, guid: 8c516db7040253a4c8a0f2863dd47f01, type: 3}
   knightPrefab: {fileID: 3376297513001880176, guid: 136c655e06d36c6408c91786883d0db9, type: 3}
-  houndPrefab: {fileID: 8137247323870110980, guid: b750cebc6af23fa4a93159c8d156199e, type: 3}
+  houndPrefab: {fileID: 2447064119899029189, guid: b750cebc6af23fa4a93159c8d156199e, type: 3}
   magmaSlimePrefab: {fileID: 5885019001057529279, guid: a7fb5f5056e01be498670e69e213839c, type: 3}
   magmaSlimeSmallPrefab: {fileID: 8869654735263058441, guid: 2289a2c3d7ace3b4799f98dd0b6a32ec, type: 3}
   emberSpiritPrefab: {fileID: 5247996919150319529, guid: 4a9dc0a7857f5f342a74bf7fb257dd75, type: 3}
@@ -151,3 +151,10 @@ MonoBehaviour:
   gemMaterial: {fileID: 2100000, guid: 9d4a8d1dc32fdd044a88f090d533fafc, type: 2}
   gemBigMaterial: {fileID: 2100000, guid: d2f05dfdfb5b78f4c9ca2fee9f562ab0, type: 2}
   effectMaterial: {fileID: 2100000, guid: 595e868c2ca90d14aa4ce03d1a42b39d, type: 2}
+  ormanMinionPrefab: {fileID: 2886064579530334612, guid: 06f807be5c788cc4eaf3d2ccae6e5549, type: 3}
+  ormanRoguePrefab: {fileID: 5880516126509673268, guid: 6448b7e5867e4044faced758e0fe72dc, type: 3}
+  ormanKnightPrefab: {fileID: 7945534993232092462, guid: 14ea9a22384be9c4dad25a079216f1d7, type: 3}
+  ormanShieldPrefab: {fileID: 0}
+  ormanArcherPrefab: {fileID: 4576098665919021704, guid: 7a02888a1f38bea40b9754b2b0820bb9, type: 3}
+  ormanMagePrefab: {fileID: 1318088375805393293, guid: 02307a1f6f3d99848af03dbf3e715c6d, type: 3}
+  ormanBugPrefab: {fileID: 6742438707094509723, guid: ccd138d0fbf7a544aaa2861dbe5d4f7b, type: 3}

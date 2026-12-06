@@ -8,12 +8,22 @@ namespace KulSunagi.Tests
     public class SilahTestleri
     {
         [Test]
-        public void AlevIziYurudukceVeBeklerkenLekeBirakir()
+        public void AlevHalkasiYakindakileriTutusturur()
         {
-            float r = FlameStats.Radius(1, 1f);
-            Assert.IsFalse(FlameStats.ShouldDrop(r * 0.5f, 0.3f, r), "az yürüdü, yeni leke yok");
-            Assert.IsTrue(FlameStats.ShouldDrop(r * 1.3f, 0.1f, r), "çapı kadar yürüdü");
-            Assert.IsTrue(FlameStats.ShouldDrop(0f, 1.3f, r), "dursa da arada bir leke düşer");
+            // Harun 2026-12-06: yerde iz yok; etrafta dönen küçük halka yakındaki birkaç düşmanı tutuşturur
+            Assert.AreEqual(1, FlameStats.TutusmaSayisi(1, false));
+            Assert.AreEqual(4, FlameStats.TutusmaSayisi(6, false));
+            Assert.Greater(FlameStats.TutusmaSayisi(6, true), FlameStats.TutusmaSayisi(6, false), "evrim daha çok yakar");
+            Assert.Less(FlameStats.HalkaYaricapi(1f), 1.6f, "halka çok küçük");
+            Assert.Greater(FlameStats.Menzil(1, 1f), FlameStats.HalkaYaricapi(1f));
+        }
+
+        [Test]
+        public void AlevYalnizEvrimdeVeBirKezSeker()
+        {
+            Assert.IsFalse(FlameStats.Sekebilir(false, false), "evrimsiz sekmez");
+            Assert.IsTrue(FlameStats.Sekebilir(true, false), "halkanın yaktığı seker");
+            Assert.IsFalse(FlameStats.Sekebilir(true, true), "sekmeyle yanan bir daha sekmez");
         }
 
         [Test]
@@ -22,8 +32,9 @@ namespace KulSunagi.Tests
             for (int l = 1; l < SkillInfo.MaxLevel; l++)
             {
                 Assert.Greater(FlameStats.Damage(l + 1), FlameStats.Damage(l));
-                Assert.Greater(FlameStats.Radius(l + 1, 1f), FlameStats.Radius(l, 1f));
+                Assert.Greater(FlameStats.Menzil(l + 1, 1f), FlameStats.Menzil(l, 1f));
                 Assert.Greater(FlameStats.Duration(l + 1), FlameStats.Duration(l));
+                Assert.GreaterOrEqual(FlameStats.TutusmaSayisi(l + 1, false), FlameStats.TutusmaSayisi(l, false));
             }
         }
 

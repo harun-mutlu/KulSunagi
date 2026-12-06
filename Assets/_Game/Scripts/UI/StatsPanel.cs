@@ -149,7 +149,7 @@ namespace KulSunagi
                 SkillId.Halka => $"Hasar {ShockStats.Damage(l) * dm:0}  ·  yarıçap {ShockStats.Radius(l, am):0.0} m  ·  {ShockStats.Cooldown(l, cm):0.00} sn",
                 SkillId.Yildirim => $"Hasar {LightningStats.Damage(l) * dm:0}  ·  {LightningStats.Strikes(l)} şimşek  ·  {LightningStats.Cooldown(l, cm):0.00} sn",
                 SkillId.Balta => $"Hasar {AxeStats.Damage(l) * dm:0}  ·  {AxeStats.Count(l) + extra} balta  ·  {AxeStats.Cooldown(l, cm):0.00} sn",
-                SkillId.Alev => $"Hasar {FlameStats.Damage(l) * dm:0}/0.5 sn  ·  yarıçap {FlameStats.Radius(l, am) * s.EvoArea(id):0.0} m  ·  {FlameStats.Duration(l):0.0} sn",
+                SkillId.Alev => $"Hasar {FlameStats.Damage(l) * dm:0}/0.5 sn  ·  {FlameStats.TutusmaSayisi(l, s.IsEvolved(id))} düşman/sn  ·  menzil {FlameStats.Menzil(l, am) * s.EvoArea(id):0.0} m  ·  {FlameStats.Duration(l):0.0} sn",
                 SkillId.Meteor => $"Hasar {MeteorStats.Damage(l) * dm:0}  ·  {MeteorStats.Count(l) + s.EvoCount(id)} taş  ·  yarıçap {MeteorStats.Radius(l, am):0.0} m  ·  {MeteorStats.Cooldown(l, cm):0.00} sn",
                 SkillId.Kasirga => $"Hasar {TornadoStats.Damage(l) * dm:0}/{TornadoStats.Tick:0.0} sn  ·  {TornadoStats.Count(l) + s.EvoCount(id)} hortum  ·  yarıçap {TornadoStats.Radius(l, am):0.0} m  ·  {TornadoStats.Cooldown(l, cm):0.00} sn",
                 SkillId.Zincir => $"Hasar {ChainStats.Damage(l) * dm:0}  ·  {ChainStats.Hops(l) + s.EvoCount(id)} sekme  ·  {ChainStats.Cooldown(l, cm):0.00} sn",

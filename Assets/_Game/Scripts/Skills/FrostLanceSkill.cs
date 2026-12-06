@@ -65,25 +65,27 @@ namespace KulSunagi
             float half = FrostStats.HalfWidth(s.AreaMul);
             float damage = FrostStats.Damage(level) * s.SkillDamageMul(SkillId.Buz);
             float slow = FrostStats.SlowTime(level) * s.DurationMul;
+            bool evo = s.IsEvolved(SkillId.Buz);
             for (int i = 0; i < count; i++)
             {
-                var t = targets[i % targets.Count].transform.position;
+                var t = targets[evo ? 0 : i % targets.Count].transform.position;
                 var dir = new Vector3(t.x - origin.x, 0f, t.z - origin.z);
                 dir = dir.sqrMagnitude > 0.0001f ? dir.normalized : run.Player.transform.forward;
-                if (i >= targets.Count)
+                if (evo) dir = FrostStats.YildizYonu(dir, i, count);
+                else if (i >= targets.Count)
                 {
                     // Hedeften çok mızrak: fazlası yelpaze gibi açılır
                     int extra = i - targets.Count + 1;
                     float ang = SpreadDeg * ((extra + 1) / 2) * (extra % 2 == 0 ? -1f : 1f);
                     dir = Quaternion.Euler(0f, ang, 0f) * dir;
                 }
-                Fire(enemies, origin, dir, length, half, damage, slow);
+                Fire(enemies, origin, dir, length, half, damage, slow, evo, i == 0);
             }
             GameAudio.Play("zap", 0.45f, 0.1f, 0.06f, 1.35f);
             run.Player.PlayCast();
         }
 
-        void Fire(EnemyManager enemies, Vector3 origin, Vector3 dir, float length, float half, float damage, float slow)
+        void Fire(EnemyManager enemies, Vector3 origin, Vector3 dir, float length, float half, float damage, float slow, bool evo, bool ilk)
         {
             enemies.Within(origin + dir * (length * 0.5f), length * 0.5f + half + 1f, cand);
             foreach (var e in cand)
@@ -91,6 +93,8 @@ namespace KulSunagi
                 var p = e.transform.position;
                 if (!FrostStats.InLance(origin.x, origin.z, dir.x, dir.z, length, half + e.radius, p.x, p.z)) continue;
                 e.slow = Mathf.Max(e.slow, slow);
+                float don = FrostStats.DonmaSuresi(e.kind, e.champion, evo);
+                if (don > 0f) e.stun = Mathf.Max(e.stun, don);
                 enemies.Damage(e, damage, dir * 2f, SkillId.Buz);
             }
 
@@ -107,11 +111,11 @@ namespace KulSunagi
             var fx = Effects.Instance;
             if (fx)
             {
-                fx.Sparks(a + dir * length, Ice, 10);
-                fx.Sparks(a + dir * (length * 0.5f), Color.white, 6);
-                fx.LightFlash(a + dir * 2f, Ice, 4f, 6f, 0.18f);
-                fx.Glow(a + dir * length, Ice, 2.2f, 0.2f);
-                fx.Scorch(a + dir * length, 1.3f, new Color(0.75f, 0.9f, 1f, 0.55f), Ice * 1.5f, 2.5f, true);
+                // Çok silahta göz yormasın: uçta küçük kıvılcım, ışık ve iz yalnız ilk mızrakta
+                fx.Sparks(a + dir * length, Ice, evo ? 4 : 8);
+                if (!ilk) return;
+                fx.LightFlash(a + dir * 2f, Ice, 3f, 6f, 0.15f);
+                fx.Scorch(a + dir * length, 1.1f, new Color(0.75f, 0.9f, 1f, 0.45f), Ice * 1.2f, 2f, true);
             }
         }
 

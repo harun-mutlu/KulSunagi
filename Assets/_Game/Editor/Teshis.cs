@@ -1549,8 +1549,8 @@ namespace KulSunagi.Editor
             var sb = new StringBuilder();
             sb.Append($"timeScale {Time.timeScale}, duraklama {run.IsPaused}, oyuncu {run.Player.transform.position} | ");
             var flame = run.GetComponent<FlameTrailSkill>();
-            var live = (System.Collections.IList)typeof(FlameTrailSkill).GetField("live", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(flame);
-            sb.Append($"alev lekesi {live.Count} | ");
+            var yanan = (System.Collections.ICollection)typeof(FlameTrailSkill).GetField("yananlar", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(flame);
+            sb.Append($"yanan düşman {yanan.Count} tutuşma {FlameTrailSkill.ToplamTutusma} sekme {FlameTrailSkill.ToplamSekme} | ");
             foreach (var e in EnemyManager.Instance.Active)
                 if (e.kind != EnemyKind.Minion) sb.Append($"{e.kind} can {e.hp:0}/{e.maxHp:0} yavaş {e.slow:0.00} uzaklık {Vector3.Distance(e.transform.position, run.Player.transform.position):0.0} | ");
             return sb.ToString();
@@ -2043,6 +2043,288 @@ namespace KulSunagi.Editor
             m.Invoke(ui, new object[] { "HIZ LÜTFU: 30 SN BOYUNCA %25 DAHA HIZLI KOŞARSIN", new Color(0.5f, 1f, 0.9f), 1.6f, false, false });
             m.Invoke(ui, new object[] { SwarmSchedule.Uyari, new Color(1f, 0.42f, 0.3f), 2.2f, true, false });
             return "iki yazı sırada";
+        }
+
+        /// <summary>Ana kameranın gördüğü karenin ortalama parlaklığı (sRGB 0-1) ve çok karanlık piksel oranı. Işık ayarını ölçmek için.</summary>
+        public static string EkranParlakligi()
+        {
+            var cam = Camera.main;
+            if (cam == null) return "kamera yok";
+            const int W = 480, H = 270;
+            var rt = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var eski = cam.targetTexture;
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.targetTexture = eski;
+            var onceki = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
+            RenderTexture.active = onceki;
+            RenderTexture.ReleaseTemporary(rt);
+            double top = 0; int karanlik = 0;
+            var px = tex.GetPixels32();
+            foreach (var c in px)
+            {
+                float l = (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) / 255f;
+                top += l;
+                if (l < 0.08f) karanlik++;
+            }
+            Object.DestroyImmediate(tex);
+            return $"ortalama parlaklık {top / px.Length:0.000} · çok karanlık %{100f * karanlik / px.Length:0.0}";
+        }
+
+        /// <summary>Harita kökündeki havada duran nesneler: görünür tabanı, altındaki en alçak zeminden 0.25 m'den yüksekte olanlar (edit ya da play).</summary>
+        public static string HavadaNesnelerOrman() => HavadaNesneler(RegionId.KulluOrman);
+        public static string HavadaNesnelerMezarlik() => HavadaNesneler(RegionId.DonmusMezarlik);
+        public static string HavadaNesnelerLav() => HavadaNesneler(RegionId.LavSunagi);
+
+        public static string HavadaOrnekOrman()
+        {
+            var l = new System.Collections.Generic.List<(Transform kok, float bosluk)>();
+            HavadaListesi(RegionId.KulluOrman, l);
+            var sb = new StringBuilder();
+            int ic = 0;
+            foreach (var (t, g) in l)
+            {
+                var p = t.position;
+                float r = new Vector2(p.x, p.z).magnitude;
+                if (r < 300f) ic++;
+            }
+            sb.Append($"r<300: {ic}/{l.Count} | ");
+            foreach (var (t, g) in l.OrderByDescending(x => x.bosluk).Take(6))
+            {
+                var p = t.position;
+                var rr = t.GetComponentInChildren<MeshRenderer>();
+                sb.Append($"{t.name} par={(t.parent ? t.parent.name : "-")} r={new Vector2(p.x, p.z).magnitude:0} y={p.y:0.0} zemin={Zemin.Yukseklik(p.x, p.z):0.0} min={rr.bounds.min.y:0.0} boy={rr.bounds.size.y:0.0} g={g:0.0}; ");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Havada duran dekoru görünen zemine indirir (gömmez: en alt noktası zemine değer). Sunak kristalleri gibi bilerek
+        /// havada duran parçalar atlanır. Sahneyi kaydeder. Dünya yenilenince de çalışır (SahneKurucu.HaritalariYenile).
+        /// </summary>
+        public static string ZemineOturt()
+        {
+            if (EditorApplication.isPlaying) return "Play modu açık; önce 'dur'.";
+            var rapor = new System.Collections.Generic.List<string>();
+            foreach (RegionId r in System.Enum.GetValues(typeof(RegionId))) rapor.Add(BolgeyiZemineOturt(r));
+            var sahne = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene();
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(sahne);
+            UnityEditor.SceneManagement.EditorSceneManager.SaveScene(sahne);
+            return string.Join(" | ", rapor);
+        }
+
+        public static string BolgeyiZemineOturt(RegionId bolge)
+        {
+            var l = new System.Collections.Generic.List<(Transform kok, float bosluk)>();
+            HavadaListesi(bolge, l);
+            int indi = 0;
+            foreach (var (t, g) in l)
+            {
+                if (t.GetComponentInParent<Altar>(true) != null) continue;
+                t.position -= Vector3.up * g;
+                indi++;
+            }
+            return $"{bolge}: {indi} nesne zemine indi";
+        }
+
+        static string HavadaNesneler(RegionId bolge) => HavadaListesi(bolge, null);
+
+        /// <summary>Her nesne (prefab kökü) için: parçalarının en alttakinin altındaki zemine boşluğu. Liste verilirse kökler ve boşlukları yazılır.</summary>
+        public static string HavadaListesi(RegionId bolge, System.Collections.Generic.List<(Transform kok, float bosluk)> liste)
+        {
+            var kok = HaritaKoku.Hepsi.FirstOrDefault(k => k != null && k.bolge == bolge);
+            if (kok == null) return "kök yok";
+            var eski = Zemin.Harita;
+            Zemin.Harita = HaritaVerisi.For(bolge);
+            var bosluklar = new System.Collections.Generic.Dictionary<Transform, float>();
+            // Görünen zemin: haritanın Terrain'i (yoksa Zemin formülü)
+            var ter = kok.GetComponentInChildren<Terrain>(true);
+            float Yer(Vector3 q) => ter != null ? ter.SampleHeight(q) + ter.transform.position.y : Zemin.Yukseklik(q.x, q.z);
+            try
+            {
+                foreach (var r in kok.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (r.GetComponent<Terrain>() != null) continue;
+                    var b = r.bounds;
+                    if (b.size.y < 0.05f) continue;
+                    var go = PrefabUtility.GetOutermostPrefabInstanceRoot(r.gameObject);
+                    var t = go != null ? go.transform : r.transform;
+                    // Zemin, nesnenin dayandığı yerde: pivot (ağaç gövdesi, taban) ve görünür merkezin altı; taç genişliği yamaçta yanıltır
+                    var pv = r.transform.position;
+                    float enAlcak = Mathf.Min(Yer(pv), Yer(b.center));
+                    float g = b.min.y - enAlcak;
+                    bosluklar[t] = bosluklar.TryGetValue(t, out float o) ? Mathf.Min(o, g) : g;
+                }
+            }
+            finally { Zemin.Harita = eski; }
+            var sayac = new System.Collections.Generic.Dictionary<string, int>();
+            var ornek = new System.Collections.Generic.Dictionary<string, string>();
+            int havada = 0;
+            foreach (var kv in bosluklar)
+            {
+                if (kv.Value < 0.25f) continue;
+                havada++;
+                liste?.Add((kv.Key, kv.Value));
+                string ad = System.Text.RegularExpressions.Regex.Replace(kv.Key.name, @"[\s_]*[\(\d\)]+$", "");
+                sayac[ad] = (sayac.TryGetValue(ad, out int n) ? n : 0) + 1;
+                var p = kv.Key.position;
+                if (!ornek.ContainsKey(ad)) ornek[ad] = $"({p.x:0},{p.z:0}) +{kv.Value:0.0}m";
+            }
+            return $"{bolge}: {bosluklar.Count} nesne, {havada} havada | " + string.Join(" · ", sayac.OrderByDescending(kv => kv.Value).Take(20).Select(kv => $"{kv.Key} {kv.Value} örn {ornek[kv.Key]}"));
+        }
+
+        /// <summary>Şerit denemesi: kart açmadan silah seviyesi, evrim ve pasif ekler (şerit kendiliğinden yenilenmeli).</summary>
+        public static string SeritDene()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var sk = (System.Collections.Generic.Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+            foreach (var id in new[] { SkillId.Bicak, SkillId.Yildirim, SkillId.Halka, SkillId.Meteor, SkillId.Balta, SkillId.Buz })
+            {
+                sk[id] = sk.TryGetValue(id, out int l) ? Mathf.Min(6, l + 2) : 3;
+                (typeof(RunManager).GetField("SkillLeveled", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(run) as System.Action<SkillId, int>)?.Invoke(id, sk[id]);
+            }
+            run.Stats.Evolve(SkillId.Yildirim);
+            (typeof(RunManager).GetField("SkillEvolved", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(run) as System.Action<SkillId>)?.Invoke(SkillId.Yildirim);
+            foreach (var p in new[] { PassiveId.Guc, PassiveId.Zirh, PassiveId.SeriEl, PassiveId.Miknatis }) run.Stats.Apply(p, 1f);
+            return string.Join(", ", sk.Select(kv => kv.Key + " " + kv.Value)) + " | pasif " + string.Join(", ", run.Stats.Levels.Select(kv => kv.Key + " " + kv.Value));
+        }
+
+        /// <summary>Play modunda: lav bölgesinin bütün mob türlerini oyuncunun önüne dizer ve oyunu dondurur (parlaklık kıyası).</summary>
+        public static string LavDizisi()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position;
+            var fwd = Vector3.ProjectOnPlane(Camera.main.transform.forward, Vector3.up).normalized;
+            var right = Vector3.Cross(Vector3.up, fwd);
+            var turler = new[] { EnemyKind.MagmaSlime, EnemyKind.Scorpion, EnemyKind.Exploder, EnemyKind.EmberSpirit, EnemyKind.Hound,
+                EnemyKind.ObsidianGolem, EnemyKind.KorAkrebi, EnemyKind.BlightQueen, EnemyKind.MagmaGiant };
+            for (int i = 0; i < turler.Length; i++)
+            {
+                int sira = i < 5 ? 0 : 1, k = sira == 0 ? i - 2 : i - 7;
+                EnemyManager.Instance.Spawn(turler[i], p + fwd * (5f + sira * 7f) + right * (k * (sira == 0 ? 3.2f : 5.5f)));
+            }
+            Time.timeScale = 0f;
+            return string.Join(", ", turler) + " dizildi, oyun durdu.";
+        }
+
+        public static string ZamanDevam() { Time.timeScale = 1f; return "devam"; }
+
+        static float gecisEnUzun, gecisToplam; static int gecisKare; static double gecisBitis;
+        static System.Collections.Generic.List<float> gecisKareler = new System.Collections.Generic.List<float>();
+
+        /// <summary>Play modunda: harita geçişinin adımlarını ve sonraki 4 sn'deki kare sürelerini ölçer (GecisSonucu ile okunur).</summary>
+        public static string GecisOlc(int bolge)
+        {
+            var rd = RegionDirector.Instance;
+            if (rd == null) return "Play modunda değil.";
+            var r = (RegionId)bolge;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            HaritaKoku.Etkinlestir(r);
+            long kok = sw.ElapsedMilliseconds; sw.Restart();
+            rd.DebugSetRegion(r);
+            long kalan = sw.ElapsedMilliseconds;
+            gecisEnUzun = 0f; gecisToplam = 0f; gecisKare = 0; gecisKareler.Clear();
+            gecisBitis = EditorApplication.timeSinceStartup + 4.0;
+            EditorApplication.update -= GecisKareSay;
+            EditorApplication.update += GecisKareSay;
+            return $"kok={kok}ms ayar={kalan}ms";
+        }
+        public static string GecisOlcOrman() => GecisOlc(0);
+        public static string GecisOlcMezarlik() => GecisOlc(1);
+        public static string GecisOlcLav() => GecisOlc(2);
+
+        static int sonKare = -1;
+        static void GecisKareSay()
+        {
+            if (Time.frameCount != sonKare)
+            {
+                sonKare = Time.frameCount;
+                float dt = Time.unscaledDeltaTime * 1000f;
+                gecisKare++; gecisToplam += dt; gecisEnUzun = Mathf.Max(gecisEnUzun, dt);
+                if (gecisKareler.Count < 12) gecisKareler.Add(dt);
+            }
+            if (EditorApplication.timeSinceStartup > gecisBitis) EditorApplication.update -= GecisKareSay;
+        }
+        public static string GecisSonucu() => $"kare={gecisKare} enUzun={gecisEnUzun:0}ms toplam={gecisToplam:0}ms ilkKareler=[{string.Join(" ", gecisKareler.Select(k => k.ToString("0")))}] engelYaz={EnemyManager.SonEngelMs:0}ms";
+
+        /// <summary>Play modunda: Alev İzi'ni 6. seviyeye çıkarır (evrimli=true ise evrimleştirir) ve yanan düşman sayısını döndürür.</summary>
+        public static string AlevDene(bool evrimli)
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var sk = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
+            sk[SkillId.Alev] = 6;
+            if (evrimli && !run.Stats.IsEvolved(SkillId.Alev)) run.Stats.Evolve(SkillId.Alev);
+            return SilahDurumu().Split('|')[1];
+        }
+        public static string AlevDeneEvrimsiz() => AlevDene(false);
+        public static string AlevDeneEvrimli() => AlevDene(true);
+
+        public static string AlevTeshis()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var f = run.GetComponent<FlameTrailSkill>();
+            var ps = (ParticleSystem)typeof(FlameTrailSkill).GetField("flames", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f);
+            var l = new List<Enemy>();
+            int lv = run.LevelOf(SkillId.Alev);
+            EnemyManager.Instance.FindNearest(run.Player.transform.position, 10, FlameStats.Menzil(Mathf.Max(1, lv), run.Stats.AreaMul), l);
+            return $"seviye={lv} enabled={f.enabled} parcacik={ps.particleCount} yakin={l.Count} timeScale={Time.timeScale} paused={run.IsPaused}";
+        }
+
+        /// <summary>Play modunda: oyuncunun çevresine 3-5 m'ye 8 iskelet koyar (yakın silah denemesi).</summary>
+        public static string YakinaDusman()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position;
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i * Mathf.PI / 8f, r = 3f + (i % 5);
+                EnemyManager.Instance.Spawn(EnemyKind.Minion, p + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r));
+            }
+            return "16 iskelet";
+        }
+
+        /// <summary>Play modunda: verilen türden bir eliti oyuncunun 7 m önüne koyar ve hemen öldürür (ölüm görüntüsü teşhisi).</summary>
+        static string EliteOldur(EnemyKind k)
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position + new Vector3(0f, 0f, 7f);
+            var e = EnemyManager.Instance.Spawn(k, p);
+            EnemyManager.Instance.Damage(e, e.hp + 1f, Vector3.zero);
+            return k + " öldü";
+        }
+        public static string OlEl() => EliteOldur(EnemyKind.Elite);
+        public static string OlTrol() => EliteOldur(EnemyKind.ForestTroll);
+        public static string OlMantar() => EliteOldur(EnemyKind.MushroomGiant);
+        public static string OlTazi() => EliteOldur(EnemyKind.Hound);
+
+        /// <summary>Play modunda: bu turda modeli değişen prefabların VAT'ını pişirir (orman görünüşleri ve Magma Hound'lu Kül Tazısı).
+        /// Tam pişirme (VatPisirici.Pisir) VAT'ı hiç olmayan elitelere de VAT bağlar: onu kullanma.</summary>
+        public static string OrmanVat() => string.Concat(new[] { "AgacAdam", "OrmanMantari", "Kuzgun", "Skawg", "AgacGolemi", "OrmanBekcisi", "KulTazisi" }.Select(VatPisirici.PisirTek));
+
+        /// <summary>Play modunda: oyuncunun önüne orman görünüşlü sıradanlardan bir halka koyar (ormanda).</summary>
+        static readonly EnemyKind[] OrmanTurleri = { EnemyKind.Minion, EnemyKind.Archer, EnemyKind.Bug, EnemyKind.Rogue, EnemyKind.Knight, EnemyKind.Mage };
+
+        public static string OrmanSurusu()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var p = run.Player.transform.position;
+            for (int i = 0; i < 12; i++)
+            {
+                float a = i / 12f * Mathf.PI * 2f;
+                var tur = OrmanTurleri[i % OrmanTurleri.Length];
+                EnemyManager.Instance.Spawn(tur, p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (6f + i % 3));
+            }
+            return "12 sıradan: " + string.Join(", ", OrmanTurleri);
         }
 
         public static string SesiKapat() { EditorUtility.audioMasterMute = true; return "Editör sesi kapalı."; }

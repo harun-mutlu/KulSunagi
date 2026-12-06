@@ -114,17 +114,28 @@ namespace KulSunagi
         public static float Radius(float areaMul) => 2.0f * areaMul;
     }
 
-    /// <summary>Alev İzi: yürüdüğün yere yanan kor lekeleri bırakır; üstündeki düşmanlar yanar.</summary>
+    /// <summary>
+    /// Alev Çemberi (Harun 2026-12-06): oyuncunun çevresinde dönen küçük alev halkası; her saniye yakındaki birkaç düşmanı
+    /// tutuşturur, yanan düşman birkaç saniye yanar. Evrimde (Cehennem Çemberi) daha çok düşman tutuşur ve halkanın yaktığı
+    /// her düşmandan ateş bir kez yanındakine sıçrar.
+    /// </summary>
     public static class FlameStats
     {
         public const float TickInterval = 0.5f;
-        public const int MaxPatches = 48;
+        public const float TutusmaAraligi = 1f;
+        public const float SekmeMenzili = 4f;
         /// <summary>Bir yanma vuruşunun hasarı (her yarım saniyede).</summary>
         public static float Damage(int level) => (4f + 2.5f * level) * 1.4f; // 2026-12-03 denge: %40 güçlü
-        public static float Radius(int level, float areaMul) => (1.3f + 0.1f * level) * areaMul;
-        public static float Duration(int level) => 2f + 0.3f * level;
-        /// <summary>Yeni leke: oyuncu yarıçapın yarısından fazla yürüdüyse (şerit kesintisiz görünsün) ya da bir süredir yeni leke düşmediyse.</summary>
-        public static bool ShouldDrop(float moved, float sinceDrop, float radius) => moved >= radius * 0.6f || sinceDrop >= 1.2f;
+        /// <summary>Yanma süresi (sn).</summary>
+        public static float Duration(int level) => 2.6f + 0.3f * level;
+        /// <summary>Halkanın tutuşturabildiği uzaklık (m).</summary>
+        public static float Menzil(int level, float areaMul) => (4.5f + 0.25f * level) * areaMul;
+        /// <summary>Dönen alev halkasının görünen yarıçapı (m): çok küçük.</summary>
+        public static float HalkaYaricapi(float areaMul) => 1.1f * Math.Min(areaMul, 1.3f);
+        /// <summary>Bir saniyede tutuşturulan düşman: 1, 1, 2, 2, 3, 4; evrimde +3.</summary>
+        public static int TutusmaSayisi(int level, bool evrimli) => (level >= 6 ? 4 : 1 + (level - 1) / 2) + (evrimli ? 3 : 0);
+        /// <summary>Ateş yalnız evrimde ve yalnız halkanın doğrudan yaktığı düşmandan sıçrar (tek sekme).</summary>
+        public static bool Sekebilir(bool evrimli, bool sekmedenYandi) => evrimli && !sekmedenYandi;
     }
 
     /// <summary>Buz Mızrağı: en yakın düşmana doğru delip geçen buz ışını; vurduklarını yavaşlatır.</summary>
@@ -137,6 +148,18 @@ namespace KulSunagi
         public static float Length(int level) => 13f + 0.8f * level;
         public static float HalfWidth(float areaMul) => 0.55f * areaMul;
         public static float SlowTime(int level) => 1.6f + 0.15f * level;
+
+        /// <summary>Ebedi Kış: i. mızrağın yönü. İlki hedefe, kalanlar oyuncunun çevresine eşit aralıkla (yıldız).</summary>
+        public static UnityEngine.Vector3 YildizYonu(UnityEngine.Vector3 ilk, int i, int sayi)
+        {
+            ilk.y = 0f;
+            ilk = ilk.sqrMagnitude > 0.0001f ? ilk.normalized : UnityEngine.Vector3.forward;
+            return UnityEngine.Quaternion.Euler(0f, 360f * i / Math.Max(1, sayi), 0f) * ilk;
+        }
+
+        /// <summary>Ebedi Kış dondurması: sıradan düşman 1 sn durur; elit, şampiyon ve boss yalnız yavaşlar.</summary>
+        public static float DonmaSuresi(EnemyKind kind, bool champion, bool evrimli) =>
+            evrimli && !EnemyRules.IsBigGame(kind, champion) ? 1f : 0f;
 
         /// <summary>(px,pz) noktası, (ox,oz)'dan birim (dx,dz) yönüne uzanan mızrağın içinde mi.</summary>
         public static bool InLance(float ox, float oz, float dx, float dz, float length, float halfWidth, float px, float pz)
@@ -158,7 +181,7 @@ namespace KulSunagi
             SkillId.Halka => "Şok Halkası",
             SkillId.Balta => "Savrulan Balta",
             SkillId.Hancer => "Hançer Yağmuru",
-            SkillId.Alev => "Alev İzi",
+            SkillId.Alev => "Alev Çemberi",
             SkillId.Buz => "Buz Mızrağı",
             SkillId.Meteor => "Göktaşı",
             SkillId.Kasirga => "Kül Kasırgası",
@@ -212,7 +235,7 @@ namespace KulSunagi
             SkillId.Halka => "Genişleyen bir dalga yakındaki düşmanları geri savurur.",
             SkillId.Balta => "Hedefe uçup geri dönen balta. Gidişte de dönüşte de keser.",
             SkillId.Hancer => "Hançerler bir düşmana kilitlenir ve peşini bırakmaz.",
-            SkillId.Alev => "Yürüdüğün yerde kor bırakır, üstüne basan yanar.",
+            SkillId.Alev => "Etrafında dönen küçük alev halkası yakındaki düşmanları tutuşturur.",
             SkillId.Buz => "Önündeki herkesi delip geçen buz mızrağı. Vurduğunu yavaşlatır.",
             SkillId.Meteor => "Kalabalık düşman gruplarının üstüne gökten kor taşları yağar.",
             SkillId.Kasirga => "Kül hortumları düşmanlara doğru ilerler, yakındakileri içine çekip öğütür.",

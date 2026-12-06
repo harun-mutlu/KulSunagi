@@ -83,7 +83,7 @@ namespace KulSunagi
         int fpsFrames;
         int lastDangerStep;
         // HUD metinleri yalnız değerleri değişince yeniden yazılır (her kare dize üretip canvas'ı kirletmesin)
-        long hpKey = -1, xpKey = -1, timeKey = -1, modeKey = -1, killKey = -1, dangerKey = -1, altarKey = -1;
+        long hpKey = -1, stripKey = -1, xpKey = -1, timeKey = -1, modeKey = -1, killKey = -1, dangerKey = -1, altarKey = -1;
         bool eliteWarned;
         InputAction tab, etkilesim;
         TuccarPaneli tuccar;
@@ -396,6 +396,9 @@ namespace KulSunagi
             UiFactory.SetBar(xpFill, run.Xp.Fraction);
             if (xpMat != null) { xpMat.SetFloat(FillId, run.Xp.Fraction); xpMat.SetFloat(LagId, run.Xp.Fraction); }
             if (Degisti(ref xpKey, run.Xp.Level)) levelText.text = "Seviye " + run.Xp.Level;
+            // Silah/pasif/eşya değişince şerit hemen yenilenir (kart, sandık, tüccar evrimi; eskiden bir sonraki karta kadar eski kalıyordu)
+            var st = run.Stats;
+            if (Degisti(ref stripKey, SeritDuzeni.Anahtar(run.Skills, st.IsEvolved, st.Levels, st.IsEvolved, run.Items.Total, run.Items.Items.Count))) RebuildStrip();
             int sec = (int)run.Elapsed;
             if (Degisti(ref timeKey, sec)) timeText.text = Format(run.Elapsed);
             var region = RegionDirector.Instance;
@@ -635,34 +638,44 @@ namespace KulSunagi
         static readonly Color SilahTuruncu = new Color(1f, 0.62f, 0.28f);
         static readonly Color EvoColor = new Color(1f, 0.32f, 0.5f);
 
-        /// <summary>Sol alttaki ikon şeridi: silahlar (seviye rozetli) ve eşyalar (adetli). Ayrıntılar Tab panelinde.</summary>
+        /// <summary>Sol alttaki ikon şeridi: üstte silahlar, altında pasifler (seviye rozetli), en altta eşyalar (adetli). Ayrıntılar Tab panelinde.</summary>
         void RebuildStrip()
         {
             var run = RunManager.Instance;
+            if (run == null || strip == null) return;
             var cfg = run.Config;
             UiFactory.Clear(strip);
+            var lay = SeritDuzeni.Varsayilan;
             float x = 0f;
             foreach (var kv in run.Skills)
             {
-                var slot = UiFactory.Rect("Silah", strip, Vector2.zero, Vector2.zero, new Vector2(x, 56), new Vector2(x + 70, 126));
-                UiFactory.Sprite("Zemin", slot, cfg.cardFill, new Color(0.05f, 0.055f, 0.08f, 0.8f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
-                UiFactory.Sprite("Ikon", slot, cfg.SkillIcon(kv.Key), Color.white, Vector2.zero, Vector2.one, new Vector2(6, 6), new Vector2(-6, -6));
                 bool evo = run.Stats.IsEvolved(kv.Key);
-                UiFactory.Sprite("Kenar", slot, cfg.cardBorder, evo ? EvoColor : new Color(1f, 0.6f, 0.3f, 0.7f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
-                UiFactory.Title("Sv", slot, evo ? "EVR" : kv.Value.ToString(), evo ? 15 : 20, TextAnchor.LowerRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-5, 2)).color = Gold;
-                x += 78f;
+                Yuva("Silah", lay.SilahY, lay.Silah, x, cfg.SkillIcon(kv.Key), evo ? EvoColor : new Color(1f, 0.6f, 0.3f, 0.7f), SeritDuzeni.Rozet(kv.Value, evo), evo ? 13 : 17);
+                x += lay.Silah + lay.Ara;
+            }
+            x = 0f;
+            foreach (var kv in run.Stats.Levels)
+            {
+                bool evo = run.Stats.IsEvolved(kv.Key);
+                Yuva("Pasif", lay.PasifY, lay.Pasif, x, cfg.PassiveIcon(kv.Key), evo ? EvoColor : new Color(0.55f, 0.75f, 1f, 0.7f), SeritDuzeni.Rozet(kv.Value, evo), evo ? 11 : 14);
+                x += lay.Pasif + lay.Ara;
             }
             x = 0f;
             foreach (var id in run.Items.Items)
             {
-                var slot = UiFactory.Rect("Esya", strip, Vector2.zero, Vector2.zero, new Vector2(x, 0), new Vector2(x + 48, 48));
-                var c = RarityColor(ItemInfo.RarityOf(id));
-                UiFactory.Sprite("Zemin", slot, cfg.cardFill, new Color(0.05f, 0.055f, 0.08f, 0.8f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
-                UiFactory.Sprite("Ikon", slot, cfg.ItemIcon(id), Color.white, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
-                UiFactory.Sprite("Kenar", slot, cfg.cardBorder, c, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
                 int count = run.Items.Count(id);
-                if (count > 1) UiFactory.Title("Adet", slot, count.ToString(), 15, TextAnchor.LowerRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-3, 0));
-                x += 53f;
+                Yuva("Esya", lay.EsyaY, lay.Esya, x, cfg.ItemIcon(id), RarityColor(ItemInfo.RarityOf(id)), count > 1 ? count.ToString() : null, 13);
+                x += lay.Esya + lay.Ara;
+            }
+
+            void Yuva(string ad, float y, float boy, float sol, Sprite ikon, Color kenar, string rozet, int font)
+            {
+                var slot = UiFactory.Rect(ad, strip, Vector2.zero, Vector2.zero, new Vector2(sol, y), new Vector2(sol + boy, y + boy));
+                UiFactory.Sprite("Zemin", slot, cfg.cardFill, new Color(0.05f, 0.055f, 0.08f, 0.8f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+                float pay = Mathf.Round(boy * 0.09f);
+                UiFactory.Sprite("Ikon", slot, ikon, Color.white, Vector2.zero, Vector2.one, new Vector2(pay, pay), new Vector2(-pay, -pay));
+                UiFactory.Sprite("Kenar", slot, cfg.cardBorder, kenar, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, sliced: true);
+                if (rozet != null) UiFactory.Title("Sv", slot, rozet, font, TextAnchor.LowerRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-4, 1)).color = Gold;
             }
         }
 
@@ -1121,12 +1134,15 @@ namespace KulSunagi
             foreach (var id in list) { total += run.DamageOf(id); best = Mathf.Max(best, run.DamageOf(id)); }
             var head = UiFactory.Text("Baslik", endDamage, $"Verilen hasar  ·  {Short(total)}", 22, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -36), Vector2.zero, FontStyle.Normal);
             head.color = Gold;
-            float y = -50f;
+            // En fazla 5 satır görünür, fazlası tekerlekle kaydırılır (6+ silahta düğmelerin üstüne taşıyordu)
+            var alan = UiFactory.Rect("Liste", endDamage, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -50f - HasarListesiBoyu), new Vector2(0, -50f));
+            var inner = list.Count > HasarSatiri ? UiFactory.Kaydirilir(alan) : alan;
+            float y = 0f;
             foreach (var id in list)
             {
                 float d = run.DamageOf(id);
                 bool evo = run.Stats.IsEvolved(id);
-                var row = UiFactory.Rect("Satir", endDamage, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 40), new Vector2(0, y));
+                var row = UiFactory.Rect("Satir", inner, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, y - 40), new Vector2(0, y));
                 UiFactory.Sprite("Ikon", row, cfg.SkillIcon(id), Color.white, Vector2.zero, Vector2.zero, new Vector2(0, 2), new Vector2(36, 38));
                 var name = UiFactory.Text("Ad", row, $"{run.SkillName(id)}  {(evo ? "EVR" : run.LevelOf(id).ToString())}", 20, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), new Vector2(46, 0), new Vector2(300, 0), FontStyle.Normal);
                 name.color = evo ? EvoColor : Color.white;
@@ -1136,9 +1152,15 @@ namespace KulSunagi
                 int pct = total > 0f ? Mathf.RoundToInt(d / total * 100f) : 0;
                 var val = UiFactory.Text("Deger", row, $"{Short(d)}  ·  %{pct}", 20, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-170, 0), Vector2.zero, FontStyle.Normal);
                 val.color = Muted;
-                y -= 44f;
+                y -= SatirAraligi;
             }
+            if (inner != alan) UiFactory.Boy(inner, y + 10f);
         }
+
+        /// <summary>Bitiş ekranındaki hasar listesinde aynı anda görünen satır sayısı ve satır aralığı.</summary>
+        public const int HasarSatiri = 5;
+        public const float SatirAraligi = 44f;
+        public const float HasarListesiBoyu = HasarSatiri * SatirAraligi;
 
         /// <summary>12.345 → "12.3K", 1.234.567 → "1.2M".</summary>
         public static string Short(float v)

@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!43 &-966707291533150547
+--- !u!43 &-8494787970076674132
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 0
     m_UVInfo: 0
   m_LocalAABB:
-    m_Center: {x: -0.00020560622, y: 0.72291195, z: -0.35168225}
-    m_Extent: {x: 0.8182101, y: 0.7694063, z: 1.6971023}
+    m_Center: {x: -0.0002834201, y: 0.722912, z: -0.3519072}
+    m_Extent: {x: 0.8181367, y: 0.7694064, z: 1.6964486}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 
@@ -190,45 +190,7 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 41442
         m_IndexCount: 1536
---- !u!114 &11400000
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 27b7b0c73e392534b87397f5220de305, type: 3}
-  m_Name: Vat_Akrep
-  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.VatVeri
-  mesh: {fileID: -966707291533150547}
-  malzemeler:
-  - {fileID: 1308817323579806613}
-  klipler:
-  - bas: 0
-    kare: 9
-    sure: 0.5833334
-    dongu: 1
-    cikis: -1
-  - bas: 9
-    kare: 37
-    sure: 2.3333335
-    dongu: 0
-    cikis: 0.9
-  - bas: 46
-    kare: 11
-    sure: 0.6666667
-    dongu: 0
-    cikis: -1
-  - bas: 0
-    kare: 0
-    sure: 0
-    dongu: 0
-    cikis: 0
-  yaricap: 2.0350947
-  merkez: {x: -0.00020560622, y: 0.72291195, z: -0.35168225}
---- !u!21 &1308817323579806613
+--- !u!21 &-6360716132568617238
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
@@ -276,7 +238,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EmissionMap:
-        m_Texture: {fileID: 2800000, guid: 82857ab3aaa4c2a428d32447dfe853a8, type: 3}
+        m_Texture: {fileID: 2800000, guid: 470fec6999511ce42b73bdd9ae99be70, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
@@ -362,8 +324,46 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
+    - _EmissionColor: {r: 1.8, g: 1.8, b: 1.8, a: 1.8}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _VatInfo: {r: 2048, g: 3, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27b7b0c73e392534b87397f5220de305, type: 3}
+  m_Name: Vat_Akrep
+  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.VatVeri
+  mesh: {fileID: -8494787970076674132}
+  malzemeler:
+  - {fileID: -6360716132568617238}
+  klipler:
+  - bas: 0
+    kare: 9
+    sure: 0.5833334
+    dongu: 1
+    cikis: -1
+  - bas: 9
+    kare: 37
+    sure: 2.3333335
+    dongu: 0
+    cikis: 0.9
+  - bas: 46
+    kare: 11
+    sure: 0.6666667
+    dongu: 0
+    cikis: -1
+  - bas: 0
+    kare: 0
+    sure: 0
+    dongu: 0
+    cikis: 0
+  yaricap: 2.03452
+  merkez: {x: -0.0002834201, y: 0.722912, z: -0.3519072}

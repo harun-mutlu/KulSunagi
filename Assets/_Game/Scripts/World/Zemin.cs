@@ -12,6 +12,17 @@ namespace KulSunagi
         /// <summary>Etkin haritanın elle yerleştirilen yapısı (platolar, dere, sunaklar).</summary>
         public static HaritaVerisi Harita = HaritaVerisi.KulluOrman;
 
+        // Arka plan iş parçacığı başka bir haritayı hesaplarken onu kullanır (harita geçişi için ön hesap); genel harita değişmez.
+        [System.ThreadStatic] static HaritaVerisi yerel;
+        static HaritaVerisi Aktif => yerel ?? Harita;
+
+        /// <summary>f'yi bu iş parçacığında h haritası etkinmiş gibi çalıştırır (yükseklik, lav, platolar).</summary>
+        public static void Haritada(HaritaVerisi h, System.Action f)
+        {
+            var e = yerel; yerel = h;
+            try { f(); } finally { yerel = e; }
+        }
+
         /// <summary>Oynanabilir dairenin yarıçapı (m); dışı orman ve dağ halkası.</summary>
         public const float OynanisYaricapi = 310f;
         /// <summary>Arazinin yarım kenarı (m): Terrain (-370..370).</summary>
@@ -24,8 +35,8 @@ namespace KulSunagi
         public const float KenarGurultu = 0.05f;
 
         /// <summary>Oyuncunun koşuya ve her bölgeye başladığı nokta (XZ).</summary>
-        public static Vector2 Baslangic => Harita.baslangic;
-        public static Vector3 BaslangicNoktasi => Yere(new Vector3(Harita.baslangic.x, 0f, Harita.baslangic.y));
+        public static Vector2 Baslangic => Aktif.baslangic;
+        public static Vector3 BaslangicNoktasi => Yere(new Vector3(Aktif.baslangic.x, 0f, Aktif.baslangic.y));
 
         // Arazi tabanı: hafif dalgalı açık orman zemini (platolar ve dere üstüne eklenir)
         const float A1 = 4.5f, F1 = 1f / 150f, Am = 2.2f, Fm = 1f / 60f, A2 = 0.7f, F2 = 1f / 22f;
@@ -58,7 +69,7 @@ namespace KulSunagi
         /// <summary>Dalgalı taban; meydan ve simge yapıların çevresinde düzleşir.</summary>
         public static float Taban(float x, float z)
         {
-            var H = Harita;
+            var H = Aktif;
             var q = new Vector2(x, z);
             float duz = Smooth(H.baslangicYaricapi, H.baslangicYaricapi + DuzGecis, Vector2.Distance(q, H.baslangic));
             foreach (var s in H.simgeler)
@@ -76,28 +87,29 @@ namespace KulSunagi
             => p.r * (1f + KenarGurultu * 2f * (Mathf.PerlinNoise(ca * 1.7f + p.x * 0.01f + O3 + 50f, sa * 1.7f + p.z * 0.01f + O1 + 50f) - 0.5f));
 
         /// <summary>Platonun a açısındaki (rad) uçurum kenarı yarıçapı.</summary>
-        public static float KenarYaricapi(int plato, float a) => KenarR(Harita.platolar[plato], Mathf.Cos(a), Mathf.Sin(a));
+        public static float KenarYaricapi(int plato, float a) => KenarR(Aktif.platolar[plato], Mathf.Cos(a), Mathf.Sin(a));
 
         /// <summary>Platonun düzlük yüksekliği (merkezdeki taban + h).</summary>
         public static float PlatoUstu(int plato)
         {
-            if (ustHarita != Harita)
+            var h = Aktif;
+            float[] u;
+            lock (ustler) { if (!ustler.TryGetValue(h, out u)) u = null; }
+            if (u == null)
             {
-                var u = new float[Harita.platolar.Length];
-                for (int i = 0; i < u.Length; i++) { var p = Harita.platolar[i]; u[i] = Taban(p.x, p.z) + p.h; }
-                ustler = u;
-                ustHarita = Harita;
+                u = new float[h.platolar.Length];
+                for (int i = 0; i < u.Length; i++) { var p = h.platolar[i]; u[i] = Taban(p.x, p.z) + p.h; }
+                lock (ustler) ustler[h] = u;
             }
-            return ustler[plato];
+            return u[plato];
         }
-        static HaritaVerisi ustHarita;
-        static float[] ustler;
+        static readonly System.Collections.Generic.Dictionary<HaritaVerisi, float[]> ustler = new System.Collections.Generic.Dictionary<HaritaVerisi, float[]>();
 
         /// <summary>Platoların ve rampalarının yüksekliği (etki dışında 0); en yükseği.</summary>
         static float PlatoKatkisi(float x, float z)
         {
             float P = 0f;
-            var ps = Harita.platolar;
+            var ps = Aktif.platolar;
             for (int i = 0; i < ps.Length; i++)
             {
                 ref readonly var p = ref ps[i];
@@ -154,7 +166,7 @@ namespace KulSunagi
         public static float DereUzakligi(float x, float z)
         {
             float m = float.MaxValue;
-            foreach (var d in Harita.dereler)
+            foreach (var d in Aktif.dereler)
                 for (int i = 1; i < d.Length; i++)
                 {
                     var a = d[i - 1]; var b = d[i];
@@ -167,12 +179,12 @@ namespace KulSunagi
         }
 
         /// <summary>Lav haritasında nokta lav nehrinin içinde mi (köprü altı ve kıyı değil).</summary>
-        public static bool LavdaMi(float x, float z) => Harita.lav && DereKatkisi(x, z) > Harita.dereDerinlik * 0.45f;
+        public static bool LavdaMi(float x, float z) => Aktif.lav && DereKatkisi(x, z) > Aktif.dereDerinlik * 0.45f;
 
         /// <summary>Derenin oyduğu derinlik: yumuşak kenarlı, her yerinden inilip çıkılır; köprülerin altı dolu.</summary>
         static float DereKatkisi(float x, float z)
         {
-            var H = Harita;
+            var H = Aktif;
             if (H.dereler.Length == 0) return 0f;
             float yari = H.dereGen * 0.5f;
             float d = DereUzakligi(x, z);
@@ -231,7 +243,7 @@ namespace KulSunagi
         public static HaritaVerisi.SunakYeri[] Sunaklar()
         {
             var l = new System.Collections.Generic.List<HaritaVerisi.SunakYeri>();
-            foreach (var s in Harita.sunaklar) if (s.tur != Altar.AltarType.Miknatis) l.Add(s);
+            foreach (var s in Aktif.sunaklar) if (s.tur != Altar.AltarType.Miknatis) l.Add(s);
             return l.ToArray();
         }
 
@@ -248,7 +260,7 @@ namespace KulSunagi
         public static Vector2[] MiknatisYerleri()
         {
             var l = new System.Collections.Generic.List<Vector2>();
-            foreach (var s in Harita.sunaklar) if (s.tur == Altar.AltarType.Miknatis) l.Add(s.Konum);
+            foreach (var s in Aktif.sunaklar) if (s.tur == Altar.AltarType.Miknatis) l.Add(s.Konum);
             return l.ToArray();
         }
 
