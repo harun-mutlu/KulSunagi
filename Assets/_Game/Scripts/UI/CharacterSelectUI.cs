@@ -80,7 +80,7 @@ namespace KulSunagi
         bool menuStage = true, menuPicking;
         int menuFocus;
         /// <summary>Ana menüden açılan paneller (GameUI bağlar).</summary>
-        public Action OpenSettings, OpenShop, OpenAchievements, OpenEvrimKitabi, OpenGecmis;
+        public Action OpenSettings, OpenShop, OpenAchievements, OpenEvrimKitabi, OpenGecmis, OpenGuncelleme;
         /// <summary>"Yeniden dene" sahneyi yeniden yükler: ana menü atlanır, doğrudan mod seçimi açılır.</summary>
         public static bool SkipMainMenu;
 
@@ -231,14 +231,14 @@ namespace KulSunagi
 
         MenuItem guncelle;
 
-        /// <summary>Yeni sürüm bulununca menünün başına GÜNCELLE eklenir; indirme sürerken satır ilerlemeyi gösterir.</summary>
+        /// <summary>Yeni sürüm bulununca menünün başına GÜNCELLE eklenir; tıklanınca indirme başlar ve güncelleme paneli açılır, satır ilerlemeyi gösterir.</summary>
         void GuncellemeSatiri()
         {
             var d = Guncelleyici.Durum;
             if (d == Guncelleyici.Hal.Bos) return;
             if (guncelle == null)
             {
-                guncelle = AddMenu("GÜNCELLE", Guncelleyici.Guncelle);
+                guncelle = AddMenu("GÜNCELLE", () => { Guncelleyici.Guncelle(); OpenGuncelleme?.Invoke(); });
                 menuItems.Remove(guncelle);
                 menuItems.Insert(0, guncelle);
                 guncelle.rt.SetAsFirstSibling();
@@ -252,7 +252,7 @@ namespace KulSunagi
             guncelle.label.text = d switch
             {
                 Guncelleyici.Hal.Iniyor => $"İNDİRİLİYOR %{Mathf.FloorToInt(Guncelleyici.Ilerleme * 100f)}",
-                Guncelleyici.Hal.Kuruluyor => "KURULUYOR",
+                Guncelleyici.Hal.Indi => "YENİDEN BAŞLAT",
                 Guncelleyici.Hal.Hata => "TEKRAR DENE",
                 _ => "GÜNCELLE",
             };

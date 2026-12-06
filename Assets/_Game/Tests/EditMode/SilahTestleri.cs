@@ -16,6 +16,9 @@ namespace KulSunagi.Tests
             Assert.Greater(FlameStats.TutusmaSayisi(6, true), FlameStats.TutusmaSayisi(6, false), "evrim daha çok yakar");
             Assert.Less(FlameStats.HalkaYaricapi(1f), 1.6f, "halka çok küçük");
             Assert.Greater(FlameStats.Menzil(1, 1f), FlameStats.HalkaYaricapi(1f));
+            // Harun 2026-12-06: tutuşan düşman ilk vuruştan önce görünür şekilde yanar; yoksa zayıf mob alev çizilmeden ölür
+            Assert.Greater(FlameStats.IlkVurus, 0.2f);
+            Assert.Less(FlameStats.IlkVurus, FlameStats.TickInterval);
         }
 
         [Test]

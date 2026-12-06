@@ -74,6 +74,7 @@ namespace KulSunagi
         KulShopPanel shop;
         AchievementsPanel achievements;
         EmegiGecenlerPaneli emegi;
+        GuncellemePaneli guncelleme;
         GecmisPaneli gecmis;
         EvrimKitabi kitap;
         GirisAnimasyonu giris;
@@ -135,6 +136,8 @@ namespace KulSunagi
             select.OpenGecmis = gecmis.Open;
             kitap = new EvrimKitabi(canvasRoot);
             select.OpenEvrimKitabi = kitap.Open;
+            guncelleme = new GuncellemePaneli(canvasRoot);
+            select.OpenGuncelleme = guncelleme.Open;
             giris = new GirisAnimasyonu(canvasRoot);
             Action duraklatmayaDon = () =>
             {
@@ -336,6 +339,7 @@ namespace KulSunagi
             shop?.Dispose();
             achievements?.Dispose();
             emegi?.Dispose();
+            guncelleme?.Dispose();
             gecmis?.Dispose();
             kitap?.Dispose();
         }
@@ -352,12 +356,13 @@ namespace KulSunagi
             achievements.Update();
             gecmis.Update();
             kitap.Update();
+            guncelleme.Update();
             giris.Update(udt);
 
             UpdateFps(udt);
             minimap.SetVisible(GameSettings.Minimap);
             minimap.KanAyiGuncelle(run);
-            if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput && !gecmis.BlocksInput && !kitap.BlocksInput && !emegi.BlocksInput) select.Update();
+            if (!settings.BlocksInput && !shop.BlocksInput && !achievements.BlocksInput && !gecmis.BlocksInput && !kitap.BlocksInput && !emegi.BlocksInput && !guncelleme.BlocksInput) select.Update();
             stats.Update();
             tuccar.Update();
             hudShown = Mathf.MoveTowards(hudShown, run.Started ? 1f : 0f, udt * 2.5f);

@@ -124,6 +124,8 @@ namespace KulSunagi
         public const float TickInterval = 0.5f;
         public const float TutusmaAraligi = 1f;
         public const float SekmeMenzili = 4f;
+        /// <summary>Tutuşmadan ilk yanma vuruşuna kadar geçen süre (sn): düşman ölmeden önce yandığı görülür.</summary>
+        public const float IlkVurus = 0.3f;
         /// <summary>Bir yanma vuruşunun hasarı (her yarım saniyede).</summary>
         public static float Damage(int level) => (4f + 2.5f * level) * 1.4f; // 2026-12-03 denge: %40 güçlü
         /// <summary>Yanma süresi (sn).</summary>

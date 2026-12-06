@@ -11,12 +11,22 @@ namespace KulSunagi.Editor
     public static class Teshis
     {
         /// <summary>Güncelleyiciyi editörde dener: GitHub'daki son sürüme bakar (denemede her sürüm yeni sayılır).</summary>
-        public static string GuncellemeDenetle() { Guncelleyici.Deneme = true; Guncelleyici.Baslat(); return "denetim başladı (" + Application.version + ")"; }
+        public static string GuncellemeDenetle() { Guncelleyici.Deneme = true; Guncelleyici.DenemeKlasoru = System.IO.Path.GetFullPath("Build/Paket_0.3.1_deneme"); Guncelleyici.Baslat(); return "denetim başladı (" + Application.version + ")"; }
 
         /// <summary>Bulunan installer'ı geçici klasöre indirir; çalıştırmaz.</summary>
         public static string GuncellemeIndir() { Guncelleyici.Guncelle(); return GuncellemeDurumu(); }
 
-        public static string GuncellemeDurumu() => $"{Guncelleyici.Durum} yeni={Guncelleyici.YeniSurum} %{Guncelleyici.Ilerleme * 100f:0}";
+        /// <summary>Play modunda: menüdeki GÜNCELLE'ye basılmış gibi indirmeyi başlatır ve paneli açar.</summary>
+        public static string GuncellemePaneliAc()
+        {
+            var ui = Object.FindFirstObjectByType<GameUI>();
+            if (ui == null) return "GameUI yok";
+            Guncelleyici.Guncelle();
+            ((GuncellemePaneli)typeof(GameUI).GetField("guncelleme", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui)).Open();
+            return GuncellemeDurumu();
+        }
+
+        public static string GuncellemeDurumu() => $"{Guncelleyici.Durum} yeni={Guncelleyici.YeniSurum} %{Guncelleyici.Ilerleme * 100f:0} yol={Guncelleyici.Yol} inen={Guncelleyici.InenBayt}";
 
         /// <summary>Play modunda mod seçim ekranında Bölüm/Sonsuz kartını seçer.</summary>
         public static string ModBolum() => ModSec(RunMode.Bolum);
@@ -1548,6 +1558,46 @@ namespace KulSunagi.Editor
             var t = run.Player.transform;
             t.position += new Vector3(2.2f, 0f, 0.8f);
             return "oyuncu kaydırıldı: " + t.position;
+        }
+
+        /// <summary>Alev vitrini: oyuncu yerinde durur, 4 m çevresinde ölümsüz 4 kukla; yalnız Alev 6. seviyede.</summary>
+        public static string AlevVitrin()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            KuklaKur(0);
+            kiyasYaricap = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                float a = i * Mathf.PI / 2f + 0.4f;
+                var e = EnemyManager.Instance.Spawn(EnemyKind.Minion, Zemin.Yere(kiyasMerkez + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 4f));
+                if (e == null) continue;
+                e.hp = e.maxHp = 1e8f;
+                e.external = true;
+                kuklalar.Add(e);
+            }
+            kiyasSira = (int)SkillId.Alev;
+            return SilahTek(kiyasSira) + $" {kuklalar.Count} kukla";
+        }
+
+        /// <summary>Alev Çemberi parçacıkları: yanık alevi ve halka dili sayısı, yananların yeri.</summary>
+        public static string AlevParcacik()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            var flame = run.GetComponent<FlameTrailSkill>();
+            var t = typeof(FlameTrailSkill);
+            var f = (ParticleSystem)t.GetField("flames", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(flame);
+            var h = (ParticleSystem)t.GetField("halka", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(flame);
+            var yanan = (System.Collections.IDictionary)t.GetField("yananlar", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(flame);
+            var sb = new StringBuilder($"yanik {f.particleCount} halka {h.particleCount} yanan {yanan.Count} oyuncu {run.Player.transform.position} |");
+            foreach (var k in yanan.Keys) { var e = (Enemy)k; sb.Append($" {e.kind} {e.transform.position} r{e.radius:0.0}"); }
+            var dizi = new ParticleSystem.Particle[3];
+            int n = f.GetParticles(dizi);
+            for (int i = 0; i < n; i++) sb.Append($" | p{dizi[i].position} boy{dizi[i].GetCurrentSize(f):0.00} renk{dizi[i].GetCurrentColor(f)}");
+            var r = f.GetComponent<ParticleSystemRenderer>();
+            sb.Append($" | aktif {f.gameObject.activeInHierarchy} rend {r.enabled} katman {f.gameObject.layer} halkaKatman {h.gameObject.layer} sinir {r.bounds} yerel {f.main.simulationSpace}");
+            return sb.ToString();
         }
 
         public static string SilahDurumu()

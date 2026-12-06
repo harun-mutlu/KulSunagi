@@ -4,23 +4,27 @@ using UnityEngine;
 namespace KulSunagi
 {
     /// <summary>
-    /// Alev Çemberi (Harun 2026-12-06): oyuncunun çevresinde dönen küçük bir alev halkası. Her saniye menzildeki en yakın,
-    /// henüz yanmayan birkaç düşmanı tutuşturur; yanan düşman yarım saniyede bir hasar alır ve üstünde küçük bir alev
-    /// yanar. Evrimde (Cehennem Çemberi) daha çok düşman tutuşur ve halkanın yaktığı her düşmandan ateş bir kez
+    /// Alev Çemberi (Harun 2026-12-06): oyuncunun belinde dönen sık bir alev halkası (yerde değil; halka oyuncuyla
+    /// birlikte taşınır). Her saniye menzildeki en yakın, henüz yanmayan birkaç düşmanı tutuşturur; yanan düşman yarım
+    /// saniyede bir hasar alır ve yandığı sürece gövdesini alevler sarar. Evrimde (Cehennem Çemberi) daha çok düşman tutuşur ve halkanın yaktığı her düşmandan ateş bir kez
     /// yanındaki düşmana sıçrar. Yerde iz yok: 4+ silahta ekran sade kalsın.
     /// </summary>
     public sealed class FlameTrailSkill : MonoBehaviour
     {
         static readonly Color Core = new Color(1f, 0.62f, 0.15f);
         /// <summary>Halkadaki alev dili sayısı ve dönüş hızı (derece/sn).</summary>
-        const int HalkaDili = 7;
-        const float DonusHizi = 150f;
+        const int HalkaDili = 20;
+        const float DonusHizi = 200f;
         /// <summary>Halka dillerinin saniyedeki çıkışı (dil başına).</summary>
-        const float DilOrani = 7f;
+        const float DilOrani = 13f;
+        /// <summary>Halkanın zeminden yüksekliği (m): oyuncunun beli.</summary>
+        public const float BelYuksekligi = 0.95f;
+        /// <summary>Yanan düşmanın gövdesinden saniyede çıkan alev.</summary>
+        const float YanikOrani = 24f;
 
         sealed class Yanma
         {
-            public float kalan, tik, hasar;
+            public float kalan, tik, hasar, alevAcc;
             public bool sekti;
         }
 
@@ -30,7 +34,7 @@ namespace KulSunagi
         readonly List<KeyValuePair<Enemy, float>> vurulacak = new List<KeyValuePair<Enemy, float>>(64);
         readonly List<Enemy> adaylar = new List<Enemy>(64);
         readonly List<KeyValuePair<Enemy, Yanma>> sekenler = new List<KeyValuePair<Enemy, Yanma>>(16);
-        ParticleSystem flames;
+        ParticleSystem flames, halka;
         float aci, dilAcc, tutusma;
         Transform root;
         /// <summary>Teşhis: toplam tutuşma ve sekme sayısı.</summary>
@@ -40,18 +44,21 @@ namespace KulSunagi
         {
             root = new GameObject("AlevHalkasi").transform;
             var tongue = new Material(Resources.Load<Shader>("AlevDili"));
-            flames = Particles("AlevDilleri", tongue, 900,
-                AnimationCurve.EaseInOut(0f, 0.6f, 1f, 0.3f), new Gradient
-                {
-                    colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                    alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0.8f, 0.6f), new GradientAlphaKey(0f, 1f) },
-                });
+            var fade = new Gradient
+            {
+                colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0.8f, 0.6f), new GradientAlphaKey(0f, 1f) },
+            };
+            flames = Particles("YanikAlevleri", tongue, 2500, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.55f), fade, null);
+            // Halka yerel uzayda: oyuncu koşarken alevler geride iz bırakmaz, halka belde kalır
+            halka = Particles("HalkaDilleri", tongue, 900, AnimationCurve.EaseInOut(0f, 0.7f, 1f, 0.35f), fade, new GameObject("HalkaMerkezi").transform);
         }
 
-        ParticleSystem Particles(string name, Material mat, int max, AnimationCurve size, Gradient fade)
+        ParticleSystem Particles(string name, Material mat, int max, AnimationCurve size, Gradient fade, Transform yerel)
         {
             var go = new GameObject(name);
-            go.transform.SetParent(root);
+            go.transform.SetParent(yerel != null ? yerel : root);
+            if (yerel != null) yerel.SetParent(root);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
@@ -59,7 +66,7 @@ namespace KulSunagi
             main.playOnAwake = false;
             main.startSpeed = 0f;
             main.maxParticles = max;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.simulationSpace = yerel != null ? ParticleSystemSimulationSpace.Local : ParticleSystemSimulationSpace.World;
             var emission = ps.emission;
             emission.enabled = false;
             var sol = ps.sizeOverLifetime;
@@ -83,9 +90,11 @@ namespace KulSunagi
             return ps;
         }
 
-        void Dil(Vector3 zemin, float boy, float omur, Vector3 hiz)
+        void Dil(Vector3 zemin, float boy, float omur, Vector3 hiz) => Dil(flames, zemin, boy, omur, hiz);
+
+        static void Dil(ParticleSystem ps, Vector3 zemin, float boy, float omur, Vector3 hiz)
         {
-            flames.Emit(new ParticleSystem.EmitParams
+            ps.Emit(new ParticleSystem.EmitParams
             {
                 position = zemin,
                 velocity = hiz,
@@ -104,7 +113,7 @@ namespace KulSunagi
 
             Yak(enemies, dt);
             int level = run.LevelOf(SkillId.Alev);
-            if (level == 0 || run.IsOver) return;
+            if (level == 0 || run.IsOver) { if (halka.particleCount > 0) halka.Clear(); return; }
 
             var s = run.Stats;
             bool evo = s.IsEvolved(SkillId.Alev);
@@ -131,28 +140,55 @@ namespace KulSunagi
             }
         }
 
-        /// <summary>Oyuncunun çevresinde dönen küçük alev dilleri.</summary>
+        /// <summary>Oyuncunun belinde dönen alev dilleri: diller halkanın yönünde akar, böylece dönüş gözle seçilir.</summary>
         void HalkayiCiz(Vector3 merkez, float yaricap, float dt)
         {
+            var hm = halka.transform.parent;
+            hm.position = merkez + Vector3.up * BelYuksekligi;
+            hm.rotation = Quaternion.identity;
             aci = Mathf.Repeat(aci + DonusHizi * dt, 360f);
             dilAcc += dt * DilOrani * HalkaDili;
+            float teget = DonusHizi * Mathf.Deg2Rad * yaricap * 0.5f; // yarım hız: diller dışa savrulmadan halkada akar
             int guard = 0;
-            while (dilAcc >= 1f && guard++ < 40)
+            while (dilAcc >= 1f && guard++ < 60)
             {
                 dilAcc -= 1f;
-                float a = (aci + 360f / HalkaDili * Random.Range(0, HalkaDili) + Random.Range(-8f, 8f)) * Mathf.Deg2Rad;
-                var p = merkez + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * yaricap;
-                p.y = Zemin.Yukseklik(p.x, p.z) + 0.05f;
-                Dil(p, Random.Range(0.6f, 0.85f), Random.Range(0.35f, 0.45f), new Vector3(0f, 0.5f, 0f));
+                float a = (aci + 360f / HalkaDili * Random.Range(0, HalkaDili) + Random.Range(-6f, 6f)) * Mathf.Deg2Rad;
+                var yon = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                var p = yon * yaricap + Vector3.down * 0.15f;
+                // Açı arttıkça (saat yönü tersine) teğet: (-sin, 0, cos)
+                var hiz = new Vector3(-yon.z, 0f, yon.x) * teget + Vector3.up * 0.35f;
+                Dil(halka, p, Random.Range(0.75f, 1.0f), Random.Range(0.34f, 0.44f), hiz);
             }
-            dilAcc = Mathf.Min(dilAcc, 3f);
+            dilAcc = Mathf.Min(dilAcc, 4f);
+        }
+
+        /// <summary>Yanan düşmanın gövdesi: tabandan göğsüne kadar rastgele yerlerden alev dilleri.</summary>
+        void GovdeAlevi(Enemy e, float dt, Yanma y)
+        {
+            y.alevAcc += dt * YanikOrani;
+            if (y.alevAcc < 1f) return;
+            float boy = Mathf.Clamp(e.radius * 2.2f, 0.8f, 4f);
+            var p0 = e.transform.position;
+            // Gövdenin içinde doğan dil opak modelin arkasında kalır: kameraya doğru gövde kadar öne alınır, ekrandaki yeri değişmez
+            var kam = Camera.main;
+            var one = kam != null ? (kam.transform.position - p0).normalized * (e.radius + 0.25f) : Vector3.zero;
+            int guard = 0;
+            while (y.alevAcc >= 1f && guard++ < 8)
+            {
+                y.alevAcc -= 1f;
+                var d = Random.insideUnitCircle * e.radius * 0.6f;
+                var p = p0 + one + new Vector3(d.x, Random.Range(0.05f, 0.75f) * boy, d.y);
+                Dil(p, Random.Range(1.0f, 1.4f) * Mathf.Sqrt(boy), Random.Range(0.4f, 0.55f), new Vector3(0f, 1.1f, 0f));
+            }
         }
 
         void Tutustur(Enemy e, float hasar, float sure, bool sekebilir)
         {
             var y = havuz.Count > 0 ? havuz.Pop() : new Yanma();
             y.kalan = sure;
-            y.tik = 0f;
+            y.tik = FlameStats.IlkVurus;
+            y.alevAcc = 6f; // tutuşma anında bir avuç dil: zayıf mob hemen ölse de yandığı görülür
             y.hasar = hasar;
             y.sekti = !sekebilir;
             yananlar[e] = y;
@@ -172,10 +208,10 @@ namespace KulSunagi
                 if (e == null || e.index < 0 || e.hp <= 0f) { silinecek.Add(e); continue; }
                 y.kalan -= dt;
                 y.tik -= dt;
+                GovdeAlevi(e, dt, y);
                 if (y.tik <= 0f)
                 {
                     y.tik = FlameStats.TickInterval;
-                    Dil(e.transform.position + Vector3.up * 0.1f, 0.45f + e.radius * 0.5f, 0.45f, new Vector3(0f, 0.6f, 0f));
                     if (!y.sekti) { y.sekti = true; sekenler.Add(kv); }
                     vurulacak.Add(new KeyValuePair<Enemy, float>(e, y.hasar));
                 }
