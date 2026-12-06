@@ -28,10 +28,12 @@ namespace KulSunagi
         public const float Range = 11f;
         /// <summary>Bir düşmandan diğerine sekebileceği en uzak mesafe.</summary>
         public const float HopRange = 5f;
-        public static int Hops(int level) => 3 + level; // 2026-12-03 denge: kalabalıkta daha çok seker
-        public static float Damage(int level) => (14f + 5f * level) * 1.9f; // 2026-12-03 denge: kukla ölçümünde en zayıf silahtı
+        /// <summary>Bir atışta çıkan zincir sayısı: 1, 3. seviyede 2, 6. seviyede 3 (2026-12-07 bot dengesi: tek zincir sürüde yetişemiyordu).</summary>
+        public static int Zincirler(int level) => 1 + level / 3;
+        public static int Hops(int level) => 4 + 2 * level; // 2026-12-06 bot dengesi: tek zincir sürüde az kesiyordu, daha uzun seker
+        public static float Damage(int level) => (14f + 5f * level) * 2.6f; // 2026-12-06 bot dengesi: sürüde neredeyse hiç öldürmüyordu
         /// <summary>h'inci sekmenin (0 = ilk vuruş) hasar çarpanı.</summary>
-        public static float Falloff(int hop) => System.Math.Max(0.4f, 1f - 0.12f * hop);
+        public static float Falloff(int hop) => System.Math.Max(0.6f, 1f - 0.07f * hop);
         public static float Cooldown(int level, float cooldownMul) => System.Math.Max(0.7f, 1.6f - 0.15f * level) * cooldownMul;
     }
 
@@ -53,7 +55,7 @@ namespace KulSunagi
         }
 
         public static int Count(int level) => 1 + (level - 1) / 2;
-        public static float Damage(int level) => 30f + 12f * level;
+        public static float Damage(int level) => (30f + 12f * level) * 0.85f; // 2026-12-06 bot dengesi: kalabalıkta en güçlülerdendi
         public static float Radius(int level, float areaMul) => (2.2f + 0.15f * level) * areaMul;
         public static float Cooldown(int level, float cooldownMul) => System.Math.Max(1.8f, 3.4f - 0.25f * level) * cooldownMul;
     }
@@ -63,7 +65,7 @@ namespace KulSunagi
     {
         public const float Speed = 15f;
         public static int Count(int level) => 1 + (level - 1) / 2;
-        public static float Damage(int level) => (16f + 7.5f * level) * 0.75f; // 2026-12-03 denge: kalabalıkta en güçlüydü
+        public static float Damage(int level) => (16f + 7.5f * level) * 0.68f; // 2026-12-06 bot dengesi: sürüde en çok öldüren
         public static float Cooldown(int level, float cooldownMul) => Math.Max(1.1f, 2.6f - 0.2f * level) * cooldownMul;
         public static float Range(int level) => 8.5f + 0.6f * level;
         public static float HitRadius(float areaMul) => 1.1f * areaMul;
@@ -73,16 +75,16 @@ namespace KulSunagi
     public static class DaggerStats
     {
         public const float Speed = 27f;
-        public const float Lifetime = 1.1f;
+        public const float Lifetime = 1.4f; // 2026-12-07 bot dengesi: sürünün içinden geçsin
         /// <summary>Hedef arama menzili.</summary>
         public const float Range = 17f;
         public const float RetargetRange = 9f;
         /// <summary>Dönüş hızı (radyan/sn).</summary>
         public const float TurnRate = 14f;
-        public static int Count(int level) => 2 + level;
-        public static float Damage(int level) => (6f + 3f * level) * 0.85f; // 2026-12-03 denge: tek hedefte en güçlüydü
-        public static float Cooldown(int level, float cooldownMul) => Math.Max(0.45f, 1.05f - 0.08f * level) * cooldownMul;
-        public static int Pierce(int level) => 1 + level / 3;
+        public static int Count(int level) => 2 + level / 3; // 2026-12-06 bot dengesi: az ama güçlü hançer; 8 hançer bossta 4 kat vuruyordu
+        public static float Damage(int level) => (6f + 3f * level) * 1.6f; // 2026-12-06 bot dengesi: 10. dakika düşmanını tek hançerde düşürsün
+        public static float Cooldown(int level, float cooldownMul) => Math.Max(0.8f, 1.3f - 0.08f * level) * cooldownMul;
+        public static int Pierce(int level) => 4 + level; // 2026-12-07 bot dengesi: bossa tek vurur, sürüyü deler
     }
 
     /// <summary>Dönen Bıçaklar: etrafında dönen hançerler.</summary>
@@ -110,7 +112,7 @@ namespace KulSunagi
         public const float Range = 20f;
         public static float Cooldown(int level, float cooldownMul) => Math.Max(0.95f, 2.2f - 0.2f * level) * cooldownMul;
         public static int Strikes(int level) => level;
-        public static float Damage(int level) => (20f + 7.5f * level) * 0.8f; // 2026-12-03 denge: %20 zayıf
+        public static float Damage(int level) => (20f + 7.5f * level) * 0.72f; // 2026-12-06 bot dengesi: sürüde çok güçlü
         public static float Radius(float areaMul) => 2.0f * areaMul;
     }
 
@@ -127,15 +129,15 @@ namespace KulSunagi
         /// <summary>Tutuşmadan ilk yanma vuruşuna kadar geçen süre (sn): düşman ölmeden önce yandığı görülür.</summary>
         public const float IlkVurus = 0.3f;
         /// <summary>Bir yanma vuruşunun hasarı (her yarım saniyede).</summary>
-        public static float Damage(int level) => (4f + 2.5f * level) * 1.4f; // 2026-12-03 denge: %40 güçlü
+        public static float Damage(int level) => (4f + 2.5f * level) * 2f; // 2026-12-06 bot dengesi
         /// <summary>Yanma süresi (sn).</summary>
         public static float Duration(int level) => 2.6f + 0.3f * level;
         /// <summary>Halkanın tutuşturabildiği uzaklık (m).</summary>
-        public static float Menzil(int level, float areaMul) => (4.5f + 0.25f * level) * areaMul;
+        public static float Menzil(int level, float areaMul) => (6.5f + 0.5f * level) * areaMul;
         /// <summary>Dönen alev halkasının görünen yarıçapı (m): çok küçük.</summary>
         public static float HalkaYaricapi(float areaMul) => 1.1f * Math.Min(areaMul, 1.3f);
-        /// <summary>Bir saniyede tutuşturulan düşman: 1, 1, 2, 2, 3, 4; evrimde +3.</summary>
-        public static int TutusmaSayisi(int level, bool evrimli) => (level >= 6 ? 4 : 1 + (level - 1) / 2) + (evrimli ? 3 : 0);
+        /// <summary>Bir saniyede tutuşturulan düşman: 3, 5, 7, 9, 11, 15; evrimde +6 (2026-12-07 bot dengesi).</summary>
+        public static int TutusmaSayisi(int level, bool evrimli) => (level >= 6 ? 15 : 1 + 2 * level) + (evrimli ? 6 : 0);
         /// <summary>Ateş yalnız evrimde ve yalnız halkanın doğrudan yaktığı düşmandan sıçrar (tek sekme).</summary>
         public static bool Sekebilir(bool evrimli, bool sekmedenYandi) => evrimli && !sekmedenYandi;
     }
@@ -145,7 +147,7 @@ namespace KulSunagi
     {
         public const float Range = 16f;
         public static int Count(int level) => 1 + (level - 1) / 2;
-        public static float Damage(int level) => 16f + 9f * level;
+        public static float Damage(int level) => (16f + 9f * level) * 1.35f; // 2026-12-06 bot dengesi: sürüde ve bossta zayıftı
         public static float Cooldown(int level, float cooldownMul) => Math.Max(0.9f, 2.1f - 0.18f * level) * cooldownMul;
         public static float Length(int level) => 13f + 0.8f * level;
         public static float HalfWidth(float areaMul) => 0.55f * areaMul;

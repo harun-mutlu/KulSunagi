@@ -1155,13 +1155,20 @@ namespace KulSunagi.Editor
             return $"{kuklalar.Count} kukla";
         }
 
+        static float kiyasZaman = 600f;
+        static int kiyasSeviye = 6;
+        /// <summary>Sonraki kıyas erken oyunu ölçer: 2,5. dakika, silahlar 2. seviyede.</summary>
+        public static string KiyasErken() { kiyasZaman = 150f; kiyasSeviye = 2; return "erken"; }
+        /// <summary>Sonraki kıyas geç oyunu ölçer: 10. dakika, silahlar 6. seviyede.</summary>
+        public static string KiyasGec() { kiyasZaman = 600f; kiyasSeviye = 6; return "geç"; }
+
         /// <summary>Play modunda: 10. dakikaya sarar, ölümsüz yapar, seviye kartlarını kapatır, oyuncuyu 9 m'lik dairede yürütür.</summary>
         public static string SilahKiyasBasla()
         {
             var run = RunManager.Instance;
             if (run == null) return "Play modunda değil.";
             Olumsuz();
-            typeof(RunManager).GetProperty("Elapsed").SetValue(run, 600f);
+            typeof(RunManager).GetProperty("Elapsed").SetValue(run, kiyasZaman);
             kiyasMerkez = run.Player.transform.position;
             if (!kiyasAcik) EditorApplication.update += KiyasAdim;
             kiyasAcik = true;
@@ -1180,7 +1187,7 @@ namespace KulSunagi.Editor
             if (kiyasSira >= 0)
             {
                 var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
-                if (skills.Count != 1 || !skills.ContainsKey((SkillId)kiyasSira)) { skills.Clear(); skills[(SkillId)kiyasSira] = 6; }
+                if (skills.Count != 1 || !skills.ContainsKey((SkillId)kiyasSira)) { skills.Clear(); skills[(SkillId)kiyasSira] = kiyasSeviye; }
             }
             if (Time.timeScale <= 0f) Time.timeScale = 1f;
             kiyasAci += Time.deltaTime * 5f / 9f;
@@ -1202,7 +1209,7 @@ namespace KulSunagi.Editor
             if (run == null) return "Play modunda değil.";
             var skills = (Dictionary<SkillId, int>)typeof(RunManager).GetField("skills", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
             skills.Clear();
-            skills[(SkillId)i] = 6;
+            skills[(SkillId)i] = kiyasSeviye;
             var dmg = (float[])typeof(RunManager).GetField("damageBySkill", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(run);
             System.Array.Clear(dmg, 0, dmg.Length);
             kiyasOldurme = run.Kills;

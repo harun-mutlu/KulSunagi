@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 
 namespace KulSunagi.Tests
 {
@@ -16,11 +16,23 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void OnBesSeviyedenSonraDahaCokTecrube()
+        public void SeviyeEgrisiUcurumsuzVeIkiYuzeKadarUlasilabilir()
         {
-            Assert.AreEqual(XpProgression.NextRequirement(100, 14), DengeKurallari.SonrakiIstek(100, 14));
-            Assert.AreEqual(125, DengeKurallari.SonrakiIstek(100, 14));
-            Assert.AreEqual(136, DengeKurallari.SonrakiIstek(100, 15));
+            Assert.AreEqual(506, DengeKurallari.Istek(15));
+            Assert.AreEqual(43656, DengeKurallari.Istek(100));
+            Assert.AreEqual(88033, DengeKurallari.Istek(200));
+            double oncekiOran = double.MaxValue;
+            long toplam = 0;
+            for (int l = 1; l < 200; l++)
+            {
+                toplam += DengeKurallari.Istek(l);
+                double oran = (double)DengeKurallari.Istek(l + 1) / DengeKurallari.Istek(l);
+                Assert.Greater(oran, 1.0, "her seviye öncekinden fazla ister");
+                if (l >= 10) Assert.LessOrEqual(oran, oncekiOran + 0.005, $"{l}. seviyede artış sıçradı");
+                if (l >= 10) oncekiOran = oran;
+            }
+            Assert.Less(toplam, 10_000_000L, "200. seviye ulaşılabilir kalmalı");
+            Assert.Greater(DengeKurallari.Istek(1000), DengeKurallari.Istek(200));
         }
 
         [Test]

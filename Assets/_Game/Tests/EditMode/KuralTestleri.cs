@@ -22,19 +22,19 @@ namespace KulSunagi.Tests
         [Test]
         public void EgriOnizlemeyleAyni()
         {
-            Assert.AreEqual(9, XpProgression.NextRequirement(5));   // 9.1
-            Assert.AreEqual(14, XpProgression.NextRequirement(9));  // 13.98
-            Assert.AreEqual(20, XpProgression.NextRequirement(14)); // 20.08
+            Assert.AreEqual(5, DengeKurallari.Istek(1));
+            Assert.AreEqual(10, DengeKurallari.Istek(2));
+            Assert.AreEqual(18, DengeKurallari.Istek(3));
         }
 
         [Test]
         public void TekSeferdeBirdenFazlaSeviyeAtlanabilir()
         {
             var xp = new XpProgression();
-            Assert.AreEqual(2, xp.Add(5 + 9 + 3));
+            Assert.AreEqual(2, xp.Add(5 + 10 + 3));
             Assert.AreEqual(3, xp.Level);
             Assert.AreEqual(3, xp.Xp);
-            Assert.AreEqual(14, xp.XpToNext);
+            Assert.AreEqual(18, xp.XpToNext);
         }
 
         [Test]
@@ -146,10 +146,10 @@ namespace KulSunagi.Tests
             Assert.AreEqual(2, SparkBoltStats.Count(1));
             Assert.AreEqual(3, SparkBoltStats.Count(2));
             Assert.AreEqual(5, SparkBoltStats.Count(6));
-            Assert.AreEqual(13.65f, SparkBoltStats.Damage(1), 1e-3f);
-            Assert.AreEqual(34.65f, SparkBoltStats.Damage(6), 1e-3f);
-            Assert.AreEqual(2, SparkBoltStats.Pierce(3));
-            Assert.AreEqual(4, SparkBoltStats.Pierce(4));
+            Assert.AreEqual(20.8f, SparkBoltStats.Damage(1), 1e-3f);
+            Assert.AreEqual(52.8f, SparkBoltStats.Damage(6), 1e-3f);
+            Assert.AreEqual(4, SparkBoltStats.Pierce(3));
+            Assert.AreEqual(9, SparkBoltStats.Pierce(4));
         }
 
         [Test]
@@ -228,18 +228,19 @@ namespace KulSunagi.Tests
             for (int seed = 0; seed < 20; seed++)
             {
                 var picks = UpgradePicker.Pick(Skills(SkillInfo.MaxLevel), MaxedStats(except: PassiveId.Guc), new Random(seed));
-                Assert.AreEqual(1, picks.Count);
+                Assert.AreEqual(3, picks.Count);
                 Assert.AreEqual(UpgradeKind.Passive, picks[0].Kind);
                 Assert.AreEqual(PassiveId.Guc, picks[0].Passive);
+                Assert.IsTrue(picks.Skip(1).All(p => p.Kind == UpgradeKind.Boon), "boş yuvalar kutsamayla dolar");
             }
         }
 
         [Test]
-        public void HerSeyMaksimumdaysaCanIksiriCikar()
+        public void HerSeyMaksimumdaysaUcKutsamaCikar()
         {
             var picks = UpgradePicker.Pick(Skills(SkillInfo.MaxLevel), MaxedStats(), new Random(3));
-            Assert.AreEqual(1, picks.Count);
-            Assert.AreEqual(UpgradeKind.Heal, picks[0].Kind);
+            Assert.AreEqual(3, picks.Count);
+            Assert.IsTrue(picks.All(p => p.Kind == UpgradeKind.Boon));
         }
 
         [Test]
@@ -322,7 +323,7 @@ namespace KulSunagi.Tests
             Assert.AreEqual(2.0f, LightningStats.Cooldown(1, 1f), 1e-5);
             Assert.AreEqual(0.95f, LightningStats.Cooldown(9, 1f), 1e-5);
             Assert.AreEqual(3, LightningStats.Strikes(3));
-            Assert.AreEqual(22f, LightningStats.Damage(1), 1e-3f);
+            Assert.AreEqual(19.8f, LightningStats.Damage(1), 1e-3f);
         }
     }
 }

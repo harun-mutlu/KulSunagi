@@ -180,7 +180,7 @@ namespace KulSunagi.Tests
             var rare = UpgradeOption.ForSkill(SkillId.Balta, 1, Rarity.Nadir);
             Assert.AreNotEqual(common.Description, rare.Description);
             StringAssert.Contains("+%15 kalıcı silah hasarı", rare.Description);
-            StringAssert.Contains("Hasar 18 → 23", common.Description);
+            StringAssert.Contains("Hasar 16 → 21", common.Description);
         }
 
         [Test]

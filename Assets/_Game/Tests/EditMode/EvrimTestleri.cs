@@ -39,15 +39,20 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void HavuzBosEvrimHazirOlsaBileCanGelir()
+        public void HavuzBosEvrimHazirOlsaBileUcKutsamaGelir()
         {
             var s = new PlayerStats();
             foreach (PassiveId id in Enum.GetValues(typeof(PassiveId))) for (int i = 0; i < PlayerStats.PassiveMaxLevel; i++) s.Apply(id);
             var all = Enum.GetValues(typeof(SkillId)).Cast<SkillId>().ToDictionary(id => id, _ => SkillInfo.MaxLevel);
             foreach (var id in all.Keys) if (id != SkillId.Halka) s.Evolve(id);
             var picks = UpgradePicker.Pick(all, s, new Random(2));
-            Assert.AreEqual(1, picks.Count);
-            Assert.AreEqual(UpgradeKind.Heal, picks[0].Kind);
+            Assert.AreEqual(3, picks.Count);
+            Assert.IsTrue(picks.All(p => p.Kind == UpgradeKind.Boon));
+            Assert.AreEqual(3, picks.Select(p => p.Boon).Distinct().Count());
+            Assert.IsFalse(picks.Any(p => p.Boon == BoonId.Atilma));
+            var ban = new HashSet<string> { "B:" + BoonId.Hasar, "B:" + BoonId.Can };
+            for (int seed = 0; seed < 30; seed++)
+                Assert.IsFalse(UpgradePicker.Pick(all, s, new Random(seed), banned: ban).Any(p => ban.Contains(p.Key)), "elenen kutsama gelmez");
         }
 
         [Test]

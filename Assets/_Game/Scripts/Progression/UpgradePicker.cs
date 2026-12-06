@@ -227,6 +227,9 @@ namespace KulSunagi
             return sonuc;
         }
 
+        /// <summary>Seviye ekranı en az bu kadar kart gösterir; eksik kalanı kutsama doldurur.</summary>
+        public const int KutsamaYuvasi = 3;
+
         /// <param name="banned">Bu koşu elenen kart anahtarları (<see cref="UpgradeOption.Key"/>): hiç gelmez.</param>
         public static List<UpgradeOption> Pick(IReadOnlyDictionary<SkillId, int> skills, PlayerStats stats, Random rng, int count = 3, float luck = 0f, ISet<string> banned = null)
         {
@@ -253,7 +256,6 @@ namespace KulSunagi
             }
 
             // Evrimler seviye kartlarında çıkmaz; yalnız Evrim Tüccarı'ndan alınır
-            if (pool.Count == 0) return new List<UpgradeOption> { UpgradeOption.Heal() };
             if (pool.Count > count) pool.RemoveRange(count, pool.Count - count);
 
             for (int i = 0; i < pool.Count; i++)
@@ -262,6 +264,21 @@ namespace KulSunagi
                 var r = RarityInfo.Roll(rng, luck);
                 pool[i] = o.Kind == UpgradeKind.Skill ? UpgradeOption.ForSkill(o.Skill, o.CurrentLevel, r) : UpgradeOption.ForPassive(o.Passive, o.CurrentLevel, r);
             }
+
+            // Silah ve pasif yetmezse boş yuvalar kutsamayla dolar (Harun 2026-12-06: evrim yapamayan da güçlenmeye devam etsin)
+            int eksik = Math.Min(count, KutsamaYuvasi) - pool.Count;
+            if (eksik > 0)
+            {
+                var kutsamalar = BoonInfo.Pick(rng, luck, BoonInfo.All.Length, atilma: false);
+                foreach (var b in kutsamalar)
+                {
+                    if (eksik <= 0) break;
+                    if (banned != null && banned.Contains(b.Key)) continue;
+                    pool.Add(b);
+                    eksik--;
+                }
+            }
+            if (pool.Count == 0) pool.Add(UpgradeOption.Heal());
             return pool;
         }
     }

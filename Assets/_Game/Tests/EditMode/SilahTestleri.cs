@@ -11,8 +11,8 @@ namespace KulSunagi.Tests
         public void AlevHalkasiYakindakileriTutusturur()
         {
             // Harun 2026-12-06: yerde iz yok; etrafta dönen küçük halka yakındaki birkaç düşmanı tutuşturur
-            Assert.AreEqual(1, FlameStats.TutusmaSayisi(1, false));
-            Assert.AreEqual(4, FlameStats.TutusmaSayisi(6, false));
+            Assert.AreEqual(3, FlameStats.TutusmaSayisi(1, false));
+            Assert.AreEqual(15, FlameStats.TutusmaSayisi(6, false));
             Assert.Greater(FlameStats.TutusmaSayisi(6, true), FlameStats.TutusmaSayisi(6, false), "evrim daha çok yakar");
             Assert.Less(FlameStats.HalkaYaricapi(1f), 1.6f, "halka çok küçük");
             Assert.Greater(FlameStats.Menzil(1, 1f), FlameStats.HalkaYaricapi(1f));

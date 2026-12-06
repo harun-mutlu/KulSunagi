@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace KulSunagi.Tests
@@ -26,8 +26,12 @@ namespace KulSunagi.Tests
             foreach (SkillId id in System.Enum.GetValues(typeof(SkillId))) all.Add(UpgradeOption.ForSkill(id, 0).Key);
             foreach (PassiveId id in System.Enum.GetValues(typeof(PassiveId))) all.Add(UpgradeOption.ForPassive(id, 0).Key);
             var list = UpgradePicker.Pick(Skills(), stats, new System.Random(1), banned: all);
-            Assert.AreEqual(1, list.Count);
-            Assert.AreEqual(UpgradeKind.Heal, list[0].Kind, "hepsi elendiyse iksir gelir");
+            Assert.AreEqual(3, list.Count);
+            Assert.IsTrue(list.TrueForAll(o => o.Kind == UpgradeKind.Boon), "hepsi elendiyse kutsama gelir");
+            foreach (BoonId id in System.Enum.GetValues(typeof(BoonId))) all.Add("B:" + id);
+            var son = UpgradePicker.Pick(Skills(), stats, new System.Random(1), banned: all);
+            Assert.AreEqual(1, son.Count);
+            Assert.AreEqual(UpgradeKind.Heal, son[0].Kind, "kutsamalar da elendiyse iksir gelir");
         }
 
         [Test]

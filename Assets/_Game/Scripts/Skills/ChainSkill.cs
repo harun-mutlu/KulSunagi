@@ -53,7 +53,8 @@ namespace KulSunagi
 
             var s = run.Stats;
             var origin = run.Player.CastOrigin;
-            enemies.FindNearest(origin, 1, ChainStats.Range, cand);
+            int zincir = ChainStats.Zincirler(level);
+            enemies.FindNearest(origin, zincir, ChainStats.Range, cand);
             if (cand.Count == 0) return;
             cooldown = ChainStats.Cooldown(level, s.CooldownMul);
 
@@ -61,21 +62,26 @@ namespace KulSunagi
             float damage = ChainStats.Damage(level) * s.SkillDamageMul(SkillId.Zincir);
             float hopRange = ChainStats.HopRange * Mathf.Sqrt(s.AreaMul);
             struck.Clear();
-            path.Clear();
-            path.Add(origin);
-            var current = cand[0];
             var fx = Effects.Instance;
-            for (int h = 0; h < hops && current != null; h++)
+            // Her zincir ayrı bir yakın düşmandan başlar; aynı atışta bir düşmana iki zincir çarpmaz
+            for (int z = 0; z < cand.Count; z++)
             {
-                struck.Add(current);
-                var cp = current.transform.position + Vector3.up * 1f;
-                path.Add(cp);
-                enemies.Damage(current, damage * ChainStats.Falloff(h), Vector3.zero, SkillId.Zincir);
-                if (fx) { fx.Sparks(cp, Hot, 7); fx.Burst(cp, Ember, 5); fx.Glow(cp, Hot, 1.6f, 0.16f); fx.Embers(cp, Ember, 3, 0.3f); }
-                current = NextTarget(enemies, cp, hopRange);
+                var current = cand[z];
+                if (current == null || current.index < 0 || struck.Contains(current)) continue;
+                path.Clear();
+                path.Add(origin);
+                for (int h = 0; h < hops && current != null; h++)
+                {
+                    struck.Add(current);
+                    var cp = current.transform.position + Vector3.up * 1f;
+                    path.Add(cp);
+                    enemies.Damage(current, damage * ChainStats.Falloff(h), Vector3.zero, SkillId.Zincir);
+                    if (fx) { fx.Sparks(cp, Hot, 7); fx.Burst(cp, Ember, 5); fx.Glow(cp, Hot, 1.6f, 0.16f); fx.Embers(cp, Ember, 3, 0.3f); }
+                    current = NextTarget(enemies, cp, hopRange);
+                }
+                Draw();
+                if (z == 0 && fx && path.Count > 1) fx.LightFlash(path[1], Ember, 4f, 6f, 0.15f);
             }
-            Draw();
-            if (fx && path.Count > 1) fx.LightFlash(path[1], Ember, 4f, 6f, 0.15f);
             GameAudio.Play("zap", 0.35f, 0.15f, 0.06f, 1.3f);
         }
 

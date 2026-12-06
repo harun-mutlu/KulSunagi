@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 
 namespace KulSunagi
 {
     /// <summary>
     /// Geç oyun dengesi (Harun 2026-12-04: Normal'de 15. dakikadan sonra oyun kolaylaşıyordu, moblar yanaşamıyordu).
     /// Bosslar, ara bosslar ve elitler 2 kat dayanıklı; 10. dakikadan sonra düşman canı hızlanarak artar;
-    /// 15. seviyeden sonra seviye daha çok tecrübe ister; 10. dakikadan sonra sıradan mobların bir kısmı yakına gelince atılır.
+    /// 10. dakikadan sonra sıradan mobların bir kısmı yakına gelince atılır.
     /// </summary>
     public static class DengeKurallari
     {
@@ -23,11 +23,29 @@ namespace KulSunagi
             return 1f + 0.9f * (float)Math.Pow(k, 1.5);
         }
 
-        public const int YavasSeviye = 15;
-        /// <summary>Sonraki seviyenin isteği: 15. seviyeye kadar ×1,22+3, sonra ×1,3+6.</summary>
-        public static int SonrakiIstek(int current, int level) => level < YavasSeviye
-            ? (int)Math.Round(current * 1.22 + 3, MidpointRounding.AwayFromZero)
-            : (int)Math.Round(current * 1.3 + 6, MidpointRounding.AwayFromZero);
+        /// <summary>
+        /// Seviye isteği (Harun 2026-12-06: eski x1,3 duvarı 41. seviyede tıkıyordu; 200 seviye, uçurumsuz, 100. seviye ~45 dk).
+        /// Her seviye bir öncekinin (1 + g) katı + 3 ister; g = 0,5 / (1 + seviye/30)^2,45 yavaşça küçülür, böylece artış oranı hiç sıçramaz.
+        /// </summary>
+        public const int EgriUzunluk = 1000;
+        static int[] istekler;
+
+        /// <summary>Bu seviyeden sonrakine geçmek için gereken tecrübe (1. seviye 5 ister).</summary>
+        public static int Istek(int level)
+        {
+            if (istekler == null)
+            {
+                var t = new int[EgriUzunluk + 1];
+                double r = XpProgression.FirstRequirement;
+                for (int l = 1; l <= EgriUzunluk; l++)
+                {
+                    t[l] = (int)Math.Min(int.MaxValue, Math.Round(r, MidpointRounding.AwayFromZero));
+                    r = r * (1.0 + 0.5 / Math.Pow(1.0 + l / 30.0, 2.45)) + 3.0;
+                }
+                istekler = t;
+            }
+            return istekler[Math.Max(1, Math.Min(EgriUzunluk, level))];
+        }
 
         // ---------- atılma ----------
         public const float AtilmaBaslangic = 600f, AtilmaMesafe = 9f, AtilmaSure = 0.55f, AtilmaBekleme = 4.5f, AtilmaHiz = 2.6f;
