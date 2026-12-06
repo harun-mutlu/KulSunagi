@@ -10,6 +10,14 @@ namespace KulSunagi.Editor
     /// <summary>Animasyon sorunlarını teşhis etmek için rapor üretir.</summary>
     public static class Teshis
     {
+        /// <summary>Güncelleyiciyi editörde dener: GitHub'daki son sürüme bakar (denemede her sürüm yeni sayılır).</summary>
+        public static string GuncellemeDenetle() { Guncelleyici.Deneme = true; Guncelleyici.Baslat(); return "denetim başladı (" + Application.version + ")"; }
+
+        /// <summary>Bulunan installer'ı geçici klasöre indirir; çalıştırmaz.</summary>
+        public static string GuncellemeIndir() { Guncelleyici.Guncelle(); return GuncellemeDurumu(); }
+
+        public static string GuncellemeDurumu() => $"{Guncelleyici.Durum} yeni={Guncelleyici.YeniSurum} %{Guncelleyici.Ilerleme * 100f:0}";
+
         /// <summary>Play modunda mod seçim ekranında Bölüm/Sonsuz kartını seçer.</summary>
         public static string ModBolum() => ModSec(RunMode.Bolum);
 

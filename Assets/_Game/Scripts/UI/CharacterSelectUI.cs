@@ -160,6 +160,7 @@ namespace KulSunagi
             AddMenu("EVRİM KİTABI", () => OpenEvrimKitabi?.Invoke());
             AddMenu("AYARLAR", () => OpenSettings?.Invoke());
             AddMenu("ÇIKIŞ", () => RunManager.Instance.Quit());
+            Guncelleyici.Baslat();
 
             modePage = UiFactory.Fill("Modlar", bg.transform);
             diffPage = UiFactory.Fill("Zorluklar", bg.transform);
@@ -226,11 +227,42 @@ namespace KulSunagi
             }
         }
 
-        void AddMenu(string text, Action act)
+        static float MenuY(int i, int n) => 40f + (n - 7) * 42f - i * 84f;
+
+        MenuItem guncelle;
+
+        /// <summary>Yeni sürüm bulununca menünün başına GÜNCELLE eklenir; indirme sürerken satır ilerlemeyi gösterir.</summary>
+        void GuncellemeSatiri()
+        {
+            var d = Guncelleyici.Durum;
+            if (d == Guncelleyici.Hal.Bos) return;
+            if (guncelle == null)
+            {
+                guncelle = AddMenu("GÜNCELLE", Guncelleyici.Guncelle);
+                menuItems.Remove(guncelle);
+                menuItems.Insert(0, guncelle);
+                guncelle.rt.SetAsFirstSibling();
+                for (int i = 0; i < menuItems.Count; i++)
+                {
+                    menuItems[i].home = new Vector2(0f, MenuY(i, menuItems.Count));
+                    menuItems[i].rt.anchoredPosition = menuItems[i].home;
+                }
+                menuFocus = 0;
+            }
+            guncelle.label.text = d switch
+            {
+                Guncelleyici.Hal.Iniyor => $"İNDİRİLİYOR %{Mathf.FloorToInt(Guncelleyici.Ilerleme * 100f)}",
+                Guncelleyici.Hal.Kuruluyor => "KURULUYOR",
+                Guncelleyici.Hal.Hata => "TEKRAR DENE",
+                _ => "GÜNCELLE",
+            };
+        }
+
+        MenuItem AddMenu(string text, Action act)
         {
             int index = menuItems.Count;
             var m = new MenuItem { act = act };
-            m.rt = UiFactory.Box("Menu_" + index, menuPage, 0f, 40f - index * 84f, 640f, 68f);
+            m.rt = UiFactory.Box("Menu_" + index, menuPage, 0f, MenuY(index, 7), 640f, 68f);
             m.home = m.rt.anchoredPosition;
             m.group = m.rt.gameObject.AddComponent<CanvasGroup>();
             // Seçili satırın arkasında yumuşak kenarlı kor parıltısı (sert dikdörtgen değil)
@@ -245,14 +277,16 @@ namespace KulSunagi
             m.right = UiFactory.Title("Sag", m.rt, "◆", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(-20, 0), new Vector2(20, 0));
             var btn = m.rt.gameObject.AddComponent<Button>();
             btn.transition = Selectable.Transition.None;
-            btn.onClick.AddListener(() => { if (!menuStage || menuPicking) return; menuFocus = index; PickMenu(); });
+            btn.onClick.AddListener(() => { if (!menuStage || menuPicking) return; menuFocus = menuItems.IndexOf(m); PickMenu(); });
             var hover = m.rt.gameObject.AddComponent<CardHover>();
-            hover.Changed = h => { if (h && menuStage && !menuPicking && menuFocus != index) { menuFocus = index; GameAudio.Play("ui_hover", 0.5f, 0.04f); } };
+            hover.Changed = h => { int i = menuItems.IndexOf(m); if (h && menuStage && !menuPicking && menuFocus != i) { menuFocus = i; GameAudio.Play("ui_hover", 0.5f, 0.04f); } };
             menuItems.Add(m);
+            return m;
         }
 
         void UpdateMenu(float now, float udt)
         {
+            GuncellemeSatiri();
             if (!menuPicking)
             {
                 if (up.WasPressedThisFrame()) { menuFocus = (menuFocus + menuItems.Count - 1) % menuItems.Count; GameAudio.Play("ui_hover", 0.5f, 0.04f); }

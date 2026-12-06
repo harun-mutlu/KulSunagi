@@ -30,8 +30,16 @@ namespace KulSunagi.Editor
             return "derleme başladı";
         }
 
+        /// <summary>Sürümün tek kaynağı proje kökündeki Surum.txt: oyunun Application.version'ı, installer adı ve GitHub etiketi buradan.</summary>
+        public const string SurumDosyasi = "Surum.txt";
+
         static void Calistir()
         {
+            if (File.Exists(SurumDosyasi))
+            {
+                string surum = File.ReadAllText(SurumDosyasi).Trim();
+                if (PlayerSettings.bundleVersion != surum) { PlayerSettings.bundleVersion = surum; AssetDatabase.SaveAssets(); }
+            }
             string kucult = BoyutKucult.Uygula();
             var opt = new BuildPlayerOptions
             {
@@ -48,7 +56,7 @@ namespace KulSunagi.Editor
             {
                 var r = BuildPipeline.BuildPlayer(opt);
                 var s = r.summary;
-                sonuc = $"{s.result} | {s.totalTime.TotalSeconds:0} sn | {s.totalSize / (1024 * 1024)} MB | diskte {DiskMb(Path.GetDirectoryName(opt.locationPathName))} MB | hata {s.totalErrors} | {kucult}";
+                sonuc = $"{s.result} | sürüm {PlayerSettings.bundleVersion} | anahtar {(File.Exists("Assets/_Game/Resources/GuncellemeAnahtari.txt") ? "var" : "YOK")} | {s.totalTime.TotalSeconds:0} sn | {s.totalSize / (1024 * 1024)} MB | diskte {DiskMb(Path.GetDirectoryName(opt.locationPathName))} MB | hata {s.totalErrors} | {kucult}";
                 if (s.result != BuildResult.Succeeded)
                     sonuc += "\n" + string.Join("\n", r.steps.SelectMany(st => st.messages).Where(m => m.type == UnityEngine.LogType.Error).Take(10).Select(m => m.content));
             }

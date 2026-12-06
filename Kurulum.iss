@@ -5,7 +5,10 @@
 ; (yoksa Microsoft'tan indirip kurar).
 
 #define Ad "Kül Sunağı"
-#define Surum "0.2.0"
+; Sürüm yayın betiğinden gelir (ISCC /DSurum=x.y.z); elle derlerken bu değer kullanılır
+#ifndef Surum
+  #define Surum "0.3.0"
+#endif
 #define Exe "KulSunagi.exe"
 
 [Setup]
@@ -52,6 +55,8 @@ Name: "{autodesktop}\{#Ad}"; Filename: "{app}\{#Exe}"; Tasks: masaustu
 
 [Run]
 Filename: "{app}\{#Exe}"; Description: "{#Ad} oyununu başlat"; Flags: nowait postinstall skipifsilent
+; Oyunun içinden gelen sessiz güncellemede kurulum bitince oyun kendiliğinden yeniden açılır
+Filename: "{app}\{#Exe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"

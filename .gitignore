@@ -43,3 +43,7 @@ crashlytics-build.properties
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Güncelleme anahtarı (GitHub, yalnız okuma): oyuna gömülür, depoya girmez
+Assets/_Game/Resources/GuncellemeAnahtari.txt
+Assets/_Game/Resources/GuncellemeAnahtari.txt.meta
