@@ -2842,13 +2842,13 @@ namespace KulSunagi.Editor
             return $"Tüccar geldi, {EvrimTuccari.Instance.Kalan:0} sn kalacak. Animasyon: {(anim != null ? (anim.isPlaying ? "oynuyor" : "durgun") : "yok")}";
         }
 
-        /// <summary>5.000 öldürme ekler: 1 evrim hakkı.</summary>
+        /// <summary>Sıradaki evrim hakkına yetecek kadar öldürme ekler: 1 evrim hakkı.</summary>
         public static string EvrimHakkiVer()
         {
             var run = RunManager.Instance;
             if (run == null) return "Play modunda değil.";
             var f = typeof(RunManager).GetField("<Kills>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
-            f.SetValue(run, run.Kills + EvrimKurallari.HakBasinaOldurme - 1);
+            f.SetValue(run, run.Kills + EvrimKurallari.SonrakineKalan(run.Kills) - 1);
             run.AddKill();
             return $"Evrim hakkı: {run.EvrimHakki}";
         }

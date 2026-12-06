@@ -21,13 +21,30 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void BossVeElitHizlanmaz()
+        public void SuruTamHizlanir()
         {
-            Assert.IsFalse(EnemyRules.CatchUpApplies(EnemyKind.Elite, false));
-            Assert.IsFalse(EnemyRules.CatchUpApplies(EnemyKind.Hound, false));
-            Assert.IsFalse(EnemyRules.CatchUpApplies(EnemyKind.Minion, true), "şampiyon (ara boss) hızlanmaz");
-            Assert.IsTrue(EnemyRules.CatchUpApplies(EnemyKind.Minion, false));
-            Assert.IsTrue(EnemyRules.CatchUpApplies(EnemyKind.Archer, false));
+            Assert.AreEqual(3f, EnemyRules.CatchUpFor(EnemyKind.Minion, false, 200f, 25f), 1e-4f);
+            Assert.AreEqual(3f, EnemyRules.CatchUpFor(EnemyKind.Archer, false, 200f, 25f), 1e-4f);
+        }
+
+        [Test]
+        public void AraBossSurudenAzHizlanir()
+        {
+            // Harun 2026-12-06: kaçınca ara bosslar çok geride kalıyor, mob kadar olmasa da hızlansınlar
+            foreach (var (kind, champ) in new[] { (EnemyKind.Elite, false), (EnemyKind.Hound, false), (EnemyKind.ForestTroll, false), (EnemyKind.Minion, true) })
+            {
+                Assert.AreEqual(EnemyRules.EliteCatchUpMax, EnemyRules.CatchUpFor(kind, champ, 200f, 25f), 1e-4f, kind + " şampiyon=" + champ);
+                Assert.AreEqual(1f, EnemyRules.CatchUpFor(kind, champ, 20f, 25f), 1e-5f, "ekranda kendi temposunda");
+            }
+            Assert.That(EnemyRules.EliteCatchUpMax, Is.GreaterThan(1.5f).And.LessThan(EnemyRules.CatchUpMax));
+            Assert.Less(EnemyRules.CatchUpFor(EnemyKind.Elite, false, 35f, 25f), EnemyRules.CatchUpFor(EnemyKind.Minion, false, 35f, 25f));
+        }
+
+        [Test]
+        public void BossHizlanmaz()
+        {
+            Assert.AreEqual(1f, EnemyRules.CatchUpFor(EnemyKind.Boss, false, 200f, 25f), 1e-5f);
+            Assert.AreEqual(1f, EnemyRules.CatchUpFor(EnemyKind.MagmaGiant, false, 200f, 25f), 1e-5f);
         }
 
         [Test]

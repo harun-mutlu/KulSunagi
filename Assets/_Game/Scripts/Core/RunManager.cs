@@ -168,11 +168,11 @@ namespace KulSunagi
         public event Action<ItemId> ItemGained;
         public event Action<SkillId> SkillEvolved;
         public event Action<PassiveId> PassiveEvolved;
-        /// <summary>Yeni evrim hakkı kazanıldı (5.000 öldürmede bir).</summary>
+        /// <summary>Yeni evrim hakkı kazanıldı (10.000, 22.500, 37.500 ... öldürmede).</summary>
         public event Action EvolutionRightEarned;
 
         int evrimKullanilan;
-        /// <summary>Kullanılmamış evrim hakkı: her 5.000 öldürme 1 hak.</summary>
+        /// <summary>Kullanılmamış evrim hakkı: ilki 10.000 öldürmede, her sonraki 2.500 daha pahalı.</summary>
         public int EvrimHakki => EvrimKurallari.Kazanilan(Kills) - evrimKullanilan;
 
         /// <summary>Tüccarda silah evrimi: hak düşer.</summary>
@@ -441,7 +441,7 @@ namespace KulSunagi
         public void AddKill()
         {
             Kills++;
-            if (Kills % EvrimKurallari.HakBasinaOldurme == 0) EvolutionRightEarned?.Invoke();
+            if (Kills == EvrimKurallari.HakEsigi(EvrimKurallari.Kazanilan(Kills))) EvolutionRightEarned?.Invoke();
             if (Stats.KillHealChance > 0f && UnityEngine.Random.value < Stats.KillHealChance) PlayerHealth.Heal(2f);
             if (Stats.BloodMoonDamage > 0f && KanAyi.Active) PlayerHealth.Heal(PlayerStats.BloodMoonKillHeal);
         }

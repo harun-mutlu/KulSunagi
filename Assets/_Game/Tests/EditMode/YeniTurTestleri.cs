@@ -17,7 +17,7 @@ namespace KulSunagi.Tests
                 Assert.IsTrue(EnemyRules.IsElite(k), k.ToString());
             Assert.IsFalse(EnemyRules.IsElite(EnemyKind.ObsidianGolem));
             Assert.IsTrue(EnemyRules.IsBoss(EnemyKind.MagmaGiant));
-            Assert.IsFalse(EnemyRules.CatchUpApplies(EnemyKind.MagmaGiant, false));
+            Assert.AreEqual(1f, EnemyRules.CatchUpFor(EnemyKind.MagmaGiant, false, 200f, 25f), 1e-5f);
         }
 
         [Test]

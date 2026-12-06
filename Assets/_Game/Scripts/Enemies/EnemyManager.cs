@@ -592,11 +592,8 @@ namespace KulSunagi
                 }
                 else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
 
-                if (EnemyRules.CatchUpApplies(e.kind, e.champion))
-                {
-                    float cu = EnemyRules.CatchUp(d, visibleRadius);
-                    vx *= cu; vz *= cu;
-                }
+                float cu = EnemyRules.CatchUpFor(e.kind, e.champion, d, visibleRadius);
+                vx *= cu; vz *= cu;
 
                 // Geç oyun: bazı sıradan moblar yakına gelince oyuncuya atılır (dönen silah duvarını aşsın)
                 if (DengeKurallari.Atilabilir(run.Elapsed, e.champion || EnemyRules.IsElite(e.kind) || EnemyRules.IsBoss(e.kind), e.GetInstanceID()))

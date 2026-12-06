@@ -236,9 +236,21 @@ namespace KulSunagi
             return 1f + (CatchUpMax - 1f) * k * k * (3f - 2f * k);
         }
 
-        /// <summary>Yalnız sürü hızlanır: boss, elit ve şampiyonlar kendi temposunda kalır.</summary>
-        public static bool CatchUpApplies(EnemyKind kind, bool champion)
-            => !champion && !IsElite(kind) && !IsBoss(kind);
+        /// <summary>Ara bossların (elit ve şampiyon) ekran dışında çıkabildiği en yüksek hız katı; sürününkinden düşük.</summary>
+        public const float EliteCatchUpMax = 2f;
+
+        /// <summary>
+        /// Türe göre yetişme çarpanı. Sürü tam hızlanır (<see cref="CatchUpMax"/>); ara bosslar (elit ve şampiyon) yarı yoldan
+        /// <see cref="EliteCatchUpMax"/>'a kadar hızlanır ki kaçan oyuncunun çok gerisinde kalmasınlar (Harun 2026-12-06);
+        /// bosslar kendi temposunda kalır.
+        /// </summary>
+        public static float CatchUpFor(EnemyKind kind, bool champion, float distance, float visibleRadius)
+        {
+            if (IsBoss(kind)) return 1f;
+            float cu = CatchUp(distance, visibleRadius);
+            if (!champion && !IsElite(kind)) return cu;
+            return 1f + (cu - 1f) * (EliteCatchUpMax - 1f) / (CatchUpMax - 1f);
+        }
 
 
         /// <summary>

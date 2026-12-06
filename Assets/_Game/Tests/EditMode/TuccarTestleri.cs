@@ -8,13 +8,23 @@ namespace KulSunagi.Tests
     public class TuccarTestleri
     {
         [Test]
-        public void HerBesBinOldurmeBirHak()
+        public void HakBedeliOnBindenBaslayipIkiBinBesYuzArtar()
         {
-            Assert.AreEqual(0, EvrimKurallari.Kazanilan(4999));
-            Assert.AreEqual(1, EvrimKurallari.Kazanilan(5000), "ilk hak 5.000'de");
-            Assert.AreEqual(2, EvrimKurallari.Kazanilan(12000));
-            Assert.AreEqual(5000, EvrimKurallari.SonrakineKalan(0));
+            // Harun 2026-12-06: ilk evrim 10.000 kesme, sonra her hak bir öncekinden 2.500 pahalı (toplamda 10.000, 22.500, 37.500 ...)
+            Assert.AreEqual(10000, EvrimKurallari.HakEsigi(1));
+            Assert.AreEqual(22500, EvrimKurallari.HakEsigi(2));
+            Assert.AreEqual(37500, EvrimKurallari.HakEsigi(3));
+            Assert.AreEqual(55000, EvrimKurallari.HakEsigi(4));
+            Assert.AreEqual(0, EvrimKurallari.Kazanilan(0));
+            Assert.AreEqual(0, EvrimKurallari.Kazanilan(9999));
+            Assert.AreEqual(1, EvrimKurallari.Kazanilan(10000), "ilk hak 10.000'de");
+            Assert.AreEqual(1, EvrimKurallari.Kazanilan(22499));
+            Assert.AreEqual(2, EvrimKurallari.Kazanilan(22500));
+            Assert.AreEqual(3, EvrimKurallari.Kazanilan(40000));
+            Assert.AreEqual(10000, EvrimKurallari.SonrakineKalan(0));
             Assert.AreEqual(1, EvrimKurallari.SonrakineKalan(9999));
+            Assert.AreEqual(12500, EvrimKurallari.SonrakineKalan(10000), "ikinci hak 12.500 kesme sonra");
+            Assert.AreEqual(0, EvrimKurallari.Kazanilan(-5));
         }
 
         [Test]

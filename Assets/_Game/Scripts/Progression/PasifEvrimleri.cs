@@ -4,15 +4,25 @@ namespace KulSunagi
 {
     /// <summary>
     /// Evrim hakları ve tüccar kuralları: evrimler seviye kartlarında çıkmaz, gezen tüccardan yapılır.
-    /// Her 5.000 öldürme 1 hak verir (ruh ya da öldürme harcanmaz); en üst seviyedeki silah ya da pasife kullanılır.
+    /// İlk hak 10.000 öldürmede gelir, sonraki her hak bir öncekinden 2.500 öldürme pahalıdır: toplamda 10.000, 22.500,
+    /// 37.500 ... (Harun 2026-12-06). Ruh ya da öldürme harcanmaz; en üst seviyedeki silah ya da pasife kullanılır.
     /// </summary>
     public static class EvrimKurallari
     {
-        public const int HakBasinaOldurme = 5000;
+        public const int IlkHakBedeli = 10000, BedelArtisi = 2500;
 
-        public static int Kazanilan(int kills) => kills <= 0 ? 0 : kills / HakBasinaOldurme;
+        /// <summary>n. hakkın açıldığı toplam öldürme (n >= 1).</summary>
+        public static int HakEsigi(int n) => n <= 0 ? 0 : IlkHakBedeli * n + BedelArtisi * n * (n - 1) / 2;
+
+        public static int Kazanilan(int kills)
+        {
+            int n = 0;
+            while (kills >= HakEsigi(n + 1)) n++;
+            return n;
+        }
+
         /// <summary>Sıradaki hakka kalan öldürme.</summary>
-        public static int SonrakineKalan(int kills) => HakBasinaOldurme - (kills < 0 ? 0 : kills % HakBasinaOldurme);
+        public static int SonrakineKalan(int kills) => HakEsigi(Kazanilan(kills) + 1) - (kills < 0 ? 0 : kills);
 
         /// <summary>Evrime hazır silahlar: en üst seviye ve henüz evrimleşmemiş.</summary>
         public static List<SkillId> HazirSilahlar(IReadOnlyDictionary<SkillId, int> skills, PlayerStats s)
