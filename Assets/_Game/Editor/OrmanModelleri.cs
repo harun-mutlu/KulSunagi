@@ -114,6 +114,20 @@ namespace KulSunagi.Editor
         }
 
         /// <summary>
+        /// Kaplumbağa (Geode Snapper, tranb95): ormanın kalkanlısı. Sırtındaki kaya kabuk önden gelen vuruşu tutar;
+        /// saldırısı şahlanıp gövdesiyle yere çarpmak (Belly Flop'tan kesildi). Ölüm klibi yok, yana devrilir.
+        /// </summary>
+        public static string KaplumbagaKur()
+        {
+            const string ad = "Kaplumbaga";
+            AssetDatabase.ImportAsset($"{Monsters}/{ad}.fbx", ImportAssetOptions.ForceUpdate);
+            float yaw = OrmanYonu(ad, ts => Kemik(ts, "Head").position - Kemik(ts, "Tail1").position);
+            var p = CanavarPrefabi(ad, 3.6f, EnemyKind.ShieldBearer, run: "Kos", attack: "Saldiri", death: null, loops: new[] { "Kos", "Bekle" }, yaw: yaw);
+            p = SahneKurucuElite.GercekBoyut(p, 3.6f);
+            return OrmanBitir(p, ad, c => c.ormanShieldPrefab = p) + $", yön {yaw:0}°";
+        }
+
+        /// <summary>
         /// İskeletsiz gelen modeller (orman_iskelet.py): kemikler Blender'da konup ısı ağırlıklarıyla bağlandı, Kos ve
         /// Saldiri klipleri kemik salınımlarıyla üretildi. Ölüm klibi yok, yana devrilir.
         /// </summary>

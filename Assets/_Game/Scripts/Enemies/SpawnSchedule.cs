@@ -156,6 +156,9 @@ namespace KulSunagi
     /// <summary>Düşman temas kuralları.</summary>
     public static class EnemyRules
     {
+        /// <summary>Okçu ormanda Orman Mantarı görünüşüyle (görünüş 1) doğduysa ok yerine spor kesesi atar.</summary>
+        public static bool SporAtar(EnemyKind kind, int gorunus) => kind == EnemyKind.Archer && gorunus == 1;
+
         /// <summary>Sıradan elitin n'inci (1'den) öldürülüşü sandık düşürür mü: ilki ve sonra her ikincisi.</summary>
         public static bool EliteDropsChest(int n) => n % 2 == 1;
 

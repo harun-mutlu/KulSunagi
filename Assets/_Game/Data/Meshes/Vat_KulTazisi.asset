@@ -1,44 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &11400000
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 27b7b0c73e392534b87397f5220de305, type: 3}
-  m_Name: Vat_KulTazisi
-  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.VatVeri
-  mesh: {fileID: 2576929377785511334}
-  malzemeler:
-  - {fileID: 8803945620431304887}
-  klipler:
-  - bas: 0
-    kare: 20
-    sure: 1.3333334
-    dongu: 1
-    cikis: -1
-  - bas: 20
-    kare: 11
-    sure: 0.6666667
-    dongu: 0
-    cikis: 0.9
-  - bas: 0
-    kare: 0
-    sure: 0
-    dongu: 0
-    cikis: 0
-  - bas: 0
-    kare: 0
-    sure: 0
-    dongu: 0
-    cikis: 0
-  yaricap: 3.0613635
-  merkez: {x: 0.007834852, y: 1.2342808, z: 0.12546313}
---- !u!43 &2576929377785511334
+--- !u!43 &-910851368465660024
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -228,7 +190,45 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 72156
         m_IndexCount: 2496
---- !u!21 &8803945620431304887
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27b7b0c73e392534b87397f5220de305, type: 3}
+  m_Name: Vat_KulTazisi
+  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.VatVeri
+  mesh: {fileID: -910851368465660024}
+  malzemeler:
+  - {fileID: 4754715598236289545}
+  klipler:
+  - bas: 0
+    kare: 20
+    sure: 1.3333334
+    dongu: 1
+    cikis: -1
+  - bas: 20
+    kare: 11
+    sure: 0.6666667
+    dongu: 0
+    cikis: 0.9
+  - bas: 0
+    kare: 0
+    sure: 0
+    dongu: 0
+    cikis: 0
+  - bas: 0
+    kare: 0
+    sure: 0
+    dongu: 0
+    cikis: 0
+  yaricap: 3.0613635
+  merkez: {x: 0.007834852, y: 1.2342808, z: 0.12546313}
+--- !u!21 &4754715598236289545
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0

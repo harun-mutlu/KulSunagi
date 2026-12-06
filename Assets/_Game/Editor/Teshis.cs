@@ -2308,10 +2308,31 @@ namespace KulSunagi.Editor
 
         /// <summary>Play modunda: bu turda modeli değişen prefabların VAT'ını pişirir (orman görünüşleri ve Magma Hound'lu Kül Tazısı).
         /// Tam pişirme (VatPisirici.Pisir) VAT'ı hiç olmayan elitelere de VAT bağlar: onu kullanma.</summary>
-        public static string OrmanVat() => string.Concat(new[] { "AgacAdam", "OrmanMantari", "Kuzgun", "Skawg", "AgacGolemi", "OrmanBekcisi", "KulTazisi" }.Select(VatPisirici.PisirTek));
+        public static string OrmanVat() => string.Concat(new[] { "AgacAdam", "OrmanMantari", "Kuzgun", "Skawg", "AgacGolemi", "OrmanBekcisi", "KulTazisi", "Kaplumbaga" }.Select(VatPisirici.PisirTek));
 
         /// <summary>Play modunda: oyuncunun önüne orman görünüşlü sıradanlardan bir halka koyar (ormanda).</summary>
-        static readonly EnemyKind[] OrmanTurleri = { EnemyKind.Minion, EnemyKind.Archer, EnemyKind.Bug, EnemyKind.Rogue, EnemyKind.Knight, EnemyKind.Mage };
+        static readonly EnemyKind[] OrmanTurleri = { EnemyKind.Minion, EnemyKind.Archer, EnemyKind.Bug, EnemyKind.Rogue, EnemyKind.Knight, EnemyKind.Mage, EnemyKind.ShieldBearer };
+
+        /// <summary>Spor kesesi denemesi: oyuncunun 8 m sağından oyuncuya üç kese atar (görsel kontrol).</summary>
+        public static string SporAt()
+        {
+            var run = RunManager.Instance;
+            if (run == null || EnemyProjectiles.Instance == null) return "Play modunda değil.";
+            run.StartCoroutine(SporAtGecikmeli(run));
+            return "1 sn sonra 3 spor kesesi atılacak";
+        }
+
+        static System.Collections.IEnumerator SporAtGecikmeli(RunManager run)
+        {
+            yield return new WaitForSeconds(1f);
+            var p = run.Player.transform.position;
+            for (int i = 0; i < 3; i++)
+            {
+                float a = i * 2.1f;
+                var c = p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 8f + Vector3.up * 1.2f;
+                EnemyProjectiles.Instance.FireSpore(c, p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 2.5f, 1f);
+            }
+        }
 
         public static string OrmanSurusu()
         {

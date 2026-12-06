@@ -388,7 +388,10 @@ namespace KulSunagi
                     {
                         e.attackTimer = ArcherInterval;
                         e.PlayAttack();
-                        if (EnemyProjectiles.Instance) EnemyProjectiles.Instance.Fire(p + Vector3.up * 1.2f + new Vector3(dx, 0f, dz) / d * 0.6f, player, ArrowSpeed, e.damage, true);
+                        var cikis = p + Vector3.up * 1.2f + new Vector3(dx, 0f, dz) / d * 0.6f;
+                        var mermi = EnemyProjectiles.Instance;
+                        if (mermi && EnemyRules.SporAtar(e.kind, e.havuz % 2)) mermi.FireSpore(cikis, player, e.damage);
+                        else if (mermi) mermi.Fire(cikis, player, ArrowSpeed, e.damage, true);
                     }
                 }
                 else if (e.kind == EnemyKind.Exploder)

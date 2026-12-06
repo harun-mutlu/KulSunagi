@@ -1,13 +1,13 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!21 &-1048284331566279286
+--- !u!21 &-7260140746804452475
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Vat_Skawg_Emission
+  m_Name: Vat_Skawg_Material.001
   m_Shader: {fileID: 4800000, guid: 77f8fa6299e1e8b46a892d246ad8ed8a, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -26,7 +26,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 1bf09bc867e30ea4c93c504d80001b53, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -46,11 +46,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EmissionMap:
-        m_Texture: {fileID: 2800000, guid: 1bf09bc867e30ea4c93c504d80001b53, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 1bf09bc867e30ea4c93c504d80001b53, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
@@ -111,7 +111,7 @@ Material:
     - _DstBlendAlpha: 0
     - _EnvironmentReflections: 1
     - _GlossMapScale: 1
-    - _Glossiness: 0.32999998
+    - _Glossiness: 0
     - _GlossyReflections: 1
     - _Metallic: 0
     - _Mode: 0
@@ -130,53 +130,14 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
-    - _Color: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _EmissionColor: {r: 0.003, g: 0.003, b: 0.003, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _VatInfo: {r: 2048, g: 5, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!114 &11400000
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 27b7b0c73e392534b87397f5220de305, type: 3}
-  m_Name: Vat_Skawg
-  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.VatVeri
-  mesh: {fileID: 615524945443185887}
-  malzemeler:
-  - {fileID: 2488143734426362292}
-  - {fileID: -1048284331566279286}
-  klipler:
-  - bas: 0
-    kare: 8
-    sure: 0.5
-    dongu: 1
-    cikis: -1
-  - bas: 8
-    kare: 20
-    sure: 1.25
-    dongu: 0
-    cikis: 0.9
-  - bas: 0
-    kare: 0
-    sure: 0
-    dongu: 0
-    cikis: 0
-  - bas: 0
-    kare: 0
-    sure: 0
-    dongu: 0
-    cikis: 0
-  yaricap: 2.6885748
-  merkez: {x: -0.10333449, y: 1.5814867, z: 0.035220325}
---- !u!43 &615524945443185887
+--- !u!43 &-4494241980925082095
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -393,14 +354,14 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 5178
         m_IndexCount: 24
---- !u!21 &2488143734426362292
+--- !u!21 &-1107026603028103638
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Vat_Skawg_Material.001
+  m_Name: Vat_Skawg_Emission
   m_Shader: {fileID: 4800000, guid: 77f8fa6299e1e8b46a892d246ad8ed8a, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -419,7 +380,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 1bf09bc867e30ea4c93c504d80001b53, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -439,11 +400,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EmissionMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 1bf09bc867e30ea4c93c504d80001b53, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 1bf09bc867e30ea4c93c504d80001b53, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
@@ -504,7 +465,7 @@ Material:
     - _DstBlendAlpha: 0
     - _EnvironmentReflections: 1
     - _GlossMapScale: 1
-    - _Glossiness: 0
+    - _Glossiness: 0.32999998
     - _GlossyReflections: 1
     - _Metallic: 0
     - _Mode: 0
@@ -523,10 +484,49 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _EmissionColor: {r: 0.003, g: 0.003, b: 0.003, a: 1}
+    - _BaseColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
+    - _Color: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+    - _EmissionColor: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _VatInfo: {r: 2048, g: 5, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27b7b0c73e392534b87397f5220de305, type: 3}
+  m_Name: Vat_Skawg
+  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.VatVeri
+  mesh: {fileID: -4494241980925082095}
+  malzemeler:
+  - {fileID: -7260140746804452475}
+  - {fileID: -1107026603028103638}
+  klipler:
+  - bas: 0
+    kare: 8
+    sure: 0.5
+    dongu: 1
+    cikis: -1
+  - bas: 8
+    kare: 20
+    sure: 1.25
+    dongu: 0
+    cikis: 0.9
+  - bas: 0
+    kare: 0
+    sure: 0
+    dongu: 0
+    cikis: 0
+  - bas: 0
+    kare: 0
+    sure: 0
+    dongu: 0
+    cikis: 0
+  yaricap: 2.6885748
+  merkez: {x: -0.10333449, y: 1.5814867, z: 0.035220325}

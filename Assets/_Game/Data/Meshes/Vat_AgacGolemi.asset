@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!21 &-2890011253781497720
+--- !u!21 &-8050489732406643477
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
@@ -137,45 +137,7 @@ Material:
     - _VatInfo: {r: 2048, g: 8, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!114 &11400000
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 27b7b0c73e392534b87397f5220de305, type: 3}
-  m_Name: Vat_AgacGolemi
-  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.VatVeri
-  mesh: {fileID: 991950737219578560}
-  malzemeler:
-  - {fileID: -2890011253781497720}
-  klipler:
-  - bas: 0
-    kare: 18
-    sure: 1.1666667
-    dongu: 1
-    cikis: -1
-  - bas: 18
-    kare: 15
-    sure: 0.9166667
-    dongu: 0
-    cikis: 0.9
-  - bas: 0
-    kare: 0
-    sure: 0
-    dongu: 0
-    cikis: 0
-  - bas: 0
-    kare: 0
-    sure: 0
-    dongu: 0
-    cikis: 0
-  yaricap: 2.9496377
-  merkez: {x: -0.00000023841858, y: 2.2883208, z: 0.4053421}
---- !u!43 &991950737219578560
+--- !u!43 &-6888622831104428077
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -365,3 +327,41 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 119604
         m_IndexCount: 5376
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27b7b0c73e392534b87397f5220de305, type: 3}
+  m_Name: Vat_AgacGolemi
+  m_EditorClassIdentifier: KulSunagi.Runtime::KulSunagi.VatVeri
+  mesh: {fileID: -6888622831104428077}
+  malzemeler:
+  - {fileID: -8050489732406643477}
+  klipler:
+  - bas: 0
+    kare: 18
+    sure: 1.1666667
+    dongu: 1
+    cikis: -1
+  - bas: 18
+    kare: 15
+    sure: 0.9166667
+    dongu: 0
+    cikis: 0.9
+  - bas: 0
+    kare: 0
+    sure: 0
+    dongu: 0
+    cikis: 0
+  - bas: 0
+    kare: 0
+    sure: 0
+    dongu: 0
+    cikis: 0
+  yaricap: 2.9496377
+  merkez: {x: -0.00000023841858, y: 2.2883208, z: 0.4053421}
