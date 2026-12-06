@@ -219,9 +219,16 @@ namespace KulSunagi
         public static bool IsElite(EnemyKind kind) => kind switch
         {
             EnemyKind.Elite or EnemyKind.Hound or EnemyKind.KorAkrebi or EnemyKind.BlightQueen or EnemyKind.ForestTroll
-                or EnemyKind.MushroomGiant or EnemyKind.FrostStalker or EnemyKind.FrozenKing or EnemyKind.ShroudWraith => true,
+                or EnemyKind.MushroomGiant or EnemyKind.FrostStalker or EnemyKind.FrozenKing or EnemyKind.ShroudWraith
+                or EnemyKind.FireElemental => true,
             _ => false,
         };
+
+        /// <summary>Ağ (buz halkası) atan ara bosslar: Örümcek Anası ve onun yerini alan Buz Elementali.</summary>
+        public static bool AgAtar(EnemyKind kind) => kind == EnemyKind.Spider || kind == EnemyKind.IceElemental;
+
+        /// <summary>Yakına gelince yere vurup şok dalgası yayanlar: Ruh Ayısı Devi (ara boss) ve Ateş Elementali (elit).</summary>
+        public static bool YereVurur(EnemyKind kind, bool champion) => (kind == EnemyKind.Elite && champion) || kind == EnemyKind.FireElemental;
 
         /// <summary>Ekranın dışında kalan sürü bu kadar metrede en yüksek hıza çıkar.</summary>
         public const float CatchUpRamp = 20f, CatchUpMax = 3f;
@@ -331,9 +338,9 @@ namespace KulSunagi
 
         static readonly EnemyKind[] OrmanEliteleri = { EnemyKind.Elite, EnemyKind.ForestTroll, EnemyKind.MushroomGiant };
         static readonly EnemyKind[] MezarlikEliteleri = { EnemyKind.FrostStalker, EnemyKind.FrozenKing, EnemyKind.ShroudWraith };
-        static readonly EnemyKind[] LavEliteleri = { EnemyKind.Hound, EnemyKind.KorAkrebi, EnemyKind.BlightQueen };
+        static readonly EnemyKind[] LavEliteleri = { EnemyKind.Hound, EnemyKind.KorAkrebi, EnemyKind.BlightQueen, EnemyKind.FireElemental };
 
-        /// <summary>Bölgenin üç elitesi (eşit şansla gelir). Dönen dizi değiştirilmemeli.</summary>
+        /// <summary>Bölgenin eliteleri (eşit şansla gelir; lavda dört, diğerlerinde üç). Dönen dizi değiştirilmemeli.</summary>
         public static EnemyKind[] ElitesOf(RegionId region) => region switch
         {
             RegionId.LavSunagi => LavEliteleri,
@@ -341,7 +348,11 @@ namespace KulSunagi
             _ => OrmanEliteleri,
         };
 
-        public static EnemyKind PickElite(RegionId region, float roll) => ElitesOf(region)[Math.Min(2, Math.Max(0, (int)(roll * 3f)))];
+        public static EnemyKind PickElite(RegionId region, float roll)
+        {
+            var e = ElitesOf(region);
+            return e[Math.Min(e.Length - 1, Math.Max(0, (int)(roll * e.Length)))];
+        }
 
         /// <summary>Kurt Şövalye: bu saniyeden sonra gelir; bu mesafede durup gerilir, sonra düz bir çizgide atılır.</summary>
         public const float KnightFrom = 360f;
@@ -416,6 +427,7 @@ namespace KulSunagi
             EnemyKind.FrostStalker => StalkerLeap.FirstDelay,
             EnemyKind.FrozenKing => KingSummon.FirstDelay,
             EnemyKind.ShroudWraith => WraithPhase.FirstDelay,
+            EnemyKind.FireElemental => BearSlam.FirstDelay,
             _ => -1f,
         };
 

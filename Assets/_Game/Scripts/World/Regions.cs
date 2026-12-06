@@ -66,25 +66,24 @@ namespace KulSunagi
 
         public static string MiniBossName(RegionId r) => r switch
         {
-            RegionId.DonmusMezarlik => "Ayaz Örümcek Anası",
+            RegionId.DonmusMezarlik => "Buz Elementali",
             RegionId.LavSunagi => "Magma Devi",
             _ => "Ruh Ayısı Devi",
         };
 
-        /// <summary>Her bölgenin kendi ara bossu: orman ayısı, mezarlık örümcek anası, lavda Magma Devi'nin zayıf hali.</summary>
+        /// <summary>
+        /// Her bölgenin kendi ara bossu: orman ayısı, mezarlıkta Buz Elementali (Harun 2026-12-06: eskiden boyanmış dev
+        /// örümcekti, göze batıyordu), lavda Magma Devi'nin zayıf hali.
+        /// </summary>
         public static EnemyKind MiniBossKind(RegionId r) => r switch
         {
-            RegionId.DonmusMezarlik => EnemyKind.Spider,
+            RegionId.DonmusMezarlik => EnemyKind.IceElemental,
             RegionId.LavSunagi => EnemyKind.MagmaGiant,
             _ => EnemyKind.Elite,
         };
 
         /// <summary>Ara bossun rengi (beyaz = modelin kendi rengi).</summary>
-        public static Color MiniBossTint(RegionId r) => r switch
-        {
-            RegionId.DonmusMezarlik => new Color(0.6f, 0.85f, 1.25f),
-            _ => Color.white,
-        };
+        public static Color MiniBossTint(RegionId r) => Color.white;
 
         /// <summary>Kaçıncı portaldan sonra hangi bölgedeyiz.</summary>
         public static RegionId At(RunMode mode, int portalsTaken) => mode == RunMode.Sonsuz

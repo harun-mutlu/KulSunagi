@@ -576,7 +576,7 @@ namespace KulSunagi
             if (webTimer > 0f) return;
             Enemy mother = null;
             foreach (var o in enemies.Active)
-                if (o.champion && o.kind == EnemyKind.Spider && o.index >= 0) { mother = o; break; }
+                if (o.champion && EnemyRules.AgAtar(o.kind) && o.index >= 0) { mother = o; break; }
             if (mother == null) { webTimer = 0f; return; }
             webTimer = WebRules.Interval;
             var player = run.Player.transform.position;
@@ -672,7 +672,8 @@ namespace KulSunagi
             e.sizeMul = scale;
             e.transform.localScale = e.baseScale * scale;
             if (kind == EnemyKind.Elite) e.attackTimer = EnemyRules.BearSlam.FirstDelay;
-            if (kind == EnemyKind.Spider) { broodTimer = ModeRules.BroodInterval; webTimer = WebRules.FirstDelay; }
+            if (kind == EnemyKind.Spider) broodTimer = ModeRules.BroodInterval;
+            if (EnemyRules.AgAtar(kind)) webTimer = WebRules.FirstDelay;
             if (region != RegionId.KulluOrman) e.SetTint(RegionInfo.MiniBossTint(region));
             FollowCamera.Shake(0.5f);
             if (fx)

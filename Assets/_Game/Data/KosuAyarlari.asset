@@ -39,6 +39,8 @@ MonoBehaviour:
   frozenKingPrefab: {fileID: 3583592972365331341, guid: 8d192252fad34334a89800b9e7103f09, type: 3}
   wraithPrefab: {fileID: 4797361559495839555, guid: d743063d256cd84419eeeeae24deef9c, type: 3}
   magmaGiantPrefab: {fileID: 8963691625389826932, guid: 12070d8995c97ec41a4f53eafe3f2ac4, type: 3}
+  iceElementalPrefab: {fileID: 3688343318184076565, guid: 45f8e6015d011e94f8197f525c074668, type: 3}
+  fireElementalPrefab: {fileID: 9013878328770146081, guid: 0c60603ffba641c43b9da8511c57e188, type: 3}
   titleFont: {fileID: 12800000, guid: cb7bd878c360e9f4a82a8216d03e3183, type: 3}
   bodyFont: {fileID: 12800000, guid: 7b5c163cf6ab76f48a3cc0cbed8cbaf6, type: 3}
   cardFill: {fileID: 21300000, guid: ca79cdabbfafd594cb7b1d2a93743abd, type: 3}

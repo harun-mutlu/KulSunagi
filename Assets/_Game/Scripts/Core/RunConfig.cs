@@ -29,6 +29,8 @@ namespace KulSunagi
         /// <summary>Lav mobları, bölge eliteleri ve Magma Devi; boşsa PrefabFor yedeğe düşer.</summary>
         public GameObject magmaSlimePrefab, magmaSlimeSmallPrefab, emberSpiritPrefab, golemPrefab, korAkrebiPrefab, queenPrefab,
             trollPrefab, mushroomPrefab, stalkerPrefab, frozenKingPrefab, wraithPrefab, magmaGiantPrefab;
+        /// <summary>Ateş ve Buz Elementali: lav eliti ve mezarlık ara bossu.</summary>
+        public GameObject iceElementalPrefab, fireElementalPrefab;
 
         [Header("Arayüz")]
         public Font titleFont;
@@ -98,6 +100,8 @@ namespace KulSunagi
             EnemyKind.FrozenKing => Or(frozenKingPrefab, elitePrefab),
             EnemyKind.ShroudWraith => Or(wraithPrefab, elitePrefab),
             EnemyKind.MagmaGiant => Or(magmaGiantPrefab, bossPrefab),
+            EnemyKind.IceElemental => Or(iceElementalPrefab, Or(spiderPrefab, elitePrefab)),
+            EnemyKind.FireElemental => Or(fireElementalPrefab, elitePrefab),
 
             _ => bugPrefab,
         };

@@ -44,6 +44,8 @@ namespace KulSunagi
             new EnemyType { hp = 290f, speed = 2.3f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Donmuş Kral (elit)
             new EnemyType { hp = 290f, speed = 3.0f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Kefen Hayaleti (elit)
             new EnemyType { hp = 2600f, speed = 2.3f, damage = 35f, radius = 1.6f, xp = 80, knockbackMul = 0f, sinkStart = 2.6f, removeAt = 4.2f }, // Magma Devi (Kemik Lordu satırı)
+            new EnemyType { hp = 290f, speed = 2.6f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0f, sinkStart = 1.7f, removeAt = 2.7f },  // Buz Elementali (Donmuş Mezarlık ara bossu; can ve hasarı elitten)
+            new EnemyType { hp = 290f, speed = 2.5f, damage = 20f, radius = 1.0f, xp = 25, knockbackMul = 0.3f, sinkStart = 1.7f, removeAt = 2.7f },  // Ateş Elementali (elit)
         };
 
         const float ScorpionAttackRange = 3.2f;
@@ -115,6 +117,8 @@ namespace KulSunagi
         static readonly Color Poison = new Color(0.55f, 0.85f, 0.3f);
         static readonly Color WraithPhased = new Color(0.3f, 0.35f, 0.45f);
         static readonly Color BearGlow = new Color(0.55f, 0.95f, 1f);
+        static readonly Color FireScorch = new Color(0.22f, 0.08f, 0.03f);
+        static Color SlamGlow(EnemyKind kind) => kind == EnemyKind.FireElemental ? Ember : BearGlow;
         readonly List<(Vector3 pos, float left, float damage, float radius)> affixBlasts = new List<(Vector3, float, float, float)>();
         readonly List<Enemy> blastHits = new List<Enemy>();
         static readonly Color Ember = new Color(1f, 0.45f, 0.1f);
@@ -551,9 +555,9 @@ namespace KulSunagi
                     }
                     vx = dx / d * e.speed; vz = dz / d * e.speed;
                 }
-                else if (e.kind == EnemyKind.Elite && e.champion)
+                else if (EnemyRules.YereVurur(e.kind, e.champion))
                 {
-                    // Ruh Ayısı Devi: kovalar, yakına gelince yere vurup şok dalgası yayar
+                    // Ruh Ayısı Devi ve Ateş Elementali: kovalar, yakına gelince yere vurup şok dalgası yayar
                     e.attackTimer -= dt;
                     if (EnemyRules.BearSlam.CanStart(d, e.attackTimer))
                     {
@@ -564,7 +568,7 @@ namespace KulSunagi
                         DangerZones.Mark(p, EnemyRules.BearSlam.Radius, EnemyRules.BearSlam.Windup);
                         if (Effects.Instance)
                         {
-                            Effects.Instance.Warn(p, EnemyRules.BearSlam.Radius, BearGlow, EnemyRules.BearSlam.Windup);
+                            Effects.Instance.Warn(p, EnemyRules.BearSlam.Radius, SlamGlow(e.kind), EnemyRules.BearSlam.Windup);
                         }
                     }
                     else { vx = dx / d * e.speed; vz = dz / d * e.speed; }
@@ -748,9 +752,12 @@ namespace KulSunagi
                 Shockwaves.Spawn(sp, EnemyRules.BearSlam.Radius, slam * ShockwaveRules.DamageMul);
                 if (Effects.Instance)
                 {
-                    Effects.Instance.SparkCircle(sp + Vector3.up * 0.3f, EnemyRules.BearSlam.Radius, BearGlow, 30);
+                    var glow = SlamGlow(s.kind);
+                    Effects.Instance.SparkCircle(sp + Vector3.up * 0.3f, EnemyRules.BearSlam.Radius, glow, 30);
                     Effects.Instance.Burst(sp + Vector3.up * 0.3f, new Color(0.35f, 0.3f, 0.26f), 22);
-                    Effects.Instance.LightFlash(sp + Vector3.up * 1.5f, BearGlow, 7f, 10f, 0.3f);
+                    Effects.Instance.LightFlash(sp + Vector3.up * 1.5f, glow, 7f, 10f, 0.3f);
+                    // Ateş Elementali'nin yumruğu yerde kor yanığı bırakır
+                    if (s.kind == EnemyKind.FireElemental) Effects.Instance.Scorch(sp, EnemyRules.BearSlam.Radius * 0.8f, FireScorch, Ember, 3f);
                 }
                 GameAudio.Play("boss_slam", 0.6f, 0.08f, 0.08f, 0.9f);
                 FollowCamera.Shake(0.22f);

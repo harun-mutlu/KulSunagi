@@ -145,5 +145,14 @@ namespace KulSunagi.Editor
 
         /// <summary>Orman Bekçisi (Forest Guardian, jessielea): ormanın büyücüsü. Kollarını kaldırıp ileri savurur.</summary>
         public static string OrmanBekcisiKur() => IskeletsizOrman("OrmanBekcisi", 3.2f, EnemyKind.Mage, (c, p) => c.ormanMagePrefab = p);
+
+        /// <summary>
+        /// Buz Elementali (Fire and Ice Elemental'ın buz kopyası, MatthiasDegroote): Donmuş Mezarlık ara bossu. Süzülür,
+        /// buz halkaları atar, iki yumruğuyla önüne çarpar. Ara boss olarak ayrıca büyütülür (ModeRules.MiniBossScale).
+        /// </summary>
+        public static string BuzElementaliKur() => IskeletsizOrman("BuzElementali", 3.4f, EnemyKind.IceElemental, (c, p) => c.iceElementalPrefab = p);
+
+        /// <summary>Ateş Elementali (aynı modelin ateş kopyası): Lav Sunağı'nın dördüncü eliti. Yere vurur, kor yanığı bırakır.</summary>
+        public static string AtesElementaliKur() => IskeletsizOrman("AtesElementali", 3.4f, EnemyKind.FireElemental, (c, p) => c.fireElementalPrefab = p);
     }
 }

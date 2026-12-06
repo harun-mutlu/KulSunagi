@@ -52,11 +52,11 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void HerBolgeUcEliteVerir([Values] RegionId r)
+        public void HerBolgeEliteleriniEsitVerir([Values] RegionId r)
         {
             var s = new HashSet<EnemyKind>();
             for (int i = 0; i < 300; i++) s.Add(EnemyRules.PickElite(r, i / 300f));
-            Assert.AreEqual(3, s.Count);
+            Assert.AreEqual(r == RegionId.LavSunagi ? 4 : 3, s.Count, "lavda Ateş Elementali dördüncü elite");
             CollectionAssert.AreEquivalent(EnemyRules.ElitesOf(r), s);
             foreach (var k in s) Assert.IsTrue(EnemyRules.IsElite(k));
         }
@@ -70,6 +70,6 @@ namespace KulSunagi.Tests
         }
 
         [Test]
-        public void RollBirdeTasmaz() => Assert.AreEqual(EnemyRules.ElitesOf(RegionId.LavSunagi)[2], EnemyRules.PickElite(RegionId.LavSunagi, 1f));
+        public void RollBirdeTasmaz() => Assert.AreEqual(EnemyRules.ElitesOf(RegionId.LavSunagi)[EnemyRules.ElitesOf(RegionId.LavSunagi).Length - 1], EnemyRules.PickElite(RegionId.LavSunagi, 1f));
     }
 }

@@ -2311,6 +2311,17 @@ namespace KulSunagi.Editor
         public static string OrmanVat() => string.Concat(new[] { "AgacAdam", "OrmanMantari", "Kuzgun", "Skawg", "AgacGolemi", "OrmanBekcisi", "KulTazisi", "Kaplumbaga" }.Select(VatPisirici.PisirTek));
 
         /// <summary>Play modunda: oyuncunun önüne orman görünüşlü sıradanlardan bir halka koyar (ormanda).</summary>
+        public static string ElementalVat() => string.Concat(new[] { "BuzElementali", "AtesElementali" }.Select(VatPisirici.PisirTek));
+
+        /// <summary>Oyuncunun yakınına bir Ateş Elementali doğurur.</summary>
+        public static string AtesElementali()
+        {
+            var run = RunManager.Instance;
+            if (run == null) return "Play modunda değil.";
+            EnemyManager.Instance.Spawn(EnemyKind.FireElemental, run.Player.transform.position + new Vector3(7f, 0f, 3f));
+            return "Ateş Elementali geldi";
+        }
+
         static readonly EnemyKind[] OrmanTurleri = { EnemyKind.Minion, EnemyKind.Archer, EnemyKind.Bug, EnemyKind.Rogue, EnemyKind.Knight, EnemyKind.Mage, EnemyKind.ShieldBearer };
 
         /// <summary>Spor kesesi denemesi: oyuncunun 8 m sağından oyuncuya üç kese atar (görsel kontrol).</summary>

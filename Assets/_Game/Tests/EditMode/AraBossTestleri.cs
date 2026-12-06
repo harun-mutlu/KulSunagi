@@ -12,7 +12,7 @@ namespace KulSunagi.Tests
             var kinds = Enum.GetValues(typeof(RegionId)).Cast<RegionId>().Select(RegionInfo.MiniBossKind).ToList();
             Assert.AreEqual(kinds.Count, kinds.Distinct().Count());
             Assert.AreEqual(EnemyKind.Elite, RegionInfo.MiniBossKind(RegionId.KulluOrman));
-            Assert.AreEqual(EnemyKind.Spider, RegionInfo.MiniBossKind(RegionId.DonmusMezarlik));
+            Assert.AreEqual(EnemyKind.IceElemental, RegionInfo.MiniBossKind(RegionId.DonmusMezarlik));
             Assert.AreEqual(EnemyKind.MagmaGiant, RegionInfo.MiniBossKind(RegionId.LavSunagi));
         }
 
